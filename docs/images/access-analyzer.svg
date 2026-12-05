@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420">
+  <title>What the Access Analyzer shows for one user, application or managed identity - Entra roles, Azure RBAC and Key Vault access policies, Exchange roles, SharePoint admin roles and group sites, Fabric, Defender, billing, app permissions, credentials and ownership - and what it does not show, such as mailbox delegation, direct SharePoint site rights, the Azure data plane, Fabric item rights, what a group grants, Intune RBAC through groups and Exchange application access policies. An empty section is not proof of no access.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), cards copied from docs/images/why.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .h { font-size: 16px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 12.5px; fill: #6B7075; }
+    .c { font-size: 13px; fill: #1A1A1A; }
+  </style>
+  <rect x="0.5" y="0.5" width="979" height="419" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Shown -->
+  <rect x="24" y="24" width="454" height="372" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="42" y="44" width="28" height="28" rx="14" fill="#2F56A7"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"><circle cx="54.5" cy="56.5" r="5.5"/><path d="M58.5 60.5 L63 65"/></g>
+  <text x="82" y="60" class="h">What it shows</text>
+  <text x="82" y="79" class="s">for one user, application or managed identity</text>
+  <path d="M44 96 H458" stroke="#E4E7EE"/>
+  <g font-size="13" font-weight="700" fill="#2E7D4F">
+    <text x="48" y="124">✓</text><text x="48" y="150">✓</text><text x="48" y="176">✓</text><text x="48" y="202">✓</text>
+    <text x="48" y="228">✓</text><text x="48" y="254">✓</text><text x="48" y="280">✓</text><text x="48" y="306">✓</text>
+  </g>
+  <text x="68" y="124" class="c">Entra roles, active and PIM-eligible</text>
+  <text x="68" y="150" class="c">Azure RBAC and Key Vault access policies</text>
+  <text x="68" y="176" class="c">Exchange management roles and app RBAC</text>
+  <text x="68" y="202" class="c">SharePoint admin roles and group sites</text>
+  <text x="68" y="228" class="c">Fabric workspaces, capacities, models</text>
+  <text x="68" y="254" class="c">Defender XDR roles, Azure billing roles</text>
+  <text x="68" y="280" class="c">App permissions, credentials, sign-ins</text>
+  <text x="68" y="306" class="c">Ownership and direct group memberships</text>
+  <rect x="40" y="344" width="422" height="40" rx="8" fill="#EAF2ED" stroke="#C0D8CA"/>
+  <text x="251" y="369" font-size="13" font-weight="600" fill="#2E7D4F" text-anchor="middle">Read-only: it never changes anything.</text>
+
+  <!-- Not shown -->
+  <rect x="502" y="24" width="454" height="372" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#A66A00" stroke-width="1.8" stroke-linejoin="round">
+    <path d="M534 46 L548 70 H520 Z"/>
+  </g>
+  <path d="M534 55 V62 M534 65.5 V66" stroke="#A66A00" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="560" y="60" class="h">What it does not show</text>
+  <text x="560" y="79" class="s">no reverse lookup exists, or out of scope</text>
+  <path d="M522 96 H936" stroke="#E4E7EE"/>
+  <g font-size="13" font-weight="700" fill="#A66A00">
+    <text x="524" y="124">⚠</text><text x="524" y="150">⚠</text><text x="524" y="176">⚠</text><text x="524" y="202">⚠</text>
+    <text x="524" y="228">⚠</text><text x="524" y="254">⚠</text><text x="524" y="280">⚠</text>
+  </g>
+  <text x="546" y="124" class="c">Mailbox delegation: Full Access, Send As</text>
+  <text x="546" y="150" class="c">Direct site rights and sharing links</text>
+  <text x="546" y="176" class="c">Azure data plane: blobs, secrets, keys</text>
+  <text x="546" y="202" class="c">Fabric item rights: Lakehouse, Notebook</text>
+  <text x="546" y="228" class="c">What a group grants: SSO, licences, CA</text>
+  <text x="546" y="254" class="c">Intune RBAC held through a group</text>
+  <text x="546" y="280" class="c">Exchange application access policies</text>
+  <rect x="518" y="344" width="422" height="40" rx="8" fill="#F6F0E5" stroke="#E2CC99"/>
+  <text x="729" y="369" font-size="13" font-weight="600" fill="#A66A00" text-anchor="middle">An empty section is not proof of no access.</text>
+</svg>

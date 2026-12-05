@@ -1,0 +1,443 @@
+{
+  "t0": [
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.directory/roleAssignments/allProperties/allTasks",
+      "reason": "Creates Entra role assignments at tenant scope, so the holder can assign Global Administrator to any principal."
+    },
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.directory/roleDefinitions/allProperties/allTasks",
+      "reason": "Changes the actions of custom role definitions, so the holder can add any directory permission to a role that is already assigned."
+    },
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.directory/privilegedIdentityManagement/allProperties/allTasks",
+      "reason": "Creates eligible and active role assignments and changes their activation settings in Privileged Identity Management, which grants any Entra role."
+    },
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.directory/directoryRoles/allProperties/allTasks",
+      "reason": "Adds members to activated directory roles through the legacy directoryRole object, which is a role assignment by another path."
+    },
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.directory/groupsAssignableToRoles/allProperties/update",
+      "reason": "Changes the members and owners of role-assignable groups tenant-wide, so the holder joins a group that holds a T0 role."
+    },
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.directory/servicePrincipals/managePermissionGrantsForAll.microsoft-company-admin",
+      "reason": "Grants consent under Microsoft's company-admin grant policy, which admits any permission including Microsoft Graph application permissions such as RoleManagement.ReadWrite.Directory to an app the holder controls."
+    },
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.directory/tenantGovernance/requests/allProperties/update",
+      "reason": "Accepts a tenant governance request, which assigns the Entra roles named in the request to a group of another tenant and provisions that tenant's application with its permissions."
+    },
+    {
+      "category": "grantsRoles",
+      "action": "microsoft.commerce.tenantRelationships/customerDelegatedAdminPrivileges/allProperties/allTasks",
+      "reason": "Accepts the granular delegated admin relationship of a tenant enrolled in a Microsoft partner program, which assigns the Entra roles the partner requested, such as Privileged Role Administrator, to a group in the partner tenant."
+    },
+    {
+      "category": "takesOverAccounts",
+      "action": "microsoft.directory/users/allProperties/allTasks",
+      "reason": "Changes every property of every user, password and sign-in methods of Global Administrators included."
+    },
+    {
+      "category": "takesOverAccounts",
+      "action": "microsoft.intune/allEntities/allTasks",
+      "reason": "Deploys scripts and apps to every Intune-managed device, privileged access workstations included, and so runs code in the session of the admin signed in there (ADR 0012 keeps Intune Administrator at T0 for this)."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/applications/credentials/update",
+      "reason": "Adds a secret or certificate to any app registration, so the holder signs in as an application that holds privileged permissions."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/applications/owners/update",
+      "reason": "Makes the holder owner of any app registration, and an owner may add its credentials and sign in as the application."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/applications/allProperties/allTasks",
+      "reason": "Covers every property of every app registration, credentials and owners included."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/servicePrincipals/credentials/update",
+      "reason": "Adds a secret or certificate to any service principal, so the holder signs in as a workload identity that holds privileged permissions."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/servicePrincipals/owners/update",
+      "reason": "Makes the holder owner of any service principal, and an owner may add its credentials and sign in as it."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/servicePrincipals/allProperties/allTasks",
+      "reason": "Covers every property of every service principal, credentials and owners included."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/agentIdentityBlueprints/credentials/update",
+      "reason": "Adds credentials to any agent identity blueprint, through which the holder acts as the blueprint's agent identities and their permissions (ADR 0012 keeps AI and Agent ID Administrator at T0 for this)."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/agentIdentityBlueprints/owners/update",
+      "reason": "Makes the holder owner of any agent identity blueprint, and an owner may add its credentials and act as its agent identities."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "action": "microsoft.directory/agentIdentityBlueprints/allProperties/update",
+      "reason": "Updates every property of any agent identity blueprint, its credentials included."
+    },
+    {
+      "category": "federatesSignIn",
+      "action": "microsoft.directory/domains/allProperties/allTasks",
+      "reason": "Adds, verifies and federates domains, so the holder's own identity provider issues sign-ins for users of a federated domain."
+    },
+    {
+      "category": "federatesSignIn",
+      "action": "microsoft.directory/domains/federation/update",
+      "reason": "Switches a domain to federated sign-in, which hands authentication of its users to an identity provider the holder chooses."
+    },
+    {
+      "category": "federatesSignIn",
+      "action": "microsoft.directory/domains/federationConfiguration/create",
+      "reason": "Creates a domain's federation configuration, setting the issuer and signing certificate Entra trusts for that domain's sign-ins."
+    },
+    {
+      "category": "federatesSignIn",
+      "action": "microsoft.directory/domains/federationConfiguration/basic/update",
+      "reason": "Changes a domain's federation configuration, such as the signing certificate Entra trusts for that domain's sign-ins."
+    },
+    {
+      "category": "controlsSignIn",
+      "action": "microsoft.directory/conditionalAccessPolicies/create",
+      "reason": "Creates Conditional Access policies, so the holder can block sign-in for every user of the tenant."
+    },
+    {
+      "category": "controlsSignIn",
+      "action": "microsoft.directory/conditionalAccessPolicies/basic/update",
+      "reason": "Changes Conditional Access policies, so the holder can block every user or exclude accounts from MFA and other controls tenant-wide."
+    },
+    {
+      "category": "controlsSignIn",
+      "action": "microsoft.directory/conditionalAccessPolicies/delete",
+      "reason": "Deletes Conditional Access policies, which removes the sign-in controls of the whole tenant."
+    },
+    {
+      "category": "controlsSignIn",
+      "action": "microsoft.directory/conditionalAccessPolicies/allProperties/allTasks",
+      "reason": "Covers every Conditional Access policy operation, creating, changing and deleting included."
+    }
+  ],
+  "preconditions": [
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups/members/update",
+      "reason": "Changes the members of security and Microsoft 365 groups that are not role-assignable, so the holder can join a group that holds Azure rights."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups/owners/update",
+      "reason": "Makes anyone owner of a group that is not role-assignable, and an owner can then add members to it."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups/dynamicMembershipRule/update",
+      "reason": "Rewrites the membership rule of a dynamic group that is not role-assignable, which decides who becomes a member."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups/allProperties/allTasks",
+      "reason": "Covers every property of groups, members and owners included."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups.security/members/update",
+      "reason": "Changes the members of security groups that are not role-assignable, the group type Azure role assignments most often target."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups.security/owners/update",
+      "reason": "Makes anyone owner of a security group that is not role-assignable, and an owner can then add members to it."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups.security/dynamicMembershipRule/update",
+      "reason": "Rewrites the membership rule of a dynamic security group that is not role-assignable, which decides who becomes a member."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups.unified/members/update",
+      "reason": "Changes the members of Microsoft 365 groups that are not role-assignable; a security-enabled Microsoft 365 group can hold Azure rights."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/groups.unified/owners/update",
+      "reason": "Makes anyone owner of a Microsoft 365 group that is not role-assignable, and an owner can then add members to it."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/lifecycleWorkflows/workflows/allProperties/allTasks",
+      "reason": "A lifecycle workflow can run a task that adds users to groups that are not role-assignable."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.directory/entitlementManagement/allProperties/allTasks",
+      "reason": "An access package can grant membership of groups that are not role-assignable, and its manager decides who receives it."
+    },
+    {
+      "precondition": "azureGroup",
+      "action": "microsoft.office365.exchange/allEntities/basic/allTasks",
+      "reason": "Exchange management changes the members of mail-enabled security groups, which can hold Azure rights."
+    },
+    {
+      "precondition": "ownedApp",
+      "action": "microsoft.directory/users/password/update",
+      "reason": "Resets the password of users without an admin role, so the holder can sign in as a user who owns a privileged application."
+    },
+    {
+      "precondition": "ownedApp",
+      "action": "microsoft.directory/users/authenticationMethods/create",
+      "reason": "Adds a sign-in method, such as a Temporary Access Pass, to users without an admin role, so the holder can sign in as one of them."
+    },
+    {
+      "precondition": "ownedApp",
+      "action": "microsoft.directory/users/authenticationMethods/basic/update",
+      "reason": "Changes sign-in methods of users without an admin role, such as the phone number that receives a code."
+    },
+    {
+      "precondition": "ownedApp",
+      "action": "microsoft.directory/users/authorizationInfo/update",
+      "reason": "Binds a certificate to a user's account, so the holder can sign in as that user with certificate-based authentication."
+    }
+  ],
+  "sensitive": [
+    {
+      "action": "microsoft.directory/auditLogs/allProperties/read",
+      "reason": "Reads the Entra audit log, a log of other people's activity (ADR 0012: sign-in and audit logs)."
+    },
+    {
+      "action": "microsoft.directory/signInReports/allProperties/read",
+      "reason": "Reads every sign-in log, with IP addresses, devices and locations of other people (ADR 0012: sign-in and audit logs)."
+    },
+    {
+      "action": "microsoft.directory/provisioningLogs/allProperties/read",
+      "reason": "Reads the provisioning log, which records the attribute values written to other people's accounts (ADR 0012: sign-in and audit logs)."
+    },
+    {
+      "action": "microsoft.directory/customSecurityAttributeAuditLogs/allProperties/read",
+      "reason": "Reads the audit log of custom security attribute changes (ADR 0012: sign-in and audit logs)."
+    },
+    {
+      "action": "microsoft.networkAccess/trafficLogs/standard/read",
+      "reason": "Reads Global Secure Access traffic logs, which record the destinations other people's devices connect to, an activity log like the sign-in log."
+    },
+    {
+      "action": "microsoft.teams/callQuality/allProperties/read",
+      "reason": "Reads full call records with every participant's name, device and IP address, a log of other people's communication that the basic call quality read leaves out."
+    },
+    {
+      "action": "microsoft.directory/bitlockerKeys/key/read",
+      "reason": "Reads BitLocker recovery keys of devices (ADR 0012: BitLocker secrets)."
+    },
+    {
+      "action": "microsoft.directory/deviceLocalCredentials/password/read",
+      "reason": "Reads the Windows LAPS password of devices (ADR 0012: LAPS secrets)."
+    },
+    {
+      "action": "microsoft.directory/identityProtection/allProperties/read",
+      "reason": "Reads risk detections and risky sign-ins of other people, security evidence in the sense of ADR 0012."
+    },
+    {
+      "action": "microsoft.directory/identityProtection/allProperties/allTasks",
+      "reason": "Manages ID Protection and with it reads risk detections and risky sign-ins of other people, security evidence in the sense of ADR 0012."
+    },
+    {
+      "action": "microsoft.directory/cloudAppSecurity/allProperties/read",
+      "reason": "Reads Defender for Cloud Apps, whose activity log records other people's actions in cloud apps (ADR 0012: audit logs, security evidence)."
+    },
+    {
+      "action": "microsoft.directory/cloudAppSecurity/allProperties/allTasks",
+      "reason": "Manages Defender for Cloud Apps, whose activity log records other people's actions in cloud apps (ADR 0012: audit logs, security evidence)."
+    },
+    {
+      "action": "microsoft.azure.advancedThreatProtection/allEntities/allTasks",
+      "reason": "Manages Defender for Identity and with it reads its alerts and their evidence (ADR 0012: security evidence)."
+    },
+    {
+      "action": "microsoft.windows.defenderAdvancedThreatProtection/allEntities/allTasks",
+      "reason": "Manages Defender for Endpoint and with it reads incidents, alerts and collected device evidence (ADR 0012: security evidence)."
+    },
+    {
+      "action": "microsoft.office365.securityComplianceCenter/allEntities/read",
+      "reason": "Reads the Microsoft 365 security and compliance center, alerts and investigations included (ADR 0012: security evidence)."
+    },
+    {
+      "action": "microsoft.office365.securityComplianceCenter/allEntities/allTasks",
+      "reason": "Manages the Microsoft 365 security and compliance center and with it reads alerts and investigations (ADR 0012: security evidence)."
+    },
+    {
+      "action": "microsoft.office365.protectionCenter/allEntities/standard/read",
+      "reason": "Reads the security and compliance centers, alerts and incidents included (ADR 0012: security evidence)."
+    },
+    {
+      "action": "microsoft.office365.protectionCenter/allEntities/allProperties/read",
+      "reason": "Reads every property in the security and compliance centers, alerts and incidents included (ADR 0012: security evidence)."
+    },
+    {
+      "action": "microsoft.office365.protectionCenter/allEntities/allProperties/allTasks",
+      "reason": "Manages the security and compliance centers and with it reads alerts and incidents (ADR 0012: security evidence)."
+    },
+    {
+      "action": "microsoft.microsoft365.organizationalData/allEntities/allProperties/read",
+      "reason": "Reads organizational data, the employee attributes imported from HR systems (ADR 0012: HR data)."
+    },
+    {
+      "action": "microsoft.microsoft365.organizationalData/allEntities/allProperties/allTasks",
+      "reason": "Uploads and exports organizational data, the employee attributes imported from HR systems (ADR 0012: HR data)."
+    },
+    {
+      "action": "microsoft.office365.exchange/allEntities/basic/allTasks",
+      "reason": "Exchange administration includes mailbox permissions, so the holder can give itself Full Access to any mailbox and read other people's mail (ADR 0012: mail)."
+    },
+    {
+      "action": "microsoft.office365.exchange/recipients/allProperties/allTasks",
+      "reason": "Recipient management includes mailbox permissions, so the holder can give itself Full Access and Send As on any mailbox and read other people's mail (ADR 0012: mail)."
+    },
+    {
+      "action": "microsoft.office365.sharePoint/allEntities/allTasks",
+      "reason": "SharePoint administration lets the holder make itself site collection admin of any site or OneDrive and so read other people's files (ADR 0012: files)."
+    },
+    {
+      "action": "microsoft.azure.informationProtection/allEntities/allTasks",
+      "reason": "Managing the protection service includes turning on the super user feature and naming super users, who can decrypt any mail and document the tenant protected (ADR 0012: mail, files)."
+    }
+  ],
+  "narrow": [
+    {
+      "action": "microsoft.azure.print/*",
+      "reason": "Printers and printer connectors in Universal Print, a narrow feature ADR 0012 names as T2."
+    },
+    {
+      "action": "microsoft.directory/loginOrganizationBranding/allProperties/allTasks",
+      "reason": "The branding of the sign-in page, a narrow feature ADR 0012 names as T2."
+    },
+    {
+      "action": "microsoft.office365.search/content/manage",
+      "reason": "Search answers such as bookmarks, acronyms and Q&As in Microsoft Search, a narrow feature ADR 0012 names as T2."
+    },
+    {
+      "action": "microsoft.office365.organizationalMessages/allEntities/allProperties/allTasks",
+      "reason": "Authoring organizational messages, a narrow feature ADR 0012 moved to T2."
+    },
+    {
+      "action": "microsoft.office365.organizationalMessages/allEntities/allProperties/update",
+      "reason": "Approving or rejecting organizational messages, a narrow feature ADR 0012 moved to T2."
+    },
+    {
+      "action": "microsoft.people/users/photo/update",
+      "reason": "Profile photos, part of the profile card that ADR 0012 rates a narrow feature."
+    },
+    {
+      "action": "microsoft.peopleAdmin/organization/allProperties/update",
+      "reason": "People settings such as pronouns and name pronunciation on the profile card, a narrow feature ADR 0012 moved to T2."
+    },
+    {
+      "action": "microsoft.viva.goals/allEntities/allProperties/allTasks",
+      "reason": "Viva Goals, a retired service ADR 0012 moved to T2."
+    },
+    {
+      "action": "microsoft.office365.desktopAnalytics/allEntities/allTasks",
+      "reason": "Desktop Analytics, a service Microsoft retired in 2022, like Kaizala, which ADR 0012 moved to T2."
+    },
+    {
+      "action": "microsoft.office365.userCommunication/allEntities/allTasks",
+      "reason": "Whether What's New messages show to users, a narrow feature with no write path to identities, policies or devices."
+    },
+    {
+      "action": "microsoft.hardware.support/*",
+      "reason": "Warranty claims and shipping addresses for Microsoft hardware, a narrow feature with no write path to identities, policies or devices."
+    },
+    {
+      "action": "microsoft.office365.network/locations/allProperties/allTasks",
+      "reason": "Office locations for Microsoft 365 network connectivity insights, used only for that report and not for Conditional Access."
+    },
+    {
+      "action": "microsoft.directory/tenantManagement/tenants/create",
+      "reason": "Creates a separate tenant; it writes nothing to identities, policies or devices of this tenant."
+    },
+    {
+      "action": "microsoft.insights/queries/allProperties/allTasks",
+      "reason": "Runs analyses in Viva Insights on de-identified data; ADR 0012 names Insights Administrator as the only Viva Insights role that sees identifiable HR data."
+    },
+    {
+      "action": "microsoft.insights/programs/allProperties/update",
+      "reason": "Manages programs in the Viva Insights app on de-identified data; ADR 0012 names Insights Administrator as the only Viva Insights role that sees identifiable HR data."
+    },
+    {
+      "action": "microsoft.office365.protectionCenter/attackSimulator/payload/allProperties/allTasks",
+      "reason": "Authors payloads for Attack Simulation Training; launching a simulation takes a separate action."
+    },
+    {
+      "action": "microsoft.virtualVisits/allEntities/allProperties/allTasks",
+      "reason": "The Virtual Appointments dashboard and its metrics, a narrow feature with no write path to identities, policies or devices."
+    }
+  ],
+  "ignored": [
+    {
+      "action": "microsoft.azure.supportTickets/allEntities/allTasks",
+      "reason": "Azure support tickets with Microsoft change nothing in the tenant (spec decision 23)."
+    },
+    {
+      "action": "microsoft.office365.supportTickets/allEntities/allTasks",
+      "reason": "Microsoft 365 service requests with Microsoft change nothing in the tenant (spec decision 23)."
+    },
+    {
+      "action": "microsoft.azure.serviceHealth/allEntities/allTasks",
+      "reason": "Azure Service Health shows Microsoft's service status and alert settings, nothing of the tenant's data (spec decision 23)."
+    },
+    {
+      "action": "microsoft.office365.serviceHealth/allEntities/allTasks",
+      "reason": "Microsoft 365 Service Health shows Microsoft's service status, nothing of the tenant's data (spec decision 23)."
+    },
+    {
+      "action": "microsoft.office365.webPortal/allEntities/standard/read",
+      "reason": "Opening the Microsoft 365 admin center grants no access of its own (spec decision 23)."
+    },
+    {
+      "action": "microsoft.office365.messageCenter/messages/read",
+      "reason": "Message center posts are Microsoft's announcements, not tenant data (spec decision 23)."
+    },
+    {
+      "action": "microsoft.office365.messageCenter/securityMessages/read",
+      "reason": "Data privacy posts in the message center are Microsoft's announcements, not other people's content (spec decision 23)."
+    },
+    {
+      "action": "microsoft.directory/serviceAction/getAvailableExtentionProperties",
+      "reason": "A POST that only lists the directory extension properties available, so it neither writes nor reads anything sensitive."
+    },
+    {
+      "action": "microsoft.directory/resourcePolicy/evaluatePolicy",
+      "reason": "A POST that only evaluates a resource policy against a supplied resource and changes nothing."
+    },
+    {
+      "action": "microsoft.directory/resourcePolicy/evaluateAssignedPolicies",
+      "reason": "A POST that only evaluates the policies assigned to a resource and changes nothing."
+    },
+    {
+      "action": "microsoft.directory/backup/preview/create",
+      "reason": "Starts a comparison of an Entra backup snapshot with the directory, which only reads and recovers nothing."
+    },
+    {
+      "action": "microsoft.directory/backup/preview/cancel",
+      "reason": "Cancels a comparison of an Entra backup snapshot, which changes nothing in the directory."
+    }
+  ]
+}

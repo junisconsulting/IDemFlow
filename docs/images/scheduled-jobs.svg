@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400">
+  <title>From template to Live: you set up a job from a template, which starts in Dry Run; a Dry Run reads the tenant for real, lists what it would change and mails a preview to your reviewers; only after you switch it to Live does it change the tenant and mail the real recipients, and scheduled runs also need the master switch.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), copied from docs/images/permission-watch.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .note { font-size: 12.5px; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .mu { font-size: 12.5px; fill: #6B7075; }
+    .a { font-size: 12.5px; fill: #2F56A7; }
+    .r { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 11px; fill: #6B7075; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="399" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <circle cx="10" cy="10" r="9"/><path d="M10 5 V10 L13.5 12.5"/>
+  </g>
+  <text x="52" y="33" class="kick">From template to Live</text>
+  <text x="956" y="33" class="note" text-anchor="end">Example: Inactive Guest Cleanup</text>
+
+  <!-- Station 1: set up from a template -->
+  <rect x="24" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="2" stroke-linejoin="round">
+    <rect x="41" y="70" width="22" height="26" rx="3"/><path d="M46 78 H58 M46 84 H58 M46 90 H54"/>
+  </g>
+  <text x="80" y="82" class="h">Set up from a template</text>
+  <text x="80" y="100" class="s">parameters, schedule, mode</text>
+  <path d="M40 116 H298" stroke="#E4E7EE"/>
+  <rect x="36" y="128" width="266" height="146" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="50" y="148" class="k">INACTIVE GUEST CLEANUP</text>
+  <text x="50" y="172" class="t">No sign-in for</text><text x="160" y="172" class="b">90 days</text>
+  <text x="50" y="196" class="t">Notify sponsor</text><text x="160" y="196" class="b">yes</text>
+  <text x="50" y="220" class="t">Schedule</text><text x="160" y="220" class="b">daily, 03:00 UTC</text>
+  <rect x="50" y="234" width="238" height="28" rx="14" fill="#2F56A7"/>
+  <text x="66" y="253" font-size="12.5" font-weight="600" fill="#FFFFFF">✓</text>
+  <text x="84" y="253" font-size="12.5" font-weight="600" fill="#FFFFFF">Dry Run — no changes</text>
+  <text x="40" y="336" class="r">Result: a job that starts in Dry Run</text>
+
+  <!-- Station 2: dry run -->
+  <rect x="345" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <path d="M362 72 H384 M362 80 H384 M362 88 H378 M362 96 H384" fill="none" stroke="#2F56A7" stroke-width="2" stroke-linecap="round"/>
+  <text x="401" y="82" class="h">Dry Run</text>
+  <text x="401" y="100" class="s">real reads, no changes</text>
+  <path d="M361 116 H619" stroke="#E4E7EE"/>
+  <rect x="357" y="128" width="266" height="146" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="371" y="148" class="m">each run reads your tenant</text>
+  <text x="371" y="178" class="a" font-weight="600">1</text><text x="388" y="178" class="t">Finds the guests that match</text>
+  <text x="371" y="206" class="a" font-weight="600">2</text><text x="388" y="206" class="t">Lists what it would disable</text>
+  <text x="371" y="234" class="a" font-weight="600">3</text><text x="388" y="234" class="t">Preview mail to your reviewers</text>
+  <rect x="357" y="284" width="266" height="30" rx="15" fill="#EAEEF6" stroke="#2F56A7" stroke-dasharray="4 3"/>
+  <text x="490" y="304" font-size="12.5" font-weight="600" fill="#2F56A7" text-anchor="middle">You switch it to Live</text>
+  <text x="361" y="336" class="r">Result: a run history to review</text>
+
+  <!-- Station 3: live -->
+  <rect x="666" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="2" stroke-linejoin="round">
+    <path d="M697 68 L686 85 H696 L693 100 L706 80 H696 Z"/>
+  </g>
+  <text x="722" y="82" class="h">Live</text>
+  <text x="722" y="100" class="s">changes the tenant, mails for real</text>
+  <path d="M682 116 H940" stroke="#E4E7EE"/>
+  <text x="682" y="148" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Disables each matching guest</text>
+  <text x="682" y="176" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Mails the sponsor or fallback</text>
+  <text x="682" y="204" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Logs every row in the history</text>
+  <rect x="678" y="264" width="266" height="48" rx="8" fill="#F6F0E5" stroke="#E2CC99"/>
+  <text x="692" y="284" font-size="12" font-weight="600" fill="#A66A00">Scheduled runs are off</text>
+  <text x="692" y="302" font-size="12" fill="#A66A00">until you switch them on.</text>
+  <text x="682" y="336" class="r">Result: changes, and a record of each</text>
+
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M317 200 H340"/>
+    <path d="M638 200 H661"/>
+  </g>
+
+  <text x="490" y="380" class="take" text-anchor="middle">Every job starts in Dry Run; nothing changes until you set it to Live.</text>
+</svg>

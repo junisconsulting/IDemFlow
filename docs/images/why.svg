@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420">
+  <title>Configuring Entra by hand means looking up each setting, clicking or scripting it, keeping track of what was set and why, not noticing later drift and proving it by screenshot; with IDemFlow you pick a posture, see every drifted setting and fix one drifted setting or all of them under your own sign-in, nothing else.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md). Left: today, neutral steps.
+       Right: with IDemFlow, accent steps and what is built in. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .h { font-size: 16px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 12.5px; fill: #6B7075; }
+    .step { font-size: 13px; fill: #1A1A1A; }
+    .n { font-size: 11.5px; font-weight: 600; text-anchor: middle; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .c { font-size: 12.5px; fill: #1A1A1A; }
+  </style>
+  <rect x="0.5" y="0.5" width="979" height="419" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Before -->
+  <rect x="24" y="24" width="454" height="372" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <path d="M44 46 h20 a4 4 0 0 1 4 4 v11 a4 4 0 0 1 -4 4 h-12 l-6 5 v-5 h-2 a4 4 0 0 1 -4 -4 v-11 a4 4 0 0 1 4 -4 z" fill="none" stroke="#6B7075" stroke-width="1.8" stroke-linejoin="round"/>
+  <text x="82" y="60" class="h">By hand, today</text>
+  <text x="82" y="79" class="s">best practice from the docs, one setting at a time</text>
+  <path d="M44 96 H458" stroke="#E4E7EE"/>
+  <g class="n" fill="#3D4450">
+    <circle cx="54" cy="119" r="10" fill="#F0F2F7" stroke="#C9CDD6"/><text x="54" y="123">1</text>
+    <circle cx="54" cy="149" r="10" fill="#F0F2F7" stroke="#C9CDD6"/><text x="54" y="153">2</text>
+    <circle cx="54" cy="179" r="10" fill="#F0F2F7" stroke="#C9CDD6"/><text x="54" y="183">3</text>
+    <circle cx="54" cy="209" r="10" fill="#F0F2F7" stroke="#C9CDD6"/><text x="54" y="213">4</text>
+    <circle cx="54" cy="239" r="10" fill="#F0F2F7" stroke="#C9CDD6"/><text x="54" y="243">5</text>
+  </g>
+  <text x="74" y="123" class="step">Look up the best practice, setting by setting</text>
+  <text x="74" y="153" class="step">Click it into the portal, or script it</text>
+  <text x="74" y="183" class="step">Keep track of what you set, and why</text>
+  <text x="74" y="213" class="step">A setting changes later, and nobody notices</text>
+  <text x="74" y="243" class="step">Prove it to the auditor, screen by screen</text>
+  <rect x="40" y="344" width="422" height="40" rx="8" fill="#F7E9E8" stroke="#E8BEBB"/>
+  <text x="251" y="369" font-size="13" font-weight="600" fill="#B3261E" text-anchor="middle">You find drift only when you go looking.</text>
+
+  <!-- After -->
+  <rect x="502" y="24" width="454" height="372" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="520" y="44" width="28" height="28" rx="14" fill="#2F56A7"/>
+  <path d="M527 58.5 L532 63 L541 53" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="560" y="60" class="h">With IDemFlow</text>
+  <text x="560" y="79" class="s">the desired state, written down once</text>
+  <path d="M522 96 H936" stroke="#E4E7EE"/>
+  <g class="n" fill="#FFFFFF">
+    <circle cx="532" cy="119" r="10" fill="#2F56A7"/><text x="532" y="123">1</text>
+    <circle cx="532" cy="149" r="10" fill="#2F56A7"/><text x="532" y="153">2</text>
+    <circle cx="532" cy="179" r="10" fill="#2F56A7"/><text x="532" y="183">3</text>
+  </g>
+  <text x="552" y="123" class="step">Pick a posture per area, e.g. Hardened</text>
+  <text x="552" y="153" class="step">See every drifted setting: now vs. desired</text>
+  <text x="552" y="183" class="step">Fix one setting or all; nothing else changes</text>
+  <rect x="518" y="198" width="422" height="136" rx="10" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="534" y="220" class="k">BUILT IN</text>
+  <g font-size="13" font-weight="700" fill="#2E7D4F">
+    <text x="534" y="244">✓</text><text x="534" y="268">✓</text><text x="534" y="292">✓</text><text x="534" y="316">✓</text>
+  </g>
+  <text x="552" y="244" class="c">Each posture links its Microsoft Learn source</text>
+  <text x="552" y="268" class="c">Drift is listed before anything is written</text>
+  <text x="552" y="292" class="c">Every write runs under your own sign-in</text>
+  <text x="552" y="316" class="c">A scheduled drift mail when the result changes</text>
+  <rect x="518" y="344" width="422" height="40" rx="8" fill="#EAF2ED" stroke="#C0D8CA"/>
+  <text x="729" y="369" font-size="13" font-weight="600" fill="#2E7D4F" text-anchor="middle">Run it again tomorrow: no drift, no change.</text>
+</svg>

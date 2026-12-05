@@ -1,0 +1,31 @@
+# Runs the deterministic checks on every pull request and on main. Uses
+# pull_request (never pull_request_target), so code from forks runs without
+# secrets and with a read-only token. Integration tests against a real tenant
+# stay manual.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/gui
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/gui/package-lock.json
+      - run: npm ci
+      - run: for f in *.cjs; do node --check "$f"; done
+      - run: npm test
+      - run: npm run build   # = tsc -b && vite build && build:server

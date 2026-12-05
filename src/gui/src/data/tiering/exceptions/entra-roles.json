@@ -1,0 +1,77 @@
+[
+  {
+    "id": "7be44c8a-adaf-4e2a-84d6-ab2649e08a13",
+    "name": "Privileged Authentication Administrator",
+    "tier": "t0",
+    "reason": "Resets the password and sign-in methods of every user, Global Administrators included; Entra's admin hierarchy, not its actions, sets it apart from Authentication, Helpdesk and User Administrator, which hold the same actions but reach only non-admins."
+  },
+  {
+    "id": "9f06204d-73c1-4d4c-880a-6edb90606fd8",
+    "name": "Microsoft Entra Joined Device Local Administrator",
+    "tier": "t1",
+    "reason": "Makes the holder local administrator on every Entra-joined device, privileged access workstations included, which its read-only Entra actions do not show; T1, not T0, because using it needs a sign-in on such a device (ADR 0012)."
+  },
+  {
+    "id": "d29b2b05-8046-44ba-8758-1e26182fcf32",
+    "name": "Directory Synchronization Accounts",
+    "tier": "t1",
+    "reason": "Entra Connect writes synchronized users, groups and password hashes through this role although Microsoft lists only a read action for it; it reaches an admin only where that admin is synchronized from on-premises, a tenant precondition."
+  },
+  {
+    "id": "a92aed5d-d78a-4d16-b381-09adb37eb3b0",
+    "name": "On Premises Directory Sync Account",
+    "tier": "t1",
+    "reason": "Entra Connect writes synchronized users, groups and password hashes through this role although Microsoft lists only a read action for it; it reaches an admin only where that admin is synchronized from on-premises, a tenant precondition."
+  },
+  {
+    "id": "2b745bdf-0803-4d80-aa65-822c4493daac",
+    "name": "Office Apps Administrator",
+    "tier": "t1",
+    "reason": "Cloud Policy sets macro, Protected View and trusted-location policy for every licensed user, which the role's Entra actions do not show (ADR 0012)."
+  },
+  {
+    "id": "eb1f4a8d-243a-41f0-9fbd-c7cdf6c5ef7c",
+    "name": "Insights Administrator",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "The only Viva Insights role that sees identifiable HR data (ADR 0012)."
+  },
+  {
+    "id": "17315797-102d-40b4-93e0-432062caca18",
+    "name": "Compliance Administrator",
+    "sensitiveDataAccess": true,
+    "reason": "The role carries the permissions of Purview's Compliance Administrator role group, which searches mailboxes and reads the unified audit log, so it reads other people's mail and audit entries, which the role's Entra actions do not show (ADR 0012)."
+  },
+  {
+    "id": "e3973bdf-4987-49ae-837a-ba8e231c7286",
+    "name": "Azure DevOps Administrator",
+    "takeoverPreconditions": [
+      "devOpsPipeline"
+    ],
+    "reason": "Reaches Global Administrator only through a pipeline that holds privileged Azure rights, which no Entra action shows (ADR 0012)."
+  },
+  {
+    "id": "fe930be7-5e62-47db-91af-98c3a49a38b1",
+    "name": "User Administrator",
+    "takeoverPreconditions": [
+      "accessPackage"
+    ],
+    "reason": "Besides a group with Azure rights, reaches Global Administrator through an access package that grants a T0 role, which no Entra action shows (ADR 0012)."
+  },
+  {
+    "id": "45d8d3c5-c802-45c6-b32a-1d70b5e1e86e",
+    "name": "Identity Governance Administrator",
+    "takeoverPreconditions": [
+      "accessPackage"
+    ],
+    "reason": "Reaches Global Administrator through an access package that grants a T0 role, which no Entra action shows (ADR 0012)."
+  },
+  {
+    "id": "b6a27b2b-f905-4b2e-81b5-0d90e0ef1fdb",
+    "name": "Entra Backup Administrator",
+    "takeoverPreconditions": [
+      "recentRevocation"
+    ],
+    "reason": "Its recovery path restores a privileged grant revoked, or an admin disabled, within the last seven days, a precondition no Entra action shows (ADR 0012)."
+  }
+]

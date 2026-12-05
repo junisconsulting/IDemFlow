@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1044 606" width="1044" height="606">
+  <title>The three identities an IDemFlow instance uses. The IDemFlow app is required: an app registration as a single-page app, one in every tenant you connect, holding delegated permissions on Microsoft Graph, Azure, Exchange Online and Power BI plus the app roles IDemFlow.Admin and IDemFlow.Operator, with no secret; Initialize-IdemFlowApp.ps1 creates it and a Global Administrator consents once; without it no admin can sign in. IDemFlow Self-Service is needed for App Owner Attestation: an app registration as a single-page app in the home tenant only, holding only the delegated Microsoft Graph permissions User.Read and Application.ReadWrite.All and no app roles, with no secret; every user and guest of the tenant can sign in to it, and it serves the owner page at /me/apps; the same script creates it and a Global Administrator consents once; without it owners cannot answer and a Live campaign refuses to start. The backend identity is optional: a managed identity or an app registration in the home tenant only, holding application permissions per job and Mail.Send through Exchange RBAC for one mailbox, never Microsoft Graph Mail.Send; a managed identity on App Service, Functions or Container Apps needs no secret, an app registration needs a client secret; Initialize-IdemFlowBackendIdentity.ps1 covers the two reports, the T0 Rights Watch and Tenant Documentation and, on request, App Owner Attestation, other jobs' permissions are granted by hand; without it jobs run only on Run Now, as you, and the two reports, the T0 Rights Watch and Tenant Documentation not at all. Application permissions go on the backend identity, never on IDemFlow or IDemFlow Self-Service.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), parts copied from docs/images/security.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .mu { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 11px; fill: #0C1B3A; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+    .no { font-size: 11.5px; font-weight: 600; fill: #B3261E; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <rect x="0.5" y="0.5" width="1043" height="605" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <rect x="1" y="4" width="18" height="13" rx="2"/><circle cx="7" cy="9.5" r="2"/><path d="M4 14 C4.5 12.5 9.5 12.5 10 14 M12.5 8.5 H16 M12.5 12 H16"/>
+  </g>
+  <text x="52" y="33" class="kick">Three identities you set up</text>
+
+  <!-- Cards -->
+  <g fill="#FFFFFF" stroke="#C9CDD6">
+    <rect x="120" y="52" width="294" height="448" rx="12"/>
+    <rect x="423" y="52" width="294" height="448" rx="12"/>
+    <rect x="726" y="52" width="294" height="448" rx="12"/>
+  </g>
+  <g stroke="#E4E7EE">
+    <path d="M121 140 H413 M121 194 H413 M121 248 H413 M121 320 H413 M121 392 H413 M121 446 H413"/>
+    <path d="M424 140 H716 M424 194 H716 M424 248 H716 M424 320 H716 M424 392 H716 M424 446 H716"/>
+    <path d="M727 140 H1019 M727 194 H1019 M727 248 H1019 M727 320 H1019 M727 392 H1019 M727 446 H1019"/>
+  </g>
+
+  <!-- Card headers -->
+  <g fill="none" stroke="#2F56A7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(136,66)"><circle cx="11" cy="6.5" r="4"/><path d="M3 21 C3 15.5 6.5 13 11 13 C15.5 13 19 15.5 19 21"/></g>
+    <g transform="translate(439,66)"><circle cx="8.5" cy="6.5" r="4"/><path d="M1.5 21 C1.5 15.5 4.5 13 8.5 13 C10.6 13 12.3 13.7 13.5 14.8 M14 18 L16.5 20.5 L21 15"/></g>
+    <g transform="translate(742,66)"><rect x="2" y="2" width="18" height="7.5" rx="1.5"/><rect x="2" y="12.5" width="18" height="7.5" rx="1.5"/><path d="M6 5.75 H6.5 M6 16.25 H6.5"/></g>
+  </g>
+  <text x="166" y="80" class="h">IDemFlow app</text>
+  <text x="166" y="98" class="mu">every admin signs in through it</text>
+  <rect x="166" y="108" width="124" height="22" rx="11" fill="#2F56A7"/>
+  <text x="228" y="123" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">Required · §2–4</text>
+
+  <text x="469" y="80" class="h">IDemFlow Self-Service</text>
+  <text x="469" y="98" class="mu">app owners answer on /me/apps</text>
+  <rect x="469" y="108" width="200" height="22" rx="11" fill="#EAEEF6" stroke="#CBD5E9"/>
+  <text x="569" y="123" font-size="11.5" font-weight="600" fill="#2F56A7" text-anchor="middle">App Owner Attestation · §2–5</text>
+
+  <text x="772" y="80" class="h">Backend identity</text>
+  <text x="772" y="98" class="mu">scheduled jobs run as it</text>
+  <rect x="772" y="108" width="112" height="22" rx="11" fill="#EAEEF6" stroke="#CBD5E9"/>
+  <text x="828" y="123" font-size="11.5" font-weight="600" fill="#2F56A7" text-anchor="middle">Optional · §7</text>
+
+  <!-- Row labels -->
+  <text x="24" y="162" class="k">WHAT IT IS</text>
+  <text x="24" y="216" class="k">TENANT</text>
+  <text x="24" y="270" class="k">HOLDS</text>
+  <text x="24" y="342" class="k">SECRET</text>
+  <text x="24" y="414" class="k">SET UP WITH</text>
+  <text x="24" y="468" class="k">WITHOUT IT</text>
+
+  <!-- IDemFlow app -->
+  <text x="136" y="162" class="t">A single-page app registration</text>
+  <text x="136" y="180" class="mu">every call runs as the signed-in admin</text>
+  <text x="136" y="216" class="t">Its own in every tenant you connect</text>
+  <text x="136" y="234" class="mu">the same script, run once per tenant</text>
+  <text x="136" y="270" class="t">Delegated permissions on four APIs</text>
+  <text x="136" y="288" class="mu">Graph, Azure, Exchange Online, Power BI</text>
+  <text x="136" y="306" class="mu">roles IDemFlow.Admin, IDemFlow.Operator</text>
+  <text x="136" y="342" class="t">None</text>
+  <text x="136" y="360" class="mu">admins sign in interactively</text>
+  <text x="136" y="414" class="m">Initialize-IdemFlowApp.ps1</text>
+  <text x="136" y="432" class="mu">consent once, by a Global Administrator</text>
+  <text x="136" y="468" class="t">No admin can sign in</text>
+
+  <!-- IDemFlow Self-Service -->
+  <text x="439" y="162" class="t">A single-page app registration</text>
+  <text x="439" y="180" class="mu">every call runs as the signed-in owner</text>
+  <text x="439" y="216" class="t">Your home tenant only</text>
+  <text x="439" y="234" class="mu">connected tenants get none</text>
+  <text x="439" y="270" class="t">Two delegated Graph permissions</text>
+  <text x="439" y="288" class="mu">User.Read, Application.ReadWrite.All</text>
+  <text x="439" y="306" class="mu">no roles: every user and guest signs in</text>
+  <text x="439" y="342" class="t">None</text>
+  <text x="439" y="360" class="mu">owners sign in interactively</text>
+  <text x="439" y="414" class="m">Initialize-IdemFlowApp.ps1</text>
+  <text x="439" y="432" class="mu">consent once, by a Global Administrator</text>
+  <text x="439" y="468" class="t">Owners cannot answer</text>
+  <text x="439" y="486" class="mu">a Live campaign refuses to start</text>
+
+  <!-- Backend identity -->
+  <text x="742" y="162" class="t">Managed identity or app registration</text>
+  <text x="742" y="180" class="mu">app-only: nobody signs in</text>
+  <text x="742" y="216" class="t">Your home tenant only</text>
+  <text x="742" y="234" class="mu">jobs read the tenant it belongs to</text>
+  <text x="742" y="270" class="t">Application permissions per job</text>
+  <text x="742" y="288" class="mu">Mail.Send via Exchange RBAC, one mailbox</text>
+  <text x="742" y="306" class="no">✗ never Microsoft Graph Mail.Send</text>
+  <text x="742" y="342" class="t">None with a managed identity</text>
+  <text x="742" y="360" class="mu">App Service, Functions or Container Apps</text>
+  <text x="742" y="378" class="mu">an app registration needs a client secret</text>
+  <text x="742" y="414" class="m">Initialize-IdemFlowBackendIdentity.ps1</text>
+  <text x="742" y="432" class="mu">reports, docs, attestation; others by hand</text>
+  <text x="742" y="468" class="t">Jobs run only on Run Now, as you</text>
+  <text x="742" y="486" class="mu">the reports and docs not at all</text>
+
+  <!-- Rule -->
+  <rect x="24" y="516" width="996" height="36" rx="18" fill="#F6F0E5" stroke="#E2CC99"/>
+  <text x="522" y="539" font-size="12.5" font-weight="600" fill="#A66A00" text-anchor="middle">⚠ Application permissions go on the backend identity, never on IDemFlow or IDemFlow Self-Service</text>
+
+  <text x="522" y="584" class="take" text-anchor="middle">Admins and app owners work as themselves, each through their own app; only the backend identity acts with nobody signed in.</text>
+</svg>

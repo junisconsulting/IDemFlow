@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400">
+  <title>Onboarding a dedicated admin account: you create the account for its owner, one at a time or from a CSV, with a random password nobody sees; after its group memberships exist, IDemFlow issues a single-use Temporary Access Pass and mails it to the owner; the owner uses it once to register a passkey on the phone, then a second one on the computer. Passkey-only sign-in is enforced by the tenant's Conditional Access policies, not by IDemFlow. Re-sending revokes the old pass and issues a new one.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), copied from docs/images/permission-watch.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .note { font-size: 12.5px; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .mu { font-size: 12.5px; fill: #6B7075; }
+    .a { font-size: 12.5px; fill: #2F56A7; }
+    .r { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 11px; fill: #6B7075; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="399" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <circle cx="8" cy="6" r="4"/><path d="M1 19 C1 14 4 11.5 8 11.5 C10 11.5 11.5 12 12.5 13"/><circle cx="16" cy="15" r="3"/><path d="M16 12 V9"/>
+  </g>
+  <text x="52" y="33" class="kick">Onboard a dedicated admin account</text>
+  <text x="956" y="33" class="note" text-anchor="end">Example: one new admin at Contoso</text>
+
+  <!-- Station 1: create -->
+  <rect x="24" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="51" cy="77" r="6"/><path d="M40 98 C40 90 45 86 51 86 C57 86 62 90 62 98"/><path d="M64 72 V82 M59 77 H69"/>
+  </g>
+  <text x="80" y="82" class="h">Create the account</text>
+  <text x="80" y="100" class="s">one at a time, or from a CSV</text>
+  <path d="M40 116 H298" stroke="#E4E7EE"/>
+  <rect x="36" y="128" width="266" height="146" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="50" y="148" class="k">SIGN-IN NAME</text>
+  <text x="50" y="168" class="m">jane.doe_admin@</text>
+  <text x="50" y="184" class="m">contoso.onmicrosoft.com</text>
+  <text x="50" y="210" class="k">OWNER</text>
+  <text x="50" y="230" class="t">Jane's office account</text>
+  <text x="50" y="256" class="mu">random password, never shown</text>
+  <text x="40" y="336" class="r">Result: the account, its owner, its groups</text>
+
+  <!-- Station 2: temporary access pass -->
+  <rect x="345" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="2" stroke-linejoin="round">
+    <rect x="362" y="72" width="26" height="20" rx="2"/><path d="M363 74 L375 84 L387 74"/>
+  </g>
+  <text x="401" y="82" class="h">Temporary Access Pass</text>
+  <text x="401" y="100" class="s">single-use, mailed to the owner</text>
+  <path d="M361 116 H619" stroke="#E4E7EE"/>
+  <rect x="357" y="128" width="266" height="146" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="371" y="148" class="m">after the group memberships</text>
+  <text x="371" y="178" class="a" font-weight="600">1</text><text x="388" y="178" class="t">Issues one pass, 8 h by default</text>
+  <text x="371" y="206" class="a" font-weight="600">2</text><text x="388" y="206" class="t">Mails it to the owner's inbox</text>
+  <text x="371" y="234" class="a" font-weight="600">3</text><text x="388" y="234" class="t">Re-send revokes the old one</text>
+  <rect x="357" y="284" width="266" height="30" rx="15" fill="#EAEEF6" stroke="#2F56A7" stroke-dasharray="4 3"/>
+  <text x="490" y="304" font-size="12.5" font-weight="600" fill="#2F56A7" text-anchor="middle">Works once, then it is spent</text>
+  <text x="361" y="336" class="r">Result: one pass, in one inbox</text>
+
+  <!-- Station 3: passkeys -->
+  <rect x="666" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="694" cy="80" r="7"/><path d="M700 85 L712 97 M707 92 L711 88 M710 95 L713 92"/>
+  </g>
+  <text x="722" y="82" class="h">Two passkeys</text>
+  <text x="722" y="100" class="s">device-bound, registered by the owner</text>
+  <path d="M682 116 H940" stroke="#E4E7EE"/>
+  <text x="682" y="148" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Pass used once, on the phone</text>
+  <text x="682" y="176" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ First passkey: the phone</text>
+  <text x="682" y="204" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Second: the computer, via the phone</text>
+  <rect x="678" y="256" width="266" height="56" rx="8" fill="#F6F0E5" stroke="#E2CC99"/>
+  <text x="692" y="278" font-size="12" font-weight="600" fill="#A66A00">Passkey-only sign-in comes from</text>
+  <text x="692" y="296" font-size="12" fill="#A66A00">your CA policies, not from IDemFlow.</text>
+  <text x="682" y="336" class="r">Result: two passkeys, no known password</text>
+
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M317 200 H340"/>
+    <path d="M638 200 H661"/>
+  </g>
+
+  <text x="490" y="380" class="take" text-anchor="middle">No password changes hands: the owner gets one pass, once, and turns it into passkeys.</text>
+</svg>

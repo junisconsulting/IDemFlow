@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 404" width="980" height="404">
+  <title>The first deployment with Docker: first decide the address admins open, http://localhost:3030 on the Docker host itself or your reverse proxy's https origin. Then four steps: the app registrations with that address as Global Administrator, a .env file next to docker-compose.yml with the ids the script printed, docker compose up on the Docker host, and the first sign-in as an IDemFlow admin, who walks Settings once.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), copied from docs/images/app-service-deploy.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .r { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 11px; fill: #0C1B3A; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+    .n { font-size: 12px; font-weight: 700; fill: #FFFFFF; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="403" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <path d="M11 2 L20 7 V16 L11 21 L2 16 V7 Z M2 7 L11 12 L20 7 M11 12 V21"/>
+  </g>
+  <text x="52" y="33" class="kick">First deployment with Docker</text>
+
+  <!-- Gate: the address comes first -->
+  <rect x="24" y="52" width="932" height="34" rx="17" fill="#EAEEF6" stroke="#CBD5E9"/>
+  <text x="490" y="74" font-size="12.5" font-weight="600" fill="#2F56A7" text-anchor="middle">First decide the address admins open: http://localhost:3030 on the host, or your proxy's https:// origin</text>
+
+  <!-- Station 1: app registrations -->
+  <rect x="24" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="50" cy="128" r="10" fill="#2F56A7"/><text x="50" y="132" class="n" text-anchor="middle">1</text>
+  <text x="68" y="133" class="h">App registrations</text>
+  <text x="40" y="154" class="s">as Global Administrator</text>
+  <path d="M40 166 H220" stroke="#E4E7EE"/>
+  <rect x="36" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="48" y="198" class="m">Initialize-</text>
+  <text x="48" y="216" class="m">IdemFlowApp.ps1</text>
+  <text x="40" y="256" class="t">Redirect URI: your address</text>
+  <text x="40" y="280" class="t">Admin consent, twice</text>
+  <text x="40" y="304" class="t">Members of both groups</text>
+  <text x="40" y="338" class="r">Result: both apps exist</text>
+
+  <!-- Station 2: .env -->
+  <rect x="264" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="290" cy="128" r="10" fill="#2F56A7"/><text x="290" y="132" class="n" text-anchor="middle">2</text>
+  <text x="308" y="133" class="h">.env file</text>
+  <text x="280" y="154" class="s">next to docker-compose.yml</text>
+  <path d="M280 166 H460" stroke="#E4E7EE"/>
+  <rect x="276" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="288" y="198" class="m">VITE_ENTRA_CLIENT_ID=…</text>
+  <text x="288" y="216" class="m">ENTRA_ADMIN_GROUP_ID=…</text>
+  <text x="280" y="256" class="t">Client and tenant id</text>
+  <text x="280" y="280" class="t">Both group ids</text>
+  <text x="280" y="304" class="t">Self-Service id, optional</text>
+  <text x="280" y="338" class="r">Result: the ids are in place</text>
+
+  <!-- Station 3: start -->
+  <rect x="504" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="530" cy="128" r="10" fill="#2F56A7"/><text x="530" y="132" class="n" text-anchor="middle">3</text>
+  <text x="548" y="133" class="h">Start</text>
+  <text x="520" y="154" class="s">on the Docker host</text>
+  <path d="M520 166 H700" stroke="#E4E7EE"/>
+  <rect x="516" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="528" y="198" class="m">docker compose</text>
+  <text x="528" y="216" class="m">up -d --build</text>
+  <text x="520" y="256" class="t">Builds the image</text>
+  <text x="520" y="280" class="t">Listens on 127.0.0.1:3030</text>
+  <text x="520" y="304" class="t">Your proxy adds HTTPS</text>
+  <text x="520" y="338" class="r">Result: IDemFlow is running</text>
+
+  <!-- Station 4: first sign-in -->
+  <rect x="744" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="770" cy="128" r="10" fill="#2F56A7"/><text x="770" y="132" class="n" text-anchor="middle">4</text>
+  <text x="788" y="133" class="h">Sign in</text>
+  <text x="760" y="154" class="s">as an IDemFlow admin</text>
+  <path d="M760 166 H940" stroke="#E4E7EE"/>
+  <rect x="756" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="768" y="198" class="b">Settings</text>
+  <text x="768" y="216" class="b">walk it once</text>
+  <text x="760" y="256" class="t">Sender mailbox</text>
+  <text x="760" y="280" class="t">Backend identity, optional</text>
+  <text x="760" y="304" class="t">Scheduler stays off</text>
+  <text x="760" y="338" class="r">Result: ready to use</text>
+
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M238 250 H259"/>
+    <path d="M478 250 H499"/>
+    <path d="M718 250 H739"/>
+  </g>
+
+  <text x="490" y="384" class="take" text-anchor="middle">After a new release: run the script again, then docker compose up -d --build.</text>
+</svg>

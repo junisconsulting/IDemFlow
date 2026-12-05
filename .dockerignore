@@ -1,0 +1,33 @@
+# The image builds from the repository root (docker build -f src/gui/Dockerfile .)
+# only so it can carry LICENSE. Allowlist: nothing enters the context but LICENSE
+# and src/gui — the gitignored folders beside the tree (customer data, scratch)
+# must never be sent to a builder. Later lines win.
+*
+!LICENSE
+!src/gui
+
+# Rebuilt in the image's build stage — a stale host copy must not ship
+src/gui/node_modules
+src/gui/dist
+src/gui/dist-server
+src/gui/.env
+src/gui/.env.local
+src/gui/.env.*.local
+src/gui/*.local
+src/gui/npm-debug.log*
+# Runtime state — never bake the host's state into the image
+src/gui/notification-config.json
+src/gui/automations.json
+src/gui/tenants.json
+src/gui/pim-activation-history.json
+src/gui/notification-templates.json
+src/gui/posture-overrides.json
+src/gui/ca-governance.json
+src/gui/app-attestations.json
+src/gui/cleanup-records.json
+# Integration-test session (contains refresh tokens) and test sources —
+# must never enter any image layer or the build context
+src/gui/.integration-token-cache.json
+src/gui/tests
+# Per-developer state of the impeccable design checker
+src/gui/.impeccable

@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 504" width="980" height="504">
+  <title>Every path Permission Check lists to a right. For an Entra role: direct, direct but PIM-eligible, member of a group that holds it, eligible member of such a group through PIM for Groups, and owner of that group, which is a control path. For an API permission: an app or managed identity holding it directly, a client app acting for users through admin or user consent, and the owner of the app, which is a control path.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), rows copied from docs/images/overview.svg. Path labels are the ones PermissionCheckColumns renders. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .note { font-size: 12.5px; fill: #6B7075; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .p { font-size: 12.5px; font-weight: 600; fill: #FFFFFF; }
+    .pw { font-size: 12.5px; font-weight: 600; fill: #A66A00; }
+    .w { font-size: 12.5px; fill: #A66A00; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="503" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <circle cx="4" cy="4" r="3"/><circle cx="4" cy="16" r="3"/><circle cx="17" cy="10" r="3"/><path d="M7 4 H10 V16 H7 M10 10 H14"/>
+  </g>
+  <text x="52" y="33" class="kick">Every path to a right</text>
+  <text x="956" y="33" class="note" text-anchor="end">Path labels as Permission Check shows them</text>
+
+  <text x="38" y="66" class="k">HOLDER</text>
+  <text x="427" y="66" class="k" text-anchor="middle">PATH</text>
+  <text x="604" y="66" class="k">WHAT IT MEANS</text>
+
+  <text x="38" y="92" class="k">ENTRA ROLE, E.G. GLOBAL ADMINISTRATOR</text>
+  <text x="38" y="324" class="k">API PERMISSION, E.G. SITES.READWRITE.ALL</text>
+
+  <!-- Holder and meaning cells -->
+  <g fill="#FFFFFF" stroke="#C9CDD6">
+    <rect x="24" y="100" width="240" height="34" rx="9"/><rect x="590" y="100" width="366" height="34" rx="9"/>
+    <rect x="24" y="140" width="240" height="34" rx="9"/><rect x="590" y="140" width="366" height="34" rx="9"/>
+    <rect x="24" y="180" width="240" height="34" rx="9"/><rect x="590" y="180" width="366" height="34" rx="9"/>
+    <rect x="24" y="220" width="240" height="34" rx="9"/><rect x="590" y="220" width="366" height="34" rx="9"/>
+    <rect x="24" y="332" width="240" height="34" rx="9"/><rect x="590" y="332" width="366" height="34" rx="9"/>
+    <rect x="24" y="372" width="240" height="34" rx="9"/><rect x="590" y="372" width="366" height="34" rx="9"/>
+  </g>
+  <g fill="#F6F0E5" stroke="#E2CC99">
+    <rect x="24" y="260" width="240" height="34" rx="9"/><rect x="590" y="260" width="366" height="34" rx="9"/>
+    <rect x="24" y="412" width="240" height="34" rx="9"/><rect x="590" y="412" width="366" height="34" rx="9"/>
+  </g>
+  <!-- Path pills: holding paths in accent, control paths in amber -->
+  <g fill="#2F56A7">
+    <rect x="302" y="100" width="250" height="34" rx="17"/>
+    <rect x="302" y="140" width="250" height="34" rx="17"/>
+    <rect x="302" y="180" width="250" height="34" rx="17"/>
+    <rect x="302" y="220" width="250" height="34" rx="17"/>
+    <rect x="302" y="332" width="250" height="34" rx="17"/>
+    <rect x="302" y="372" width="250" height="34" rx="17"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#A66A00" stroke-width="1.5">
+    <rect x="302" y="260" width="250" height="34" rx="17"/>
+    <rect x="302" y="412" width="250" height="34" rx="17"/>
+  </g>
+  <g stroke="#2F56A7" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M268 117 H297"/><path d="M556 117 H585"/>
+    <path d="M268 157 H297"/><path d="M556 157 H585"/>
+    <path d="M268 197 H297"/><path d="M556 197 H585"/>
+    <path d="M268 237 H297"/><path d="M556 237 H585"/>
+    <path d="M268 277 H297"/><path d="M556 277 H585"/>
+    <path d="M268 349 H297"/><path d="M556 349 H585"/>
+    <path d="M268 389 H297"/><path d="M556 389 H585"/>
+    <path d="M268 429 H297"/><path d="M556 429 H585"/>
+  </g>
+
+  <!-- Entra role -->
+  <text x="38" y="122" class="t">User, group or application</text>
+  <text x="427" y="122" class="p" text-anchor="middle">Direct</text>
+  <text x="604" y="122" class="t">holds the role</text>
+
+  <text x="38" y="162" class="t">User or group</text>
+  <text x="427" y="162" class="p" text-anchor="middle">Direct, PIM eligible</text>
+  <text x="604" y="162" class="t">holds it after activating in PIM</text>
+
+  <text x="38" y="202" class="t">User or application</text>
+  <text x="427" y="202" class="p" text-anchor="middle">Member of group X</text>
+  <text x="604" y="202" class="t">holds the role through the group</text>
+
+  <text x="38" y="242" class="t">User or group</text>
+  <text x="427" y="242" class="p" text-anchor="middle">Eligible member of group X</text>
+  <text x="604" y="242" class="t">activates membership, then holds the role</text>
+
+  <text x="38" y="282" class="w">Any owner</text>
+  <text x="427" y="282" class="pw" text-anchor="middle">Owner of group X</text>
+  <text x="604" y="282" class="pw">can add members: a control path</text>
+
+  <!-- API permission -->
+  <text x="38" y="354" class="t">App or managed identity</text>
+  <text x="427" y="354" class="p" text-anchor="middle">Direct</text>
+  <text x="604" y="354" class="t">holds it, with no user signed in</text>
+
+  <text x="38" y="394" class="t">The client app</text>
+  <text x="427" y="394" class="p" text-anchor="middle">Admin consent · User consent</text>
+  <text x="604" y="394" class="t">acts for users, never beyond their rights</text>
+
+  <text x="38" y="434" class="w">Any owner</text>
+  <text x="427" y="434" class="pw" text-anchor="middle">Owner of application X</text>
+  <text x="604" y="434" class="pw">can sign in as the app: a control path</text>
+
+  <text x="490" y="482" class="take" text-anchor="middle">Owners do not hold the right, but they can take it, so they are listed too.</text>
+</svg>

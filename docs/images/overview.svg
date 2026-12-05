@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 504" width="980" height="504">
+  <title>IDemFlow at a glance: seven areas, each turning something in your tenant into a result - directory objects into cleanup, recurring chores into scheduled jobs, a new admin into a passwordless account, roles into tiers, a permission into its holders, an identity into everything it can reach, and tenant settings into a drift fix.</title>
+  <!-- junis palette (docs: junis readme skill, references/graphics.md). Rows: what you bring,
+       the IDemFlow area that handles it, what you get. Every row matches a README section under Features, in the same order. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .p { font-size: 12.5px; font-weight: 600; fill: #FFFFFF; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="503" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linejoin="round" transform="translate(24,19)">
+    <rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="12" y="1" width="8" height="8" rx="1.5"/>
+    <rect x="1" y="12" width="8" height="8" rx="1.5"/><rect x="12" y="12" width="8" height="8" rx="1.5"/>
+  </g>
+  <text x="52" y="33" class="kick">What IDemFlow does with your tenant</text>
+
+  <text x="38" y="68" class="k">YOU BRING</text>
+  <text x="461" y="68" class="k" text-anchor="middle">IDEMFLOW</text>
+  <text x="630" y="68" class="k">YOU GET</text>
+
+  <!-- Cells: you bring (left), you get (right) -->
+  <g fill="#FFFFFF" stroke="#C9CDD6">
+    <rect x="24" y="82" width="276" height="44" rx="10"/><rect x="616" y="82" width="340" height="44" rx="10"/>
+    <rect x="24" y="136" width="276" height="44" rx="10"/><rect x="616" y="136" width="340" height="44" rx="10"/>
+    <rect x="24" y="190" width="276" height="44" rx="10"/><rect x="616" y="190" width="340" height="44" rx="10"/>
+    <rect x="24" y="244" width="276" height="44" rx="10"/><rect x="616" y="244" width="340" height="44" rx="10"/>
+    <rect x="24" y="298" width="276" height="44" rx="10"/><rect x="616" y="298" width="340" height="44" rx="10"/>
+    <rect x="24" y="352" width="276" height="44" rx="10"/><rect x="616" y="352" width="340" height="44" rx="10"/>
+    <rect x="24" y="406" width="276" height="44" rx="10"/><rect x="616" y="406" width="340" height="44" rx="10"/>
+  </g>
+  <!-- IDemFlow areas as pills -->
+  <g fill="#2F56A7">
+    <rect x="338" y="82" width="246" height="44" rx="22"/>
+    <rect x="338" y="136" width="246" height="44" rx="22"/>
+    <rect x="338" y="190" width="246" height="44" rx="22"/>
+    <rect x="338" y="244" width="246" height="44" rx="22"/>
+    <rect x="338" y="298" width="246" height="44" rx="22"/>
+    <rect x="338" y="352" width="246" height="44" rx="22"/>
+    <rect x="338" y="406" width="246" height="44" rx="22"/>
+  </g>
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M305 104 H333"/><path d="M589 104 H611"/>
+    <path d="M305 158 H333"/><path d="M589 158 H611"/>
+    <path d="M305 212 H333"/><path d="M589 212 H611"/>
+    <path d="M305 266 H333"/><path d="M589 266 H611"/>
+    <path d="M305 320 H333"/><path d="M589 320 H611"/>
+    <path d="M305 374 H333"/><path d="M589 374 H611"/>
+    <path d="M305 428 H333"/><path d="M589 428 H611"/>
+  </g>
+
+  <!-- Pill icons, 18 px, white line -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(354,95)"><path d="M7 4 H17 M7 9 H17 M7 14 H17"/><path d="M1 4 L2.5 5.5 L4.5 2.5 M1 9 L2.5 10.5 L4.5 7.5 M1 14 L2.5 15.5 L4.5 12.5"/></g>
+    <g transform="translate(354,149)"><circle cx="9" cy="9" r="8"/><path d="M9 4.5 V9 L12 11"/></g>
+    <g transform="translate(354,203)"><circle cx="9" cy="5.5" r="3.5"/><path d="M2 17 C2 12.5 5 10.5 9 10.5 C13 10.5 16 12.5 16 17"/></g>
+    <g transform="translate(354,257)"><path d="M9 1 L17 5 L9 9 L1 5 Z"/><path d="M1 9 L9 13 L17 9"/><path d="M1 13 L9 17 L17 13"/></g>
+    <g transform="translate(354,311)"><path d="M1 9 C4 3.5 14 3.5 17 9 C14 14.5 4 14.5 1 9 Z"/><circle cx="9" cy="9" r="2.5"/></g>
+    <g transform="translate(354,365)"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M11.5 11.5 L17 17"/></g>
+    <g transform="translate(354,419)"><path d="M9 1 L16 4 V9 C16 13 13 16 9 17 C5 16 2 13 2 9 V4 Z"/><path d="M6 9 L8.5 11.5 L12.5 6.5"/></g>
+  </g>
+
+  <!-- Row 1: directory hygiene -->
+  <text x="38" y="109" class="t">Users, groups, devices and apps</text>
+  <text x="382" y="109" class="p">Directory hygiene</text>
+  <text x="630" y="109" class="t">Stale objects, advice and bulk actions</text>
+  <!-- Row 2: scheduled jobs -->
+  <text x="38" y="163" class="t">Recurring cleanup and reports</text>
+  <text x="382" y="163" class="p">Scheduled jobs</text>
+  <text x="630" y="163" class="t">Dry run first, then action and mail</text>
+  <!-- Row 3: admin accounts -->
+  <text x="38" y="217" class="t">A new administrator</text>
+  <text x="382" y="217" class="p">Admin accounts</text>
+  <text x="630" y="217" class="t">Dedicated account, onboarded passwordless</text>
+  <!-- Row 4: tiering -->
+  <text x="38" y="271" class="t">Entra roles and their holders</text>
+  <text x="382" y="271" class="p">Tiering</text>
+  <text x="630" y="271" class="t">Roles rated T0/T1/T2, deviations shown</text>
+  <!-- Row 5: permission check and watch -->
+  <text x="38" y="325" class="t">A permission or an Entra role</text>
+  <text x="382" y="325" class="p">Permission Check &amp; Watch</text>
+  <text x="630" y="325" class="t">Every holder; a mail on each new one</text>
+  <!-- Row 6: access analyzer -->
+  <text x="38" y="379" class="t">A user, app or managed identity</text>
+  <text x="382" y="379" class="p">Access Analyzer</text>
+  <text x="630" y="379" class="t">Everything it can reach; compare two</text>
+  <!-- Row 7: baselines -->
+  <text x="38" y="433" class="t">Your tenant settings</text>
+  <text x="382" y="433" class="p">Desired-state baselines</text>
+  <text x="630" y="433" class="t">What drifted, and a fix for only that</text>
+
+  <text x="490" y="484" class="take" text-anchor="middle">Seven areas of Entra administration in one self-hosted app.</text>
+</svg>

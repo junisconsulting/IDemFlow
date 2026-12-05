@@ -1,0 +1,586 @@
+{
+  "ignored": [
+    {
+      "operation": "Microsoft.Support/*",
+      "reason": "Opens and manages support tickets with Microsoft, which changes no resource and reads no data in the scope."
+    },
+    {
+      "operation": "Microsoft.Insights/alertRules/*",
+      "reason": "Manages classic alert rules, which Microsoft has retired in the public cloud, so the operation changes nothing that still runs."
+    },
+    {
+      "operation": "Microsoft.Resources/deployments/*",
+      "reason": "A template deployment only carries out writes the caller's other operations already allow, since Azure Resource Manager checks every resource in it against the caller's own rights."
+    },
+    {
+      "operation": "Microsoft.Resources/subscriptions/resourceGroups/deployments/*",
+      "reason": "The older path of template deployments, which likewise carry out only writes the caller's other operations already allow."
+    },
+    {
+      "operation": "Microsoft.KeyVault/vaults/secrets/readMetadata/action",
+      "reason": "Reads the names and attributes of Key Vault secrets, never their values."
+    },
+    {
+      "operation": "Microsoft.KeyVault/vaults/*/read",
+      "reason": "Key Vault data reads return names, attributes and public parts of keys and certificates; secret values and private keys need operations that do not end in read."
+    },
+    {
+      "operation": "Microsoft.OperationalInsights/workspaces/search/action",
+      "reason": "The legacy log search of a Log Analytics workspace, which reaches no data beyond what the workspace's query read operations already grant to a role with read access."
+    },
+    {
+      "operation": "Microsoft.OperationalInsights/workspaces/analytics/query/action",
+      "reason": "The legacy analytics query of a Log Analytics workspace, which like the legacy search reaches no data beyond what the workspace's query read operations already grant to a role with read access."
+    },
+    {
+      "operation": "Microsoft.ResourceHealth/events/action",
+      "reason": "Lists Service Health events, a call on which Microsoft leaves out the sensitive details of security advisories, so it reads no workload data or security evidence."
+    },
+    {
+      "operation": "Microsoft.ResourceHealth/events/fetchBillingCommunicationDetails/action",
+      "reason": "Reads the billing communications of Service Health events, which carry no secrets, workload data or security evidence."
+    },
+    {
+      "operation": "*/checkNameAvailability/action",
+      "reason": "Only checks whether a resource name is free, changing nothing and reading no data."
+    },
+    {
+      "operation": "Microsoft.Carbon/carbonEmissionReports/action",
+      "reason": "Queries the scope's carbon emission reports, which only reads usage figures."
+    },
+    {
+      "operation": "Microsoft.Chaos/experiments/executions/getExecutionDetails/action",
+      "reason": "Reads the details of a past Chaos Studio experiment run, changing nothing."
+    },
+    {
+      "operation": "Microsoft.StreamAnalytics/clusters/ListStreamingJobs/action",
+      "reason": "Lists the streaming jobs of a Stream Analytics cluster, which only reads metadata."
+    },
+    {
+      "operation": "Microsoft.Compute/locations/placementScores/generate/action",
+      "reason": "Calculates placement scores for virtual machine sizes in a region, changing nothing and reading no data."
+    },
+    {
+      "operation": "Microsoft.ApiCenter/services/workspaces/apis/versions/definitions/exportSpecification/action",
+      "reason": "Exports an API definition from API Center, which is metadata about an API, not data it serves."
+    }
+  ],
+  "takesOverIdentity": [
+    {
+      "operation": "Microsoft.Compute/virtualMachines/runCommand/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Runs a script on a virtual machine as its system account, which can request tokens for every managed identity on the machine."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachines/runCommands/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Creates a managed run command that runs a script on a virtual machine as its system account, with access to the machine's managed identities."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachines/extensions/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Installs a virtual machine extension such as the custom script extension, which runs code as the machine's system account with access to its managed identities."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachines/login/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Signs in to a virtual machine, and any code running on it can request tokens for the machine's managed identities from the instance metadata service."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachines/loginAsAdmin/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Signs in to a virtual machine as administrator, so the holder runs code with access to the machine's managed identities."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachines/WACloginAsAdmin/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Signs in to a virtual machine as administrator through Windows Admin Center, so the holder runs code with access to the machine's managed identities."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachineScaleSets/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a scale set's model, including its extension profile, so every instance runs the code the holder puts there with the scale set's managed identities."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachineScaleSets/extensions/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Adds an extension to a scale set, which runs code on every instance with the scale set's managed identities."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachineScaleSets/virtualMachines/runCommand/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Runs a script on a scale set instance as its system account, with access to the instance's managed identities."
+    },
+    {
+      "operation": "Microsoft.Compute/virtualMachineScaleSets/virtualMachines/runCommands/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Creates a managed run command on a scale set instance, which runs a script with access to the instance's managed identities."
+    },
+    {
+      "operation": "Microsoft.HybridCompute/machines/extensions/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Installs an extension on an Azure Arc-enabled server, which runs code as the local system account that can read the server's managed identity token."
+    },
+    {
+      "operation": "Microsoft.HybridCompute/machines/runCommands/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Runs a script on an Azure Arc-enabled server as the local system account, which can read the server's managed identity token."
+    },
+    {
+      "operation": "Microsoft.HybridCompute/machines/loginAsAdmin/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Signs in to an Azure Arc-enabled server as administrator, who can read the server's managed identity token."
+    },
+    {
+      "operation": "Microsoft.HybridCompute/machines/WACLoginAsAdmin/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Signs in to an Azure Arc-enabled server as administrator through Windows Admin Center, who can read the server's managed identity token."
+    },
+    {
+      "operation": "Microsoft.ConnectedVMwarevSphere/virtualMachines/extensions/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Installs an extension on an Azure Arc-enabled VMware machine, which runs code as its system account with access to its managed identity."
+    },
+    {
+      "operation": "Microsoft.Web/sites/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a web or function app including its site configuration and app settings, which decide what code the app runs under its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/config/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes an app's configuration such as its startup command or package source, so the app runs code of the holder's choosing under its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/config/web/appsettings/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Sets a single app setting such as the package an app runs from, so the app runs code of the holder's choosing under its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/config/list/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns the app's publishing credentials, which deploy code that runs under the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/publishxml/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns the app's publishing profile with its deployment credentials, which deploy code that runs under the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/publish/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Publishes code to an app, which then runs under the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/sourcecontrols/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Points an app at a source repository it deploys from, so it runs code of the holder's choosing under its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/siteextensions/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Installs a site extension, which runs code inside the app with access to its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/sitecontainers/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Adds or changes a container of an app, which runs code of the holder's choosing with the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/deployWorkflowArtifacts/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Deploys Logic Apps Standard workflows, which act with the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/slots/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a deployment slot including its configuration, so the slot runs code of the holder's choosing under its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/slots/config/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a deployment slot's configuration, so the slot runs code of the holder's choosing under its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/slots/config/appsettings/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Sets a single app setting of a deployment slot, so the slot runs code of the holder's choosing under its managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/slots/config/list/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns a deployment slot's publishing credentials, which deploy code that runs under the slot's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/slots/publishxml/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns a deployment slot's publishing profile, whose credentials deploy code that runs under the slot's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/slots/publish/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Publishes code to a deployment slot, which then runs under the slot's managed identities."
+    },
+    {
+      "operation": "Microsoft.Web/sites/slots/deployWorkflowArtifacts/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Deploys Logic Apps Standard workflows to a slot, which act with the slot's managed identities."
+    },
+    {
+      "operation": "Microsoft.Logic/workflows/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a Logic Apps workflow, whose actions can call any API as the workflow's managed identities."
+    },
+    {
+      "operation": "Microsoft.Automation/automationAccounts/runbooks/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a runbook's code, which runs as the Automation account's managed identities."
+    },
+    {
+      "operation": "Microsoft.Automation/automationAccounts/runbooks/draft/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a runbook draft, whose code runs as the Automation account's managed identities once tested or published."
+    },
+    {
+      "operation": "Microsoft.DataFactory/factories/pipelines/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a Data Factory pipeline, whose activities can call any API as the factory's managed identities."
+    },
+    {
+      "operation": "Microsoft.ContainerInstance/containerGroups/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a container group, including the image it runs with its managed identities."
+    },
+    {
+      "operation": "Microsoft.ContainerInstance/containerGroups/containers/exec/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Opens a shell in a running container, which can request tokens for the container group's managed identities."
+    },
+    {
+      "operation": "Microsoft.App/containerApps/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a container app, including the image it runs with its managed identities."
+    },
+    {
+      "operation": "Microsoft.App/containerApps/exec/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Opens a shell in a container app replica, which can request tokens for the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.App/containerApps/debug/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Attaches a debug console to a container app replica, which runs commands with access to the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.App/jobs/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a Container Apps job, including the image it runs with its managed identities."
+    },
+    {
+      "operation": "Microsoft.App/jobs/start/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Starts a Container Apps job, optionally with a template of the caller's choosing, which runs with the job's managed identities."
+    },
+    {
+      "operation": "Microsoft.App/jobs/exec/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Opens a shell in a running Container Apps job, which can request tokens for the job's managed identities."
+    },
+    {
+      "operation": "Microsoft.ContainerRegistry/registries/tasks/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a registry task, whose steps run with the task's managed identity."
+    },
+    {
+      "operation": "Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns the cluster administrator credential of an AKS cluster, which runs workloads that use the cluster's workload and node identities."
+    },
+    {
+      "operation": "Microsoft.ContainerService/managedClusters/accessProfiles/listCredential/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns an AKS cluster's access profile credential, including the cluster administrator profile, which runs workloads with the cluster's identities."
+    },
+    {
+      "operation": "Microsoft.ContainerService/managedClusters/runcommand/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Runs a command in an AKS cluster with administrator rights, so it reaches the cluster's workload and node identities."
+    },
+    {
+      "operation": "Microsoft.ContainerService/managedClusters/pods/exec/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Opens a shell in a pod of an AKS cluster, which acts with the pod's workload identity and reaches the node's managed identity."
+    },
+    {
+      "operation": "Microsoft.ContainerService/managedClusters/pods/write",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Creates pods in an AKS cluster, which run under any service account of their namespace with its workload identity."
+    },
+    {
+      "operation": "Microsoft.ContainerService/fleets/members/pods/exec/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Opens a shell in a pod of a fleet member cluster, which acts with the pod's workload identity."
+    },
+    {
+      "operation": "Microsoft.ContainerService/fleets/members/pods/write",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Creates pods in a fleet member cluster, which run under any service account of their namespace with its workload identity."
+    },
+    {
+      "operation": "Microsoft.Kubernetes/connectedClusters/pods/exec/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Opens a shell in a pod of an Azure Arc-enabled Kubernetes cluster, which acts with the pod's workload identity."
+    },
+    {
+      "operation": "Microsoft.Kubernetes/connectedClusters/pods/write",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Creates pods in an Azure Arc-enabled Kubernetes cluster, which run under any service account of their namespace with its workload identity."
+    },
+    {
+      "operation": "Microsoft.HybridContainerService/provisionedClusterInstances/listAdminKubeconfig/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns the administrator credential of an AKS cluster on Azure Local, which runs workloads with the cluster's identities."
+    },
+    {
+      "operation": "Microsoft.Batch/batchAccounts/pools/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a Batch pool, including the start task that runs on every node with the pool's managed identities."
+    },
+    {
+      "operation": "Microsoft.Batch/batchAccounts/jobs/write",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Submits Batch jobs, whose tasks run code on pool nodes with the pool's managed identities."
+    },
+    {
+      "operation": "Microsoft.Batch/batchAccounts/jobSchedules/write",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Creates Batch job schedules, whose tasks run code on pool nodes with the pool's managed identities."
+    },
+    {
+      "operation": "Microsoft.Batch/batchAccounts/listKeys/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Returns the Batch account's shared keys, which submit tasks that run code on pool nodes with the pool's managed identities."
+    },
+    {
+      "operation": "Microsoft.MachineLearningServices/workspaces/jobs/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Submits a machine learning job, which runs code on a compute target with the compute's or the workspace's managed identity."
+    },
+    {
+      "operation": "Microsoft.MachineLearningServices/workspaces/experiments/runs/submit/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Submits a script run, which runs code on a compute target with the compute's or the workspace's managed identity."
+    },
+    {
+      "operation": "Microsoft.AppPlatform/Spring/apps/deployments/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Deploys code to an Azure Spring Apps app, which runs with the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.AppPlatform/Spring/apps/deployments/connect/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Opens a shell in an Azure Spring Apps app instance, which can request tokens for the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.AppPlatform/Spring/apps/deployments/remotedebugging/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Attaches a remote debugger to an Azure Spring Apps app instance, which can run code inside it with the app's managed identities."
+    },
+    {
+      "operation": "Microsoft.KubernetesConfiguration/fluxConfigurations/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Points a cluster's GitOps configuration at a repository of the holder's choosing, whose manifests Flux applies with its cluster rights, including pods that use the cluster's workload identities."
+    },
+    {
+      "operation": "Microsoft.HDInsight/clusters/executeScriptActions/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Runs a script action as root on the nodes of an HDInsight cluster, which reach the cluster's managed identity."
+    },
+    {
+      "operation": "Microsoft.ServiceFabric/clusters/applications/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Deploys an application to a Service Fabric cluster, whose code runs on the nodes with their managed identities."
+    },
+    {
+      "operation": "Microsoft.ServiceFabric/managedClusters/applications/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Deploys an application to a Service Fabric managed cluster, whose code runs with the application's and the nodes' managed identities."
+    },
+    {
+      "operation": "Microsoft.ServiceFabric/managedClusters/nodeTypes/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changes a node type of a Service Fabric managed cluster, including its virtual machine extensions, which run code with the nodes' managed identities."
+    },
+    {
+      "operation": "Microsoft.ApiManagement/service/policies/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Sets the global API Management policy, whose expressions run in the gateway and can obtain a token as the service's managed identity and send it anywhere."
+    },
+    {
+      "operation": "Microsoft.ApiManagement/service/apis/policies/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Sets an API's policy, whose expressions run in the gateway and can obtain a token as the service's managed identity and send it anywhere."
+    },
+    {
+      "operation": "Microsoft.ApiManagement/service/apis/operations/policies/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Sets an API operation's policy, whose expressions run in the gateway and can obtain a token as the service's managed identity and send it anywhere."
+    },
+    {
+      "operation": "Microsoft.ApiManagement/service/products/policies/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Sets a product's policy, whose expressions run in the gateway and can obtain a token as the service's managed identity and send it anywhere."
+    },
+    {
+      "operation": "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action",
+      "dataAction": false,
+      "kind": "assignsIdentity",
+      "reason": "Attaches a user-assigned managed identity to a resource the holder controls, which then acts as that identity."
+    },
+    {
+      "operation": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write",
+      "dataAction": false,
+      "kind": "assignsIdentity",
+      "reason": "Adds a federated credential to a user-assigned managed identity, so an outside token issuer of the holder's choosing signs in as that identity."
+    },
+    {
+      "operation": "Microsoft.KeyVault/vaults/secrets/getSecret/action",
+      "dataAction": true,
+      "kind": "readsSecrets",
+      "reason": "Reads secret values, including the private keys of certificates, which sign in as the applications that use them."
+    },
+    {
+      "operation": "Microsoft.KeyVault/vaults/keys/sign/action",
+      "dataAction": true,
+      "kind": "readsSecrets",
+      "reason": "Signs with a key that never leaves the vault, which can sign an application's client assertion and so sign in as it."
+    },
+    {
+      "operation": "Microsoft.KeyVault/vaults/write",
+      "dataAction": false,
+      "kind": "readsSecrets",
+      "reason": "Changes a vault, including the access policies of a vault on the legacy access policy model, so the holder can grant itself secret, key and certificate access."
+    },
+    {
+      "operation": "Microsoft.KeyVault/vaults/accessPolicies/write",
+      "dataAction": false,
+      "kind": "readsSecrets",
+      "reason": "Changes the access policies of a vault on the legacy access policy model, so the holder can grant itself secret, key and certificate access."
+    },
+    {
+      "operation": "Microsoft.ContainerService/managedClusters/listClusterUserCredential/action",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "On a cluster without Microsoft Entra authentication Microsoft documents that the user credential acts like the admin credential, so the holder can run workloads on the nodes and reach the identities available to them."
+    },
+    {
+      "operation": "Microsoft.ContainerService/fleets/apps/deployments/write",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "A deployment written on the Fleet Manager hub cluster is propagated to the member clusters a placement selects, so the holder runs containers on those clusters with the identities available to them."
+    },
+    {
+      "operation": "Microsoft.ContainerService/fleets/placement.kubernetes-fleet.io/clusterresourceplacements/write",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "A cluster resource placement makes Fleet Manager apply workloads from the hub cluster on the member clusters it selects, so the holder decides what code runs there."
+    },
+    {
+      "operation": "Microsoft.GuestConfiguration/guestConfigurationAssignments/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "A machine configuration assignment in an apply mode makes the agent inside the virtual machine or Arc server run the package's configuration code with system rights, which can request tokens for the machine's managed identities."
+    },
+    {
+      "operation": "Microsoft.Authorization/policyDefinitions/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Changing a custom deployIfNotExists definition changes the template Azure Policy deploys under an existing assignment's managed identity, so the holder can make any deployment that identity is allowed to make."
+    },
+    {
+      "operation": "Microsoft.Authorization/policySetDefinitions/write",
+      "dataAction": false,
+      "kind": "runsCode",
+      "reason": "Adding a deployIfNotExists definition to a custom initiative makes Azure Policy deploy its template under the initiative assignment's managed identity, so the holder can make any deployment that identity is allowed to make."
+    },
+    {
+      "operation": "Microsoft.App/sessionPools/interpreters/execute/action",
+      "dataAction": true,
+      "kind": "runsCode",
+      "reason": "Runs the caller's code in a session of a Container Apps session pool, which can request tokens for the pool's managed identity when the pool makes that identity available to its sessions."
+    }
+  ]
+}

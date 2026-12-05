@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 140" width="980" height="140">
+  <title>Example of Permission Check and Permission Watch: the Graph application permission Application.ReadWrite.All, a T0 right, is held by the app Deploy Pipeline directly and can be taken by Jane Doe as the app's owner; when a new holder appears, the watch mails a red alert naming the right, the path and who granted it.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), stations copied from docs/images/strip-tiering.svg.
+       Application.ReadWrite.All is drawn as T0: check it in src/gui/src/data/tiering/application-permissions.json; the red alert matches docs/images/permission-watch.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .mu { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 13px; font-weight: 600; fill: #0C1B3A; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="139" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <path d="M10 1.5 L18 4.5 V10 C18 14.5 14.5 17.5 10 19 C5.5 17.5 2 14.5 2 10 V4.5 Z"/>
+  </g>
+  <text x="52" y="33" class="kick">A permission or role → every holder → a mail when a new one appears</text>
+  <text x="956" y="33" class="mu" text-anchor="end">Example: one T0 permission</text>
+
+  <!-- Stations -->
+  <rect x="24" y="50" width="290" height="70" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="345" y="50" width="290" height="70" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="666" y="50" width="290" height="70" rx="12" fill="#F7E9E8" stroke="#E8BEBB"/>
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M318 85 H340"/><path d="M639 85 H661"/>
+  </g>
+
+  <!-- Right -->
+  <text x="42" y="80" class="m">Application.ReadWrite.All</text>
+  <text x="42" y="99" class="mu">Graph application permission</text>
+
+  <!-- Holders -->
+  <text x="363" y="78" class="b">Deploy Pipeline</text>
+  <text x="617" y="78" class="mu" text-anchor="end">direct</text>
+  <path d="M363 89 H617" stroke="#E4E7EE"/>
+  <text x="363" y="104" class="b">Jane Doe</text>
+  <text x="617" y="104" class="mu" text-anchor="end">owner of the app</text>
+
+  <!-- Alert -->
+  <g fill="none" stroke="#B3261E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(684,73)">
+    <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M3 6.5 L12 13 L21 6.5"/>
+  </g>
+  <text x="722" y="80" font-size="15" font-weight="600" fill="#B3261E">New holder alert</text>
+  <text x="722" y="99" class="mu">right, path and who granted it</text>
+</svg>

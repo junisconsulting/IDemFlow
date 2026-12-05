@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 140" width="980" height="140">
+  <title>Example of the tiering check: the Entra role Global Administrator is T0, path to Global Admin, whose PIM target is an activation of at most 2 hours; the tenant allows 8 hours, so PIM Overview flags the deviation.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md). T0 red as in the app and docs/images/tiers.svg;
+       the failing check mirrors PimPolicyComplianceCard (red ✗, "expected: ≤ 2h"); target from TIER_PIM_CONFIG. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .mu { font-size: 11.5px; fill: #6B7075; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="139" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <path d="M10 2 L19 6.5 L10 11 L1 6.5 Z M1 10.5 L10 15 L19 10.5 M1 14.5 L10 19 L19 14.5"/>
+  </g>
+  <text x="52" y="33" class="kick">Entra role → tier → where your tenant deviates</text>
+  <text x="956" y="33" class="mu" text-anchor="end">Example: one T0 role</text>
+
+  <!-- Stations -->
+  <rect x="24" y="50" width="290" height="70" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="345" y="50" width="290" height="70" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="666" y="50" width="290" height="70" rx="12" fill="#F7E9E8" stroke="#E8BEBB"/>
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M318 85 H340"/><path d="M639 85 H661"/>
+  </g>
+
+  <!-- Entra role -->
+  <g fill="none" stroke="#2F56A7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(42,73)">
+    <circle cx="7" cy="12" r="4.5"/><path d="M11.5 12 H22 M18 12 V16 M21 12 V15"/>
+  </g>
+  <text x="80" y="80" class="h">Global Administrator</text>
+  <text x="80" y="99" class="mu">Entra role</text>
+
+  <!-- Tier -->
+  <rect x="363" y="70" width="38" height="24" rx="12" fill="#F7E9E8" stroke="#E8BEBB"/>
+  <text x="382" y="87" font-size="12.5" font-weight="700" fill="#B3261E" text-anchor="middle">T0</text>
+  <text x="413" y="80" class="h">Path to Global Admin</text>
+  <text x="413" y="99" class="mu">PIM target: activation ≤ 2 h</text>
+
+  <!-- Deviation -->
+  <text x="684" y="80" font-size="15" font-weight="600" fill="#B3261E">✗ Max activation 8 h</text>
+  <text x="684" y="99" class="mu">expected ≤ 2 h · shown on PIM Overview</text>
+</svg>

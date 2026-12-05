@@ -1,0 +1,115 @@
+# Regenerates IDemFlow's tier data weekly from Microsoft's facts (ADR 0017) and opens a pull
+# request when it changes; junis reviews the diff before merging.
+#
+# Signs in to the DEV tenant through GitHub OIDC with a federated credential bound to main of
+# this repository: no secret. Its identity holds Application.Read.All and
+# RoleManagement.Read.Directory (application, read only) and no Azure role assignment. Tenant
+# and client id are the repository variables TIER_DATA_TENANT_ID and TIER_DATA_CLIENT_ID.
+#
+# Prerequisites in a new repository: the federated credential for its main branch, the two
+# variables, and Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+# requests" (off by default; without it the run fails after the push).
+#
+# One fixed branch, rebuilt from main and force-pushed on every run; the pull request's
+# description is rewritten each time and the pull request is closed when the data equals main
+# again. Review fixes go to main, never to that branch (spec decision 42). Pull requests opened
+# with GITHUB_TOKEN do not start the CI workflow, so this run executes the unit tests itself and
+# puts a warning at the top of the description when they fail (a pinned tier moved).
+#
+# No third-party actions and no stored git credentials: dependency code runs in this job, so
+# the write token is given only to the step that pushes and edits the pull request, never to
+# the steps that install, generate or test.
+name: Tier data
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC; the Graph permissions file syncs weekly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tier-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # The federated credential trusts main only; any other ref would fail sign-in anyway.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    env:
+      BRANCH: tier-data/refresh
+    defaults:
+      run:
+        working-directory: src/gui
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/gui/package-lock.json
+      - run: npm ci
+      - name: Sign in to the DEV tenant (OIDC, no secret)
+        env:
+          CLIENT_ID: ${{ vars.TIER_DATA_CLIENT_ID }}
+          TENANT_ID: ${{ vars.TIER_DATA_TENANT_ID }}
+        run: |
+          oidc="$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)"
+          echo "::add-mask::$oidc"
+          az login --service-principal -u "$CLIENT_ID" -t "$TENANT_ID" --federated-token "$oidc" \
+            --allow-no-subscriptions --output none
+      - name: Generate the tier data
+        run: |
+          graph="$(az account get-access-token --resource-type ms-graph --query accessToken -o tsv)"
+          arm="$(az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv)"
+          echo "::add-mask::$graph"
+          echo "::add-mask::$arm"
+          TIER_DATA_GRAPH_TOKEN="$graph" TIER_DATA_ARM_TOKEN="$arm" \
+            node generate-tier-data.mjs --summary "$RUNNER_TEMP/tier-data-summary.md"
+          cat "$RUNNER_TEMP/tier-data-summary.md"
+      # Without the write token: test and dependency code never sees it.
+      - name: Run the unit tests on the new data
+        run: |
+          if [ -n "$(git status --porcelain -- src/data/tiering)" ] && ! npm test > "$RUNNER_TEMP/tests.log" 2>&1; then
+            tail -n 60 "$RUNNER_TEMP/tests.log"
+            touch "$RUNNER_TEMP/tests-failed"
+          fi
+      - name: Open, update or close the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state="$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null || true)"
+          if [ -z "$(git status --porcelain -- src/data/tiering)" ]; then
+            if [ "$state" = "OPEN" ]; then
+              gh pr close "$BRANCH" --delete-branch --comment "The tier data equals main again; nothing to review."
+            fi
+            exit 0
+          fi
+          body="$RUNNER_TEMP/tier-data-body.md"
+          if [ -f "$RUNNER_TEMP/tests-failed" ]; then
+            printf '> **The unit tests fail on this data** (see the run log): a pinned tier moved. Fix the test on main, then run this workflow again.\n\n' > "$body"
+          fi
+          # GitHub refuses a description over 65,536 characters; the full summary is in the run log.
+          cat "$RUNNER_TEMP/tier-data-summary.md" >> "$body"
+          head -c 60000 "$body" > "$body.cut"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add src/data/tiering
+          git commit -m "chore: refresh tier data from Microsoft's facts"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+          if [ "$state" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --body-file "$body.cut"
+          else
+            gh pr create --base main --head "$BRANCH" --title "chore: refresh tier data from Microsoft's facts" \
+              --body-file "$body.cut"
+          fi

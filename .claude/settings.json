@@ -1,0 +1,56 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:junis.de)",
+      "WebFetch(domain:www.junis.de)",
+      "Bash(node --check:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx vitest:*)",
+      "Bash(npm test:*)",
+      "Bash(npm start:*)",
+      "Bash(npm run build:*)",
+      "Bash(node server.cjs)",
+      "Bash(node -e \"JSON.parse\\(require\\('fs'\\).readFileSync\\('notification-templates.json','utf8'\\)\\); console.log\\('JSON valid'\\);\")",
+      "Bash(curl -s http://localhost:3030/:*)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3030/:*)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173/)",
+      "Bash(pkill -f \"node server.cjs\")"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-commit-learning-check.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-check.sh\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify.sh\"",
+            "timeout": 300,
+            "statusMessage": "Verifying"
+          }
+        ]
+      }
+    ]
+  }
+}

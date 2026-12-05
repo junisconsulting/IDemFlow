@@ -1,0 +1,56 @@
+# IDemFlow — single container: Express serves the API and the built React SPA
+# on port 3030. The ${…} variables below come from a .env file next to this
+# docker-compose.yml (see src/gui/.env.example for what each one means).
+services:
+  idemflow:
+    container_name: idemflow
+    build:
+      # The repository root, so the image can carry LICENSE; the root
+      # .dockerignore admits only LICENSE and src/gui.
+      context: .
+      dockerfile: src/gui/Dockerfile
+      args:
+        # PUBLIC Entra app registration IDs — baked into the SPA at build time.
+        VITE_ENTRA_CLIENT_ID: ${VITE_ENTRA_CLIENT_ID}
+        VITE_ENTRA_TENANT_ID: ${VITE_ENTRA_TENANT_ID}
+    restart: unless-stopped
+    ports:
+      # localhost only — put a TLS-terminating reverse proxy in front for server use.
+      - "127.0.0.1:3030:3030"
+    environment:
+      PORT: "3030"
+      DATA_DIR: /app/data
+      # Bootstraps the connected-tenant registry on first start (idempotent).
+      ENTRA_TENANT_ID: ${VITE_ENTRA_TENANT_ID}
+      ENTRA_CLIENT_ID: ${VITE_ENTRA_CLIENT_ID}
+      # App Owner Attestation: client id of the IDemFlow Self-Service app
+      # registration. Unset, /api/me answers 503 and the job cannot run Live.
+      # A runtime value only — the SPA reads it from /api/auth-config.
+      ENTRA_SELF_SERVICE_CLIENT_ID: ${ENTRA_SELF_SERVICE_CLIENT_ID:-}
+      # Object ids of the admin and operator groups: IDemFlow.Admin and
+      # IDemFlow.Operator count only together with their group. Unset, that role
+      # admits no one; an active Global Administrator still holds both. Runtime
+      # values only.
+      ENTRA_ADMIN_GROUP_ID: ${ENTRA_ADMIN_GROUP_ID:-}
+      ENTRA_OPERATOR_GROUP_ID: ${ENTRA_OPERATOR_GROUP_ID:-}
+      # Notification settings (auth mode, mailbox, branding, contacts ...) are
+      # set in the app only and persisted in the data volume — deliberately NO
+      # env vars for them. The exceptions: the backend identity's credentials
+      # and the Tenant Documentation job's GitHub App, so the secrets stay out
+      # of the JSON file; the backend identity's tenant is ENTRA_TENANT_ID above. Each one set in the .env wins over its Settings
+      # field, which then locks; unset, the field applies. An override file must
+      # set them under environment:, not env_file: (these entries win over
+      # env_file).
+      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:-}
+      BACKEND_CLIENT_ID: ${BACKEND_CLIENT_ID:-}
+      BACKEND_GITHUB_APP_ID: ${BACKEND_GITHUB_APP_ID:-}
+      BACKEND_GITHUB_APP_PRIVATE_KEY: ${BACKEND_GITHUB_APP_PRIVATE_KEY:-}
+      BACKEND_ANTHROPIC_API_KEY: ${BACKEND_ANTHROPIC_API_KEY:-}
+    volumes:
+      # Persistent admin state (config, automations, tenants, history,
+      # template/posture overrides). Defaults to the named volume below; set
+      # IDEMFLOW_DATA to a host path for a bind mount instead.
+      - ${IDEMFLOW_DATA:-idemflow-data}:/app/data
+
+volumes:
+  idemflow-data:

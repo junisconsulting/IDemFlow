@@ -1,0 +1,66 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+# Baselines engine bundled for the backend (npm run build:server)
+src/gui/dist-server/
+
+# Environment variables (contain tenant/client IDs)
+.env
+.env.local
+.env.*.local
+# Local compose overrides may carry BACKEND_CLIENT_SECRET (docs/setup/reference.md)
+docker-compose.override.yml
+
+# Vite
+*.local
+
+# IDE / Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# TypeScript
+*.tsbuildinfo
+
+# Runtime data files (server-generated, not source code)
+src/gui/notification-config.json
+src/gui/automations.json
+src/gui/tenants.json
+src/gui/notification-templates.json
+src/gui/posture-overrides.json
+src/gui/pim-activation-history.json
+# App Owner Attestation campaigns: app names and owner display names
+src/gui/app-attestations.json
+src/gui/cleanup-records.json
+# Holds approved CA policy snapshots — full policy bodies with the
+# tenant's group, user and location object ids.
+src/gui/ca-governance.json
+# Temp files of the atomic store write (left behind only by a crash mid-write)
+src/gui/*.json.tmp
+
+# Local working material — never committed
+/_*/
+# .scratch may be a symlink to a folder outside the checkout, hence no trailing slash
+/.scratch
+
+# Claude Code runtime artifacts and per-developer settings
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+# State of the impeccable design checker (a Claude Code plugin), per developer
+.impeccable/
+
+# Integration test token cache (contains refresh tokens)
+src/gui/.integration-token-cache.json
+
+# Logs
+npm-debug.log*

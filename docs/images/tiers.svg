@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 448" width="980" height="448">
+  <title>The tiers of Entra roles in IDemFlow's tier data, T0, path to Global Admin of its own, 17 roles such as Global Administrator, Privileged Role Administrator and Conditional Access Administrator, PIM target 2 hours with phishing-resistant MFA and two-of-three approval; T1, privileged with no path to Global Admin of its own, 76 roles such as Exchange Administrator, User Administrator and Global Reader, 8 hours with phishing-resistant MFA and approval; T2, limited or read-only, 48 roles such as Directory Readers, Message Center Reader and Teams Reader, 12 hours with MFA and no approval. Azure roles have IDemFlow's own three levels, 0 controls access, 1 operates the workload, 2 reads metadata, relative to the scope of an assignment. A role the data does not list shows as Unclassified, never as T2.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md). Tier colours follow the app: T0 red, T1 amber, T2 blue, Azure Level 0-2 the same (src/gui/src/lib/tiers.ts). Role counts and examples: src/gui/src/data/tiering/entra-roles.json; redraw when its tiers change. PIM targets from TIER_PIM_CONFIG. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <rect x="0.5" y="0.5" width="979" height="447" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <path d="M10 1 L19 5.5 L10 10 L1 5.5 Z"/><path d="M1 10 L10 14.5 L19 10"/><path d="M1 14.5 L10 19 L19 14.5"/>
+  </g>
+  <text x="52" y="33" class="kick">Entra roles by tier</text>
+  <text x="956" y="33" class="s" text-anchor="end">IDemFlow tier data, ADR 0012</text>
+
+  <!-- T0 -->
+  <rect x="24" y="52" width="290" height="270" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="40" y="68" width="38" height="24" rx="12" fill="#F7E9E8" stroke="#E8BEBB"/>
+  <text x="59" y="85" font-size="12.5" font-weight="700" fill="#B3261E" text-anchor="middle">T0</text>
+  <text x="90" y="82" class="h">Path to Global Admin</text>
+  <text x="90" y="100" class="s">on its own, in any tenant</text>
+  <path d="M40 116 H298" stroke="#E4E7EE"/>
+  <text x="40" y="140" class="k">ROLES</text>
+  <text x="40" y="160" class="b">17</text>
+  <text x="40" y="184" class="t">Global Administrator</text>
+  <text x="40" y="204" class="t">Privileged Role Administrator</text>
+  <text x="40" y="224" class="t">Conditional Access Administrator</text>
+  <path d="M40 240 H298" stroke="#E4E7EE"/>
+  <text x="40" y="262" class="k">PIM TARGET</text>
+  <text x="40" y="282" class="t">2 h, phishing-resistant MFA</text>
+  <text x="40" y="302" class="t">approval by 2 of 3 approvers</text>
+
+  <!-- T1 -->
+  <rect x="345" y="52" width="290" height="270" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="361" y="68" width="38" height="24" rx="12" fill="#F6F0E5" stroke="#E2CC99"/>
+  <text x="380" y="85" font-size="12.5" font-weight="700" fill="#A66A00" text-anchor="middle">T1</text>
+  <text x="411" y="82" class="h">Privileged</text>
+  <text x="411" y="100" class="s">no path to Global Admin of its own</text>
+  <path d="M361 116 H619" stroke="#E4E7EE"/>
+  <text x="361" y="140" class="k">ROLES</text>
+  <text x="361" y="160" class="b">76</text>
+  <text x="361" y="184" class="t">Exchange Administrator</text>
+  <text x="361" y="204" class="t">User Administrator</text>
+  <text x="361" y="224" class="t">Global Reader</text>
+  <path d="M361 240 H619" stroke="#E4E7EE"/>
+  <text x="361" y="262" class="k">PIM TARGET</text>
+  <text x="361" y="282" class="t">8 h, phishing-resistant MFA</text>
+  <text x="361" y="302" class="t">approval by manager or approver</text>
+
+  <!-- T2 -->
+  <rect x="666" y="52" width="290" height="270" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <rect x="682" y="68" width="38" height="24" rx="12" fill="#EAEEF6" stroke="#CBD5E9"/>
+  <text x="701" y="85" font-size="12.5" font-weight="700" fill="#2F56A7" text-anchor="middle">T2</text>
+  <text x="732" y="82" class="h">Limited or read-only</text>
+  <text x="732" y="100" class="s">no write path to identities</text>
+  <path d="M682 116 H940" stroke="#E4E7EE"/>
+  <text x="682" y="140" class="k">ROLES</text>
+  <text x="682" y="160" class="b">48</text>
+  <text x="682" y="184" class="t">Directory Readers</text>
+  <text x="682" y="204" class="t">Message Center Reader</text>
+  <text x="682" y="224" class="t">Teams Reader</text>
+  <path d="M682 240 H940" stroke="#E4E7EE"/>
+  <text x="682" y="262" class="k">PIM TARGET</text>
+  <text x="682" y="282" class="t">12 h, MFA</text>
+  <text x="682" y="302" class="t">no approval</text>
+
+  <!-- Azure roles -->
+  <rect x="24" y="336" width="932" height="64" rx="10" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <text x="40" y="360" class="b">Azure roles have IDemFlow's own three levels, relative to the scope of the assignment</text>
+  <rect x="40" y="370" width="10" height="10" rx="2" fill="#B3261E"/>
+  <text x="56" y="379" class="t">Level 0 controls access</text>
+  <rect x="236" y="370" width="10" height="10" rx="2" fill="#A66A00"/>
+  <text x="252" y="379" class="t">Level 1 operates the workload</text>
+  <rect x="466" y="370" width="10" height="10" rx="2" fill="#2F56A7"/>
+  <text x="482" y="379" class="t">Level 2 reads metadata</text>
+  <text x="940" y="379" class="s" text-anchor="end">never mapped onto T0–T2</text>
+
+  <text x="490" y="428" class="take" text-anchor="middle">Every tier comes from IDemFlow's own data; a role it does not list shows as Unclassified, never as T2.</text>
+</svg>

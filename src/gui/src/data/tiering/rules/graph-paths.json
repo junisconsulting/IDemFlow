@@ -1,0 +1,1262 @@
+{
+  "t0": [
+    {
+      "category": "grantsRoles",
+      "method": "POST",
+      "path": "/rolemanagement/directory/roleassignments",
+      "reason": "Creates a directory role assignment for any principal, the app's own service principal included, so it can grant itself Global Administrator."
+    },
+    {
+      "category": "grantsRoles",
+      "method": "POST",
+      "path": "/rolemanagement/directory/roleassignmentschedulerequests",
+      "reason": "A PIM assignment request with adminAssign makes any principal an active holder of any directory role, Global Administrator included."
+    },
+    {
+      "category": "grantsRoles",
+      "method": "POST",
+      "path": "/rolemanagement/directory/roleeligibilityschedulerequests",
+      "reason": "A PIM eligibility request makes any user eligible for any directory role, Global Administrator included, which that user then activates for themselves."
+    },
+    {
+      "category": "grantsRoles",
+      "method": "POST",
+      "path": "/directoryroles/{id}/members",
+      "reason": "Adds any principal as a member of an activated directory role, which is a direct role grant."
+    },
+    {
+      "category": "grantsRoles",
+      "method": "POST",
+      "path": "/directoryroles/roletemplateid={roletemplateid}/members",
+      "reason": "Adds any principal to a directory role addressed by its template id, which is a direct role grant."
+    },
+    {
+      "category": "grantsRoles",
+      "method": "POST",
+      "path": "/identityGovernance/privilegedAccess/group/assignmentScheduleRequests",
+      "reason": "PIM for Groups makes any principal an active member or owner of any group, role-assignable groups included (Microsoft documents no restriction for application permissions), so the app reaches the Azure rights and Conditional Access exclusions IDemFlow's best practice puts on role-assignable groups and defeats the protection those groups give T0 objects (ADR 0008)."
+    },
+    {
+      "category": "grantsRoles",
+      "method": "POST",
+      "path": "/identityGovernance/privilegedAccess/group/eligibilityScheduleRequests",
+      "reason": "PIM for Groups makes any user eligible for membership or ownership of any group, role-assignable groups included, which that user then activates, so it reaches the same T0 groups and defeats the same protection (ADR 0008) as an active assignment."
+    },
+    {
+      "category": "grantsRoles",
+      "permission": "AppRoleAssignment.ReadWrite.All",
+      "reason": "Assigns any app role of any API to any service principal, so the app can grant itself Microsoft Graph application permissions such as RoleManagement.ReadWrite.Directory; named directly because the devx file also marks Application.Read.All least privileged on the same POST paths."
+    },
+    {
+      "category": "takesOverAccounts",
+      "method": "POST",
+      "path": "/users/{id}/authentication/temporaryaccesspassmethods",
+      "reason": "Issues a Temporary Access Pass, a full sign-in credential that satisfies MFA, for any user; with an application permission no admin hierarchy limits it, so Global Administrators are included."
+    },
+    {
+      "category": "takesOverAccounts",
+      "method": "POST",
+      "path": "/users/{id}/authentication/fido2Methods",
+      "reason": "Provisions a passkey on behalf of any user, so the app holds a phishing-resistant sign-in credential for that account, Global Administrators included."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "permission": "Application.ReadWrite.All",
+      "reason": "Adds passwords, certificates or federated identity credentials to any application or service principal and changes their owners, so the app can sign in as any workload identity, privileged ones included; named directly because the credential paths list only Application.ReadWrite.OwnedBy as least privileged."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "permission": "Directory.ReadWrite.All",
+      "reason": "Microsoft lists it as a higher privileged permission for addPassword and addKey on any application and service principal, so the app can sign in as any workload identity; named directly because it is never the least privileged permission on those paths."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "permission": "AgentIdentityBlueprint.AddRemoveCreds.All",
+      "reason": "Adds credentials to any agent identity blueprint and so impersonates every agent identity created from it, the path ADR 0012 keeps Agent ID Administrator at T0 for; named directly because the blueprint PATCH path also lists a branding-only permission as least privileged."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "permission": "AgentIdentityBlueprint.ReadWrite.All",
+      "reason": "Microsoft lists it as a higher privileged permission for addPassword and addKey on any agent identity blueprint, so the app can impersonate every agent identity created from it (ADR 0012, Agent ID Administrator)."
+    },
+    {
+      "category": "takesOverAccounts",
+      "permission": "DeviceManagementScripts.ReadWrite.All",
+      "reason": "Creates and changes Intune PowerShell, shell and remediation scripts, which run as SYSTEM on managed devices, admin workstations included: the path ADR 0012 keeps Intune Administrator at T0 for; named directly because the devx file marks a read permission least privileged on the script paths."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "POST",
+      "path": "/domains/{id}/federationConfiguration",
+      "reason": "Federates a verified domain with an identity provider the app chooses, which then issues sign-in tokens for that domain's users (ADR 0012, Domain Name Administrator)."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "PATCH",
+      "path": "/domains/{id}/federationConfiguration/{configurationId}",
+      "reason": "Changes an existing domain federation, its signing certificate and issuer included, so another identity provider signs in that domain's users."
+    },
+    {
+      "category": "federatesSignIn",
+      "permission": "Domain.ReadWrite.All",
+      "reason": "Adds and verifies domains and is a higher privileged permission for the domain federation paths, so it can federate sign-in like Domain-InternalFederation.ReadWrite.All (ADR 0012, Domain Name Administrator)."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "POST",
+      "path": "/directory/federationconfigurations",
+      "reason": "Creates a SAML or WS-Fed federation with an external identity provider, the capability ADR 0012 keeps External Identity Provider Administrator at T0 for."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "PATCH",
+      "path": "/directory/federationconfigurations/{id}",
+      "reason": "Changes an external SAML or WS-Fed federation, its issuer and signing certificate included (ADR 0012, External Identity Provider Administrator)."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "POST",
+      "path": "/directory/federationconfigurations/{id}/microsoft.graph.samlorwsfedexternaldomainfederation/domains",
+      "reason": "Binds further domains to an external SAML or WS-Fed federation (ADR 0012, External Identity Provider Administrator)."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "POST",
+      "path": "/organization/{id}/certificatebasedauthconfiguration",
+      "reason": "Adds a certificate authority to the tenant's trust store for certificate-based authentication, so certificates the app issues sign in as any user that method covers, Global Administrators included."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "POST",
+      "path": "/directory/publicKeyInfrastructure/certificateBasedAuthConfigurations/{id}/certificateAuthorities",
+      "reason": "Adds a certificate authority that certificate-based authentication trusts for user sign-in."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "POST",
+      "path": "/directory/publicKeyInfrastructure/certificateBasedAuthConfigurations/{id}/upload",
+      "reason": "Uploads certificate authorities in bulk into a trust store that certificate-based authentication uses for user sign-in."
+    },
+    {
+      "category": "federatesSignIn",
+      "method": "PATCH",
+      "path": "/directory/publicKeyInfrastructure/certificateBasedAuthConfigurations/{id}/certificateAuthorities/{id}",
+      "reason": "Replaces a trusted certificate authority's certificate, so another issuer signs in users through certificate-based authentication."
+    },
+    {
+      "category": "controlsSignIn",
+      "permission": "Policy.ReadWrite.ConditionalAccess",
+      "reason": "Creates, changes and deletes Conditional Access policies, so one policy can block sign-in for every user, admins included, or remove the controls on every sign-in; named directly because the devx file marks Policy.Read.All least privileged on the policy paths."
+    },
+    {
+      "category": "takesOverAccounts",
+      "permission": "DeviceManagementApps.ReadWrite.All",
+      "reason": "Creates and assigns Intune apps whose Win32 installer and PowerShell install scripts run as SYSTEM on managed devices, admin workstations included: the path ADR 0012 keeps Intune Administrator at T0 for; named directly because its least-privileged paths do not show the installer."
+    },
+    {
+      "category": "impersonatesWorkloads",
+      "permission": "Application.ReadUpdate.All",
+      "reason": "Adds a password or a federated identity credential to any application and so signs in as it, privileged ones included: an app holding only this permission did both and then signed in as the other app (verified live in DEV 2026-11-27); named directly because Microsoft documents no paths for it."
+    },
+    {
+      "category": "grantsRoles",
+      "permission": "PrivilegedAccess.ReadWrite.AzureADGroup",
+      "reason": "Creates PIM for Groups assignment requests app-only: an app holding only this permission made a principal an active member of a group (verified live in DEV 2026-11-27), the reach PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup is T0 for; named directly because the devx file and Microsoft Learn list only its reads."
+    },
+    {
+      "category": "takesOverAccounts",
+      "permission": "User-PasswordProfile.ReadWrite.All",
+      "reason": "Resets the password of any user, Global Administrators included: app-only with no directory role it reset an active Global Administrator's and a Cloud Application Administrator's password, while User.ReadWrite.All was refused for every user (seen live 2026-12-05); named directly because its one path, PATCH /users/{id}, is shared with permissions that write harmless profile fields."
+    }
+  ],
+  "preconditions": [
+    {
+      "precondition": "azureGroup",
+      "permission": "GroupMember.ReadWrite.All",
+      "reason": "Adds members to every group that is not role-assignable; Microsoft names it least privileged for adding members, but the devx file lists no path for adding one, so the permission is named directly."
+    },
+    {
+      "precondition": "azureGroup",
+      "permission": "Directory.ReadWrite.All",
+      "reason": "Microsoft lists it as a higher privileged permission for adding group members and owners, and no path marks it least privileged for either."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/groups/{id}/owners",
+      "reason": "Makes any account owner of a group that is not role-assignable, and an owner manages the group's members."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/teams/{id}/members",
+      "reason": "Adding a member to a team adds it to the team's Microsoft 365 group, which can hold Azure rights."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/teams/{id}/members/add",
+      "reason": "Adding members to a team in bulk adds them to the team's Microsoft 365 group, which can hold Azure rights."
+    },
+    {
+      "precondition": "azureGroup",
+      "permission": "TeamMember.ReadWrite.All",
+      "reason": "Adds members and owners to every team and so to its Microsoft 365 group; devx marks it least privileged only for removing members."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/identityGovernance/privilegedAccess/group/assignmentScheduleRequests",
+      "reason": "Makes an account an active member or owner of a group through PIM for Groups."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/identityGovernance/privilegedAccess/group/eligibilityScheduleRequests",
+      "reason": "Makes an account eligible for membership or ownership of a group through PIM for Groups, which it can then activate."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/identitygovernance/entitlementmanagement/assignmentrequests",
+      "reason": "Assigns an access package directly to an account, which adds it to every group the package holds."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/identitygovernance/entitlementmanagement/accesspackageassignmentrequests",
+      "reason": "Assigns an access package directly to an account (older API), which adds it to every group the package holds."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "POST",
+      "path": "/identitygovernance/lifecycleworkflows/workflows",
+      "reason": "Creates a lifecycle workflow whose built-in task adds the users in scope to any group that is not role-assignable."
+    },
+    {
+      "precondition": "azureGroup",
+      "method": "PATCH",
+      "path": "/identitygovernance/lifecycleworkflows/workflows/{id}/tasks/{id}",
+      "reason": "Changes a workflow task, for example the groups a task adds users to."
+    },
+    {
+      "precondition": "azureGroup",
+      "permission": "LifecycleWorkflows.ReadWrite.All",
+      "reason": "Creates and changes lifecycle workflows, whose built-in task adds users to groups; devx marks it least privileged only on settings and task resumption."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/temporaryaccesspassmethods",
+      "reason": "Issues a Temporary Access Pass, a sign-in method, to a user."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/phonemethods",
+      "reason": "Registers a phone a user can sign in or reset the password with."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "PATCH",
+      "path": "/users/{id}/authentication/phonemethods/{id}",
+      "reason": "Changes the number of a user's sign-in phone."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/phonemethods/{id}/enablesmssignin",
+      "reason": "Turns a phone number into a password-free SMS sign-in for a user."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/emailmethods",
+      "reason": "Registers an email address through which a user's password can be reset."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "PATCH",
+      "path": "/users/{id}/authentication/emailmethods/{id}",
+      "reason": "Changes the email address through which a user's password can be reset."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/hardwareOathMethods",
+      "reason": "Creates a hardware OATH token for a user, a method that can reset the user's password through self-service."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/hardwareOathMethods/assignAndActivate",
+      "reason": "Assigns and activates a hardware OATH token as a user's method, which can reset the user's password through self-service."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/hardwareOathMethods/assignAndActivateBySerialNumber",
+      "reason": "Assigns and activates a hardware OATH token by serial number as a user's method, which can reset the user's password through self-service."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/hardwareOathMethods/{id}/activate",
+      "reason": "Activates a hardware OATH token assigned to a user, a method that can reset the user's password through self-service."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/authentication/fido2Methods",
+      "reason": "Registers a passkey for a user on their behalf."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "PUT",
+      "path": "/users/{id}/authentication/qrcodepinmethod",
+      "reason": "Creates a QR code and PIN for a user, a sign-in method of its own."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "PATCH",
+      "path": "/users/{id}/authentication/qrcodepinmethod*",
+      "reason": "Changes a user's QR code or PIN, a sign-in method of its own."
+    },
+    {
+      "precondition": "ownedApp",
+      "method": "POST",
+      "path": "/users/{id}/convertExternalToInternalMemberUser",
+      "reason": "Converts an external user to an internal one with a password the app sets."
+    },
+    {
+      "precondition": "ownedApp",
+      "permission": "User.ManageIdentities.All",
+      "reason": "Changes the sign-in identities of users (sign-in names and federated identities), which devx cannot tell apart from other user properties on PATCH /users/{id}."
+    }
+  ],
+  "sensitive": [
+    {
+      "method": "GET",
+      "path": "/users/{id}/messages*",
+      "reason": "Reads users' mail, including subjects and senders (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/mailfolders*messages*",
+      "reason": "Reads users' mail in their folders (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/me/messages*",
+      "reason": "Reads mail (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/me/mailfolders*messages*",
+      "reason": "Reads mail in folders (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/admin/exchange/mailboxes/{id}/folders/{id}/items*",
+      "reason": "Reads the items of any mailbox (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "method": "POST",
+      "path": "/admin/exchange/mailboxes/{id}/exportItems",
+      "reason": "Exports the items of any mailbox (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "permission": "MailboxItem.ImportExport.All",
+      "reason": "Exports the items of any mailbox; devx marks it least privileged only for importing, so the path cannot carry it."
+    },
+    {
+      "method": "GET",
+      "path": "/admin/exchange/tracing/messagetraces*",
+      "reason": "Reads the message trace: senders, recipients and subjects of the organization's mail (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}/conversations*",
+      "reason": "Reads the conversations of Microsoft 365 groups, which are group mail (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}/threads*",
+      "reason": "Reads the threads of Microsoft 365 groups, which are group mail (ADR 0012: mail is sensitive data)."
+    },
+    {
+      "permission": "Group.Read.All",
+      "reason": "Microsoft's description includes reading the conversations of all groups, which are group mail; devx marks Group-Conversation.Read.All least privileged on those paths."
+    },
+    {
+      "permission": "Group.ReadWrite.All",
+      "reason": "Microsoft's description includes reading and writing the conversations of all groups, which are group mail; devx marks Group-Conversation.* least privileged on those paths."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/events*",
+      "reason": "Reads users' calendar events with subject, body and attendees, content of their mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/calendar*",
+      "reason": "Reads users' calendars and their events, content of their mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/me/events*",
+      "reason": "Reads calendar events, content of a mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/me/calendar*",
+      "reason": "Reads calendars and their events, content of a mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}/events*",
+      "reason": "Reads the events of group calendars, content of the group's mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}/calendar*",
+      "reason": "Reads group calendars and their events, content of the group's mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/contacts",
+      "reason": "Reads users' personal contacts, content of their mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/contacts/delta",
+      "reason": "Reads changes to users' personal contacts, content of their mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/contacts/{id}",
+      "reason": "Reads a user's personal contact, content of their mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/contacts/{id}/photo*",
+      "reason": "Reads the photo of a user's personal contact, content of their mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/contactfolders*",
+      "reason": "Reads users' contact folders and contacts, content of their mailbox."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/drive*",
+      "reason": "Reads users' OneDrive files (ADR 0012: files are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/me/drive*",
+      "reason": "Reads OneDrive files (ADR 0012: files are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/drives/*",
+      "reason": "Reads files in any drive (ADR 0012: files are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}/drive*",
+      "reason": "Reads the files of groups (ADR 0012: files are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/sites/{id}/drive*",
+      "reason": "Reads the files of SharePoint sites (ADR 0012: files are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/shares/*",
+      "reason": "Reads files through sharing links (ADR 0012: files are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/storage/fileStorage/containers*",
+      "reason": "Reads the files in SharePoint Embedded containers (ADR 0012: files are sensitive data)."
+    },
+    {
+      "permission": "Sites.Read.All",
+      "reason": "Reads the documents and list items of every SharePoint site; devx marks it least privileged mostly on site metadata, so the content paths cannot carry it."
+    },
+    {
+      "permission": "Sites.ReadWrite.All",
+      "reason": "Reads and writes the documents and list items of every SharePoint site."
+    },
+    {
+      "permission": "Sites.Manage.All",
+      "reason": "Reads and changes the documents and lists of every SharePoint site."
+    },
+    {
+      "permission": "Sites.FullControl.All",
+      "reason": "Has full control of every SharePoint site, its documents included."
+    },
+    {
+      "permission": "Sites.Selected",
+      "reason": "Reads the documents of the sites an admin grants it, content of others (ADR 0012: files are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "*/onenote/*",
+      "reason": "Reads OneNote notebooks of users, groups and sites, content of others."
+    },
+    {
+      "method": "*",
+      "path": "/users/{id}/notes*",
+      "reason": "Reads and writes users' short notes, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/todo*",
+      "reason": "Reads users' To Do lists and tasks, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/planner/*",
+      "reason": "Reads Planner plans and tasks, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/chats/getallmessages",
+      "reason": "Reads every chat message of a user (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/chats/getAllRetainedMessages",
+      "reason": "Reads every retained chat message of a user (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/chats/{id}/messages*",
+      "reason": "Reads chat messages (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/chats/{id}/pinnedmessages*",
+      "reason": "Reads pinned chat messages (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/teams/{id}/channels/{id}/messages*",
+      "reason": "Reads channel messages (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/teams/{id}/channels/getallmessages",
+      "reason": "Reads every channel message of a team (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/teams/{id}/channels/getAllRetainedMessages",
+      "reason": "Reads every retained channel message of a team (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/teamwork/deletedteams/{id}/channels/getallmessages",
+      "reason": "Reads the channel messages of deleted teams (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/communications/getAllOnlineMeetingMessages",
+      "reason": "Reads the messages of meeting conversations, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/onlinemeetings*",
+      "reason": "Reads users' online meetings with subject, participants and join details, and their recordings, transcripts and AI notes where marked least privileged."
+    },
+    {
+      "method": "GET",
+      "path": "/me/onlinemeetings/*",
+      "reason": "Reads online meetings with their recordings, transcripts and reports."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/adhocCalls/*",
+      "reason": "Reads the recordings and transcripts of users' calls, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/education/classes/{id}/assignments/{id}/submissions*",
+      "reason": "Reads students' submitted work and its outcomes, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/education/classes/{id}/getrecentlymodifiedsubmissions",
+      "reason": "Reads students' recently changed submissions, content of others."
+    },
+    {
+      "method": "*",
+      "path": "/copilot/communications/realTimeActivityFeed/*",
+      "reason": "Reads meeting transcripts while the meeting runs, content of others."
+    },
+    {
+      "permission": "Calls.AccessMedia.All",
+      "reason": "Accesses the audio and video streams of calls the app takes part in, content of others; devx cannot tell it from other call permissions on the call paths."
+    },
+    {
+      "method": "GET",
+      "path": "/communications/callrecords*",
+      "reason": "Reads call records with participants, phone numbers and devices, the call log of others."
+    },
+    {
+      "method": "GET",
+      "path": "/copilot/users/{id}/interactionHistory/*",
+      "reason": "Reads users' Copilot prompts and responses, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{userId}/dataSecurityAndGovernance/activities/*",
+      "reason": "Reads the activity log of users' interactions with content and AI apps."
+    },
+    {
+      "method": "GET",
+      "path": "/print/printers/{id}/jobs/{id}/documents/*",
+      "reason": "Reads the documents of print jobs, content of others."
+    },
+    {
+      "method": "POST",
+      "path": "/users/{id}/exportpersonaldata",
+      "reason": "Exports the personal data a user holds in Microsoft 365, content of others."
+    },
+    {
+      "method": "GET",
+      "path": "/auditlogs/directoryaudits*",
+      "reason": "Reads the directory audit log (ADR 0012: audit logs are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/auditlogs/signins*",
+      "reason": "Reads the sign-in log (ADR 0012: sign-in logs are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/auditlogs/provisioning*",
+      "reason": "Reads the provisioning log (ADR 0012: audit logs are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/auditlogs/customsecurityattributeaudits*",
+      "reason": "Reads the audit log of custom security attributes (ADR 0012: audit logs are sensitive data)."
+    },
+    {
+      "permission": "ProvisioningLog.Read.All",
+      "reason": "Reads the provisioning log; devx marks AuditLog.Read.All least privileged on that path."
+    },
+    {
+      "method": "*",
+      "path": "/security/auditLog/queries*",
+      "reason": "Searches the unified audit log (ADR 0012: audit logs are sensitive data)."
+    },
+    {
+      "permission": "AuditLogsQuery.Read.All",
+      "reason": "Searches the unified audit log of every workload; devx marks only the Entra variant least privileged on the shared path."
+    },
+    {
+      "permission": "AuditLogsQuery-Exchange.Read.All",
+      "reason": "Searches the Exchange audit log, which records mailbox access; the shared path cannot tell it apart."
+    },
+    {
+      "permission": "AuditLogsQuery-SharePoint.Read.All",
+      "reason": "Searches the SharePoint audit log, which records file access; the shared path cannot tell it apart."
+    },
+    {
+      "permission": "AuditLogsQuery-OneDrive.Read.All",
+      "reason": "Searches the OneDrive audit log, which records file access; the shared path cannot tell it apart."
+    },
+    {
+      "permission": "AuditLogsQuery-CRM.Read.All",
+      "reason": "Searches the Dynamics 365 audit log; the shared path cannot tell it apart."
+    },
+    {
+      "permission": "AuditLogsQuery-Endpoint.Read.All",
+      "reason": "Searches the endpoint audit log; the shared path cannot tell it apart."
+    },
+    {
+      "method": "GET",
+      "path": "/networkaccess/logs/*",
+      "reason": "Reads the Global Secure Access traffic logs, which record the destinations users reach."
+    },
+    {
+      "permission": "BitlockerKey.Read.All",
+      "reason": "Reads the BitLocker recovery keys themselves; devx marks BitlockerKey.ReadBasic.All least privileged on the same paths, which reads only their metadata."
+    },
+    {
+      "method": "GET",
+      "path": "/devicelocalcredentials/{id}",
+      "reason": "Reads the Windows LAPS password of a device (ADR 0012: LAPS secrets are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/alerts*",
+      "reason": "Reads security alerts with their evidence (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/incidents*",
+      "reason": "Reads security incidents with their alerts and evidence (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "POST",
+      "path": "/security/runhuntingquery",
+      "reason": "Runs advanced hunting queries over device, email and identity events (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/threatsubmission/emailthreats",
+      "reason": "Reads emails submitted for threat analysis (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/threatsubmission/emailthreats/*",
+      "reason": "Reads emails submitted for threat analysis (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/threatsubmission/filethreats",
+      "reason": "Reads files submitted for threat analysis (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/threatsubmission/filethreats/*",
+      "reason": "Reads files submitted for threat analysis (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/threatsubmission/urlthreats",
+      "reason": "Reads URLs submitted for threat analysis (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/threatsubmission/urlthreats/*",
+      "reason": "Reads URLs submitted for threat analysis (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/collaboration/analyzedEmails*",
+      "reason": "Reads emails analyzed by Defender for Office 365 (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/informationprotection/threatassessmentrequests*",
+      "reason": "Reads threat assessment requests with the mail, files and URLs submitted (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/security/caseManagement/cases*",
+      "reason": "Reads security and compliance cases with their evidence."
+    },
+    {
+      "method": "GET",
+      "path": "/security/partner/securityalerts*",
+      "reason": "Reads the security alerts of customer tenants (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/identityprotection/riskdetections*",
+      "reason": "Reads risk detections with the sign-in details behind them (ADR 0012: sign-in logs and security evidence are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/identityProtection/agentRiskDetections*",
+      "reason": "Reads risk detections of agents with their evidence (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/riskdetections*",
+      "reason": "Reads risk detections with the sign-in details behind them (ADR 0012: sign-in logs and security evidence are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/identityprotection/riskyusers*",
+      "reason": "Reads risky users and their risk history (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/riskyusers*",
+      "reason": "Reads risky users and their risk history (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/identityprotection/riskyserviceprincipals*",
+      "reason": "Reads risky service principals and their risk history (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/identityprotection/riskyagents*",
+      "reason": "Reads risky agents and their risk history (ADR 0012: security evidence is sensitive data)."
+    },
+    {
+      "method": "*",
+      "path": "/security/cases/ediscoverycases*",
+      "reason": "Works on eDiscovery cases, which search, hold and export the content of mailboxes and sites."
+    },
+    {
+      "method": "*",
+      "path": "/compliance/ediscovery*",
+      "reason": "Works on eDiscovery cases (older API), which search, hold and export the content of mailboxes and sites."
+    },
+    {
+      "method": "*",
+      "path": "/privacy/subjectrightsrequests*",
+      "reason": "Reads subject rights requests with the personal data found for a person, content of others."
+    },
+    {
+      "method": "*",
+      "path": "/security/subjectrightsrequests*",
+      "reason": "Reads subject rights requests with the personal data found for a person, content of others."
+    },
+    {
+      "permission": "SecurityAnalyzedMessage.ReadWrite.All",
+      "reason": "Reads and remediates emails analyzed by Defender for Office 365; devx marks it least privileged only on the remediation paths."
+    },
+    {
+      "permission": "ThreatHunting.ReadWrite.All",
+      "reason": "Runs advanced hunting queries over device, email and identity events; devx marks ThreatHunting.Read.All least privileged on the query path."
+    },
+    {
+      "permission": "IdentityRiskEvent.ReadWrite.All",
+      "reason": "Reads risk detections with the sign-in details behind them; devx marks it least privileged only on its write paths."
+    },
+    {
+      "permission": "IdentityRiskyUser.ReadWrite.All",
+      "reason": "Reads risky users and their risk history; devx marks it least privileged only on its write paths."
+    },
+    {
+      "permission": "IdentityRiskyServicePrincipal.ReadWrite.All",
+      "reason": "Reads risky service principals and their risk history; devx marks it least privileged only on its write paths."
+    },
+    {
+      "permission": "IdentityRiskyAgent.ReadWrite.All",
+      "reason": "Reads risky agents and their risk history; devx marks it least privileged only on its write paths."
+    },
+    {
+      "permission": "CaseManagement.ReadWrite.All",
+      "reason": "Reads and writes security and compliance cases with their evidence; devx marks it least privileged only on its write paths."
+    },
+    {
+      "permission": "PrintJob.ReadWrite.All",
+      "reason": "Reads and writes the documents of print jobs, content of others; devx marks PrintJob.Read.All least privileged on the document path."
+    },
+    {
+      "permission": "EduAssignments.ReadWrite.All",
+      "reason": "Reads and grades students' submitted work, content of others; devx marks it least privileged only on its write paths."
+    },
+    {
+      "permission": "EduAssignments.ReadWriteBasic.All",
+      "reason": "Reads and returns students' submitted work, content of others; devx marks it least privileged only on its write paths."
+    },
+    {
+      "method": "GET",
+      "path": "/teams/{id}/schedule/timesoff*",
+      "reason": "Reads employees' time off in Shifts (ADR 0012: HR data is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/teams/{id}/schedule/timeoffrequests*",
+      "reason": "Reads employees' time-off requests in Shifts (ADR 0012: HR data is sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/teams/{id}/schedule/timecards*",
+      "reason": "Reads employees' clock-in and clock-out records in Shifts (ADR 0012: HR data is sensitive data)."
+    },
+    {
+      "permission": "ExternalItem.Read.All",
+      "reason": "Reads the items external systems index into Microsoft 365 through Graph connectors, content of others; devx marks it least privileged only on connector groups."
+    },
+    {
+      "permission": "ExternalItem.ReadWrite.All",
+      "reason": "Reads and writes the items external systems index into Microsoft 365 through Graph connectors, content of others."
+    },
+    {
+      "permission": "DeviceManagementManagedDevices.PrivilegedOperations.All",
+      "reason": "Reads the FileVault recovery key of managed macOS devices, a disk encryption secret like a BitLocker key; Microsoft's API page names only this permission, while devx marks another one least privileged on that path."
+    },
+    {
+      "method": "GET",
+      "path": "/devicemanagement/hardwarepasswordinfo*",
+      "reason": "Reads the current and previous BIOS passwords of managed devices, a device secret like a LAPS password (ADR 0012: secrets of others are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/teamwork/getAllTargetedMessages",
+      "reason": "Reads the targeted messages other people received in group chats and channels (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}/teamwork/getAllRetainedTargetedMessages",
+      "reason": "Reads the retained targeted messages other people received in group chats and channels (ADR 0012: chats are sensitive data)."
+    },
+    {
+      "permission": "EduReports-Reflect.Read.All",
+      "reason": "Reads students' Reflect check-in answers with their names, personal statements of others like submitted work; devx marks only the anonymous variant least privileged on the shared path."
+    }
+  ],
+  "narrow": [
+    {
+      "permission": "OrganizationalBranding.ReadWrite.All",
+      "reason": "Writes only the sign-in page branding, a narrow feature ADR 0012 names as T2."
+    },
+    {
+      "permission": "Printer.ReadWrite.All",
+      "reason": "Writes only printer properties, a narrow feature ADR 0012 names as T2."
+    },
+    {
+      "permission": "PrintTaskDefinition.ReadWrite.All",
+      "reason": "Writes only Universal Print task definitions, part of the printer feature ADR 0012 names as T2."
+    },
+    {
+      "method": "*",
+      "path": "/search/acronyms*",
+      "reason": "Writes Microsoft Search acronyms, search answers ADR 0012 names as a T2 feature."
+    },
+    {
+      "method": "*",
+      "path": "/search/bookmarks*",
+      "reason": "Writes Microsoft Search bookmarks, search answers ADR 0012 names as a T2 feature."
+    },
+    {
+      "method": "*",
+      "path": "/search/qna*",
+      "reason": "Writes Microsoft Search Q&As, search answers ADR 0012 names as a T2 feature."
+    },
+    {
+      "permission": "PeopleSettings.ReadWrite.All",
+      "reason": "Writes only profile card and people settings, a narrow feature ADR 0012 names as T2 (People Administrator)."
+    },
+    {
+      "permission": "ProfilePhoto.ReadWrite.All",
+      "reason": "Writes only profile photos of users and groups, a narrow feature ADR 0012 names as T2 (People Administrator)."
+    },
+    {
+      "permission": "TeamworkCustomEmoji.Create.All",
+      "reason": "Writes only the organization's custom emoji in Teams."
+    },
+    {
+      "permission": "TeamworkTag.ReadWrite.All",
+      "reason": "Writes only tags in teams, labels for @-mentioning groups of members."
+    },
+    {
+      "permission": "TeamworkDevice.ReadWrite.All",
+      "reason": "Restarts, diagnoses and updates Teams devices only, a narrow feature ADR 0012 names as T2 (Teams Devices Administrator)."
+    },
+    {
+      "permission": "Place.ReadWrite.All",
+      "reason": "Writes only rooms, buildings and their maps."
+    },
+    {
+      "permission": "PlaceDevice.ReadWrite.All",
+      "reason": "Writes only workplace sensor devices and their telemetry."
+    },
+    {
+      "permission": "PlaceDeviceTelemetry.ReadWrite.All",
+      "reason": "Writes only telemetry of workplace sensor devices."
+    },
+    {
+      "permission": "Presence.ReadWrite.All",
+      "reason": "Writes only users' Teams presence and status message."
+    },
+    {
+      "permission": "TermStore.ReadWrite.All",
+      "reason": "Writes only the SharePoint term store, the taxonomy used to tag content."
+    },
+    {
+      "permission": "LearningContent.ReadWrite.All",
+      "reason": "Writes only the course catalog of a Viva Learning content provider."
+    },
+    {
+      "permission": "OrgSettings-Microsoft365Install.ReadWrite.All",
+      "reason": "Writes only the installation options of Microsoft 365 apps, a narrow feature's own settings."
+    },
+    {
+      "permission": "OrgSettings-DynamicsVoice.ReadWrite.All",
+      "reason": "Writes only the Dynamics 365 Customer Voice settings, a narrow feature's own settings."
+    },
+    {
+      "permission": "OrgSettings-AppsAndServices.ReadWrite.All",
+      "reason": "Writes only whether users may start trials and use the Office Store, a narrow feature's own settings."
+    }
+  ],
+  "readOnlyPost": [
+    {
+      "path": "*/checkmembergroups",
+      "reason": "Checks which of the given groups an object belongs to; returns ids, changes nothing."
+    },
+    {
+      "path": "*/checkmemberobjects",
+      "reason": "Checks which of the given groups, roles or units an object belongs to; returns ids, changes nothing."
+    },
+    {
+      "path": "*/getmembergroups",
+      "reason": "Lists the groups an object belongs to; returns ids, changes nothing."
+    },
+    {
+      "path": "*/getmemberobjects",
+      "reason": "Lists the groups, roles and units an object belongs to; returns ids, changes nothing."
+    },
+    {
+      "path": "/directoryobjects/getbyids",
+      "reason": "Reads directory objects by a list of ids; changes nothing."
+    },
+    {
+      "path": "/directoryobjects/getavailableextensionproperties",
+      "reason": "Lists the directory extension properties registered in the tenant; changes nothing."
+    },
+    {
+      "path": "*/validateproperties",
+      "reason": "Checks a display name or mail nickname against the naming policy; changes nothing."
+    },
+    {
+      "path": "/directory/deleteditems/getuserownedobjects",
+      "reason": "Lists deleted objects a user owned; changes nothing."
+    },
+    {
+      "path": "*/getmailtips",
+      "reason": "Reads mail tips such as automatic replies and mailbox full for recipients; changes nothing."
+    },
+    {
+      "path": "*/calendar/getschedule",
+      "reason": "Reads free/busy availability; changes nothing."
+    },
+    {
+      "path": "*/getstaffavailability",
+      "reason": "Reads the availability of Bookings staff; changes nothing."
+    },
+    {
+      "path": "/communications/getpresencesbyuserid",
+      "reason": "Reads the presence of several users; changes nothing."
+    },
+    {
+      "path": "*/translateexchangeids",
+      "reason": "Converts Outlook item ids between formats; changes nothing."
+    },
+    {
+      "path": "/users/{id}/getTeamsLicensingDetails",
+      "reason": "Reads a user's Teams licensing details; changes nothing."
+    },
+    {
+      "path": "*/onenote/notebooks/getnotebookfromweburl",
+      "reason": "Looks up a notebook by its URL; changes nothing."
+    },
+    {
+      "path": "/solutions/businessscenarios/{id}/planner/getplan",
+      "reason": "Reads the Planner plan of a business scenario; changes nothing."
+    },
+    {
+      "path": "/search/query",
+      "reason": "Runs a Microsoft Search query; changes nothing."
+    },
+    {
+      "path": "*/backupRestore/restorePoints/search",
+      "reason": "Searches the restore points of Microsoft 365 Backup; changes nothing."
+    },
+    {
+      "path": "/security/runhuntingquery",
+      "reason": "Runs an advanced hunting query; reads only."
+    },
+    {
+      "path": "/security/auditLog/queries",
+      "reason": "Starts a search of the unified audit log; reads only."
+    },
+    {
+      "path": "/identity/conditionalaccess/evaluate",
+      "reason": "Evaluates which Conditional Access policies would apply to a sign-in (What If); changes nothing."
+    },
+    {
+      "path": "*/validateAuthenticationConfiguration",
+      "reason": "Checks the authentication configuration of a custom authentication extension; changes nothing."
+    },
+    {
+      "path": "/dataclassification/classifyfile",
+      "reason": "Classifies a file against sensitive information types and returns the result; changes nothing."
+    },
+    {
+      "path": "/dataclassification/classifytext",
+      "reason": "Classifies text against sensitive information types and returns the result; changes nothing."
+    },
+    {
+      "path": "*/sensitivitylabels/evaluateapplication",
+      "reason": "Computes which sensitivity label should apply to content; changes nothing."
+    },
+    {
+      "path": "*/sensitivitylabels/evaluateclassificationresults",
+      "reason": "Computes a sensitivity label from classification results; changes nothing."
+    },
+    {
+      "path": "*/sensitivitylabels/evaluateremoval",
+      "reason": "Computes whether a sensitivity label may be removed; changes nothing."
+    },
+    {
+      "path": "*/sensitivitylabels/extractcontentlabel",
+      "reason": "Reads the sensitivity label from content metadata; changes nothing."
+    },
+    {
+      "path": "*/informationprotection/policy/labels/evaluateapplication",
+      "reason": "Computes which sensitivity label should apply to content; changes nothing."
+    },
+    {
+      "path": "/informationprotection/policy/labels/evaluateremoval",
+      "reason": "Computes whether a sensitivity label may be removed; changes nothing."
+    },
+    {
+      "path": "/informationprotection/policy/labels/extractlabel",
+      "reason": "Reads the sensitivity label from content metadata; changes nothing."
+    },
+    {
+      "path": "/informationprotection/policy/labels/{id}/evaluateclassificationresults",
+      "reason": "Computes a sensitivity label from classification results; changes nothing."
+    },
+    {
+      "path": "/informationProtection/sensitivityLabels/evaluate",
+      "reason": "Computes which sensitivity label should apply to content; changes nothing."
+    },
+    {
+      "path": "*/dataSecurityAndGovernance/protectionScopes/compute",
+      "reason": "Computes the data protection policies that apply to a user or app; changes nothing."
+    },
+    {
+      "path": "*/dataSecurityAndGovernance/protectionScopes/computePolicyXml",
+      "reason": "Computes the data protection policies that apply to a user; changes nothing."
+    },
+    {
+      "path": "/security/dataSecurityAndGovernance/sensitivityLabels/computeRightsAndInheritance",
+      "reason": "Computes the usage rights and inherited label of content; changes nothing."
+    },
+    {
+      "path": "*/driveitem/preview",
+      "reason": "Returns a short-lived preview URL of a file; changes nothing."
+    },
+    {
+      "path": "*/items/{id}/preview",
+      "reason": "Returns a short-lived preview URL of a file; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/reports/get*",
+      "reason": "Runs an Intune report and returns its rows; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/reports/exportjobs",
+      "reason": "Exports an Intune report for download; changes no device or policy."
+    },
+    {
+      "path": "/devicemanagement/virtualendpoint/reports/get*",
+      "reason": "Runs a Cloud PC report and returns its rows; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/virtualendpoint/reports/retrieve*",
+      "reason": "Runs a Cloud PC report and returns its rows; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/virtualendpoint/reports/exportjobs",
+      "reason": "Exports a Cloud PC report for download; changes no device or policy."
+    },
+    {
+      "path": "*/gethealthmetrics",
+      "reason": "Reads health metrics of a connector or tunnel server; changes nothing."
+    },
+    {
+      "path": "*/gethealthmetrictimeseries",
+      "reason": "Reads health metrics of a connector or tunnel server over time; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/getassignmentfiltersstatusdetails",
+      "reason": "Reads the status of assignment filters; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/evaluateassignmentfilter",
+      "reason": "Evaluates which devices an assignment filter matches; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/assignmentfilters/validatefilter",
+      "reason": "Checks the syntax of an assignment filter rule; changes nothing."
+    },
+    {
+      "path": "*/getrolescopetagsbyid",
+      "reason": "Reads Intune scope tags by id; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/devicecompliancepolicies/getnoncompliantdevicestoretire",
+      "reason": "Lists noncompliant devices due for retirement; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/devicecompliancepolicies/validatecompliancescript",
+      "reason": "Checks the syntax of a compliance script; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/devicehealthscripts/extractParametersFromScript",
+      "reason": "Parses the parameters out of a script; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/operationapprovalrequests/getrequeststatus",
+      "reason": "Reads the status of a multi-admin approval request; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/resourceaccessprofiles/querybyplatformtype",
+      "reason": "Lists resource access profiles of a platform; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/zebrafotaconnector/hasactivedeployments",
+      "reason": "Checks whether Zebra firmware deployments are running; changes nothing."
+    },
+    {
+      "path": "/devicemanagement/importeddeviceidentities/searchexistingidentities",
+      "reason": "Searches imported device identities; changes nothing."
+    },
+    {
+      "path": "/deviceappmanagement/policysets/getpolicysets",
+      "reason": "Reads policy sets by id; changes nothing."
+    },
+    {
+      "path": "/deviceappmanagement/mobileapps/validatexml",
+      "reason": "Checks the syntax of an app configuration XML; changes nothing."
+    },
+    {
+      "path": "*/generatedownloaduri",
+      "reason": "Returns a download link for an access review or access drift report; changes nothing."
+    },
+    {
+      "path": "/identitygovernance/insights/accessdriftreport/downloadfile",
+      "reason": "Downloads the access drift report; changes nothing."
+    },
+    {
+      "path": "/reports/partners/billing/*/export",
+      "reason": "Exports partner billing data for download; changes nothing in the tenant."
+    },
+    {
+      "path": "/copilot/communications/realTimeActivityFeed/subscriptions/{id}/getArtifacts",
+      "reason": "Reads the artifacts of a real-time meeting feed; changes nothing."
+    },
+    {
+      "path": "/admin/identityAdminNotifications/getPrerequisites",
+      "reason": "Reads the prerequisites of identity admin notifications; changes nothing."
+    },
+    {
+      "path": "/admin/configurationManagement/externalTenants/*FetchJobs",
+      "reason": "Starts a job that fetches monitoring results or drifts of a governed tenant; changes no configuration."
+    },
+    {
+      "path": "/admin/resourcePolicy/evaluate*",
+      "reason": "Evaluates which resource policies apply and returns the result; changes nothing."
+    },
+    {
+      "path": "/networkAccess/connectivity/remoteNetworks/microsoft.graph.networkaccess.getRemoteNetworksHealth",
+      "reason": "Reads the health of Global Secure Access remote networks; changes nothing."
+    },
+    {
+      "path": "/admin/identityAdminNotifications/emailTemplates/{id}/preview",
+      "reason": "Renders a preview of a notification email template; changes nothing."
+    },
+    {
+      "path": "*/getpasswordsinglesignoncredentials",
+      "reason": "Returns the user names stored for password-based single sign-on; Microsoft never returns password values, and the call changes nothing."
+    }
+  ]
+}

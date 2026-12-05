@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- IDemFlow mark: lemniscate from circle arcs (r=64, centers 156/356)
+       + internal tangents; two interlocking hooks, yellow woven over navy.
+       Long arcs are split at their midpoint for numeric stability. -->
+  <g transform="translate(-67.58 -67.58) scale(1.264)">
+    <path d="M103.574 292.709 A64.0 64.0 0 0 1 112.762 208.814 A64.0 64.0 0 0 1 197.138 206.973 L315.040 305.176 A64.0 64.0 0 0 0 399.238 303.186 A64.0 64.0 0 0 0 408.426 219.291" fill="none" stroke="#fcd218" stroke-width="40" stroke-linecap="round"/>
+    <path d="M119.291 203.574 A64.0 64.0 0 0 0 105.225 294.961 A64.0 64.0 0 0 0 197.138 305.027 L315.040 206.824 A64.0 64.0 0 0 1 406.775 217.039 A64.0 64.0 0 0 1 392.709 308.426" fill="none" stroke="#061838" stroke-width="40" stroke-linecap="round"/>
+    <path d="M103.574 292.709 A64.0 64.0 0 0 1 112.762 208.814 A64.0 64.0 0 0 1 197.138 206.973 L315.040 305.176" fill="none" stroke="#fcd218" stroke-width="40" stroke-linecap="round"/>
+  </g>
+</svg>

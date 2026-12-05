@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420">
+  <title>The lifecycle IDemFlow's directory pages share: an object is enabled, disabled with sign-in blocked and enabled again, or deleted into the recycle bin, where it can be restored for 30 days before it is gone. Users come back with their groups, licences and roles unless the sign-in name was reused; groups cannot be disabled and are restored in Entra only; device soft delete is a Microsoft preview and devices without a trust type are gone at once; app registrations are disabled through a beta property. With notify, IDemFlow changes the object first and mails the manager and sponsors, or the owners, only if that worked.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md). State colours follow LifecycleStatusBadge: enabled green, disabled amber, deleted red. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .lab { font-size: 11.5px; font-weight: 600; fill: #2F56A7; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12px; fill: #1A1A1A; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="419" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <path d="M17 6 A8 8 0 1 0 18 12"/><path d="M18 2 V7 H13"/>
+  </g>
+  <text x="52" y="33" class="kick">One lifecycle for users, groups, devices and apps</text>
+
+  <!-- States -->
+  <rect x="24" y="64" width="180" height="76" rx="12" fill="#EAF2ED" stroke="#C0D8CA"/>
+  <text x="114" y="96" font-size="15" font-weight="700" fill="#2E7D4F" text-anchor="middle">Enabled</text>
+  <text x="114" y="116" class="s" text-anchor="middle">sign-in allowed</text>
+  <rect x="274" y="64" width="180" height="76" rx="12" fill="#F6F0E5" stroke="#E2CC99"/>
+  <text x="364" y="96" font-size="15" font-weight="700" fill="#A66A00" text-anchor="middle">Disabled</text>
+  <text x="364" y="116" class="s" text-anchor="middle">sign-in blocked</text>
+  <rect x="524" y="64" width="180" height="76" rx="12" fill="#F7E9E8" stroke="#E8BEBB"/>
+  <text x="614" y="96" font-size="15" font-weight="700" fill="#B3261E" text-anchor="middle">Deleted</text>
+  <text x="614" y="116" class="s" text-anchor="middle">in the recycle bin</text>
+  <rect x="774" y="64" width="180" height="76" rx="12" fill="#FFFFFF" stroke="#C9CDD6" stroke-dasharray="4 3"/>
+  <text x="864" y="96" font-size="15" font-weight="700" fill="#6B7075" text-anchor="middle">Gone</text>
+  <text x="864" y="116" class="s" text-anchor="middle">cannot be restored</text>
+
+  <g stroke="#2F56A7" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M208 90 H269"/><path d="M270 116 H209"/>
+    <path d="M458 90 H519"/><path d="M520 116 H459"/>
+    <path d="M708 102 H769"/>
+  </g>
+  <text x="239" y="83" class="lab" text-anchor="middle">Disable</text>
+  <text x="239" y="132" class="lab" text-anchor="middle">Enable</text>
+  <text x="489" y="83" class="lab" text-anchor="middle">Delete</text>
+  <text x="489" y="132" class="lab" text-anchor="middle">Restore</text>
+  <text x="739" y="95" class="lab" text-anchor="middle">30 days</text>
+  <text x="490" y="166" class="s" text-anchor="middle">Delete works from Enabled too; Restore brings the object back as it was.</text>
+
+  <!-- Per resource -->
+  <g fill="#FFFFFF" stroke="#C9CDD6">
+    <rect x="24" y="186" width="218" height="104" rx="10"/>
+    <rect x="262" y="186" width="218" height="104" rx="10"/>
+    <rect x="500" y="186" width="218" height="104" rx="10"/>
+    <rect x="738" y="186" width="218" height="104" rx="10"/>
+  </g>
+  <text x="38" y="210" class="b">Users</text>
+  <text x="38" y="232" class="t">Come back with groups,</text>
+  <text x="38" y="250" class="t">licences and roles, unless</text>
+  <text x="38" y="268" class="t">the sign-in name was reused</text>
+
+  <text x="276" y="210" class="b">Groups</text>
+  <text x="276" y="232" class="t">Cannot be disabled</text>
+  <text x="276" y="250" class="t">Restored in Entra only,</text>
+  <text x="276" y="268" class="t">not in IDemFlow</text>
+
+  <text x="514" y="210" class="b">Devices</text>
+  <text x="514" y="232" class="t">The bin is a Microsoft preview</text>
+  <text x="514" y="250" class="t">No trust type: gone at once</text>
+  <text x="514" y="268" class="t">Restore needs a device role</text>
+
+  <text x="752" y="210" class="b">App registrations</text>
+  <text x="752" y="232" class="t">Disabled through a beta</text>
+  <text x="752" y="250" class="t">property, isDisabled</text>
+  <text x="752" y="268" class="t">Restore within 30 days</text>
+
+  <!-- Notify -->
+  <rect x="24" y="308" width="932" height="56" rx="28" fill="#EAEEF6" stroke="#CBD5E9"/>
+  <text x="490" y="331" font-size="12.5" font-weight="600" fill="#2F56A7" text-anchor="middle">… &amp; notify: the change first, then a mail, and only if the change worked</text>
+  <text x="490" y="350" font-size="12" fill="#2F56A7" text-anchor="middle">to the user's manager and sponsors, or to the owners of the group, device or app</text>
+
+  <text x="490" y="396" class="take" text-anchor="middle">Disable first, delete later: a deleted object stays restorable for 30 days.</text>
+</svg>

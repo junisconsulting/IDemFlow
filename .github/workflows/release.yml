@@ -1,0 +1,132 @@
+# Cuts a release. Pushing a vX.Y.Z tag is the whole trigger: the job builds the
+# container image, smokes it, pushes it to GHCR (docs/adr/0007: one image for
+# every instance, ghcr.io/<owner>/idemflow:X.Y.Z, no "latest") and only then
+# creates the GitHub release from docs/release-notes/X.Y.Z.md, so a release
+# never appears without its image.
+#
+# Started by hand (workflow_dispatch) it is a dry run: it builds and smokes the
+# image of the chosen branch, pushes nothing and creates no release.
+#
+# No third-party actions: the job holds a token that can write packages and
+# releases.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # gh release create
+  packages: write
+
+jobs:
+  release:
+    # Pinned: Docker 28 with the classic image store pushes a plain manifest.
+    # Newer runners default to the containerd store, where a plain build pushes
+    # an image index with an unknown/unknown attestation entry, a form an App
+    # Service pull was reported to fail on. --provenance=false below covers both.
+    runs-on: ubuntu-24.04
+    steps:
+      # Full history, so the tag's commit can be checked against main. The token
+      # is not left in .git/config: the steps that need it take it from env.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The deploy script's default version is package.json's, so the tag must
+      # name the same version, and a published version is never pushed again.
+      # A tag alone publishes, so its commit must be on main: a push that lands
+      # the tag but not the branch must not become a release.
+      # The notes are checked before the build: they become the release's body.
+      # A dry run takes the version from package.json and needs no notes yet.
+      - name: Check the version
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/idemflow"
+          PKG=$(node -p "require('./src/gui/package.json').version")
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            TAG="$GITHUB_REF_NAME"
+            VERSION="${TAG#v}"
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag $TAG is not vX.Y.Z"; exit 1; }
+            [ "$VERSION" = "$PKG" ] || { echo "::error::Tag $TAG does not match package.json $PKG"; exit 1; }
+            git merge-base --is-ancestor HEAD origin/main || { echo "::error::Tag $TAG points at a commit that is not on main"; exit 1; }
+            [ -f "docs/release-notes/$VERSION.md" ] || { echo "::error::Missing release notes: docs/release-notes/$VERSION.md"; exit 1; }
+          else
+            VERSION="$PKG"
+            echo "Dry run of $VERSION: nothing is pushed and no release is created"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Sign in to GHCR
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Only an explicit 404 lets the push go ahead: a network error or a refused
+      # read must not pass for "not published yet" and re-point a tag.
+      - name: Refuse to re-point a published tag
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REPO="${IMAGE#ghcr.io/}"
+          REGISTRY_TOKEN=$(curl -fsS -u "$GITHUB_ACTOR:$TOKEN" "https://ghcr.io/token?scope=repository:$REPO:pull" | jq -r .token)
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -I \
+            -H "Authorization: Bearer $REGISTRY_TOKEN" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/$REPO/manifests/$VERSION")
+          case "$STATUS" in
+            404) echo "$IMAGE:$VERSION is not published yet" ;;
+            200) echo "::error::$IMAGE:$VERSION is already published; tags are immutable"; exit 1 ;;
+            *)   echo "::error::GHCR answered $STATUS for $IMAGE:$VERSION; cannot tell whether it is published"; exit 1 ;;
+          esac
+
+      # No VITE_ENTRA_* build arguments: the web app takes its ids from the
+      # backend (/api/auth-config). The source label links the package to the
+      # repository.
+      - name: Build
+        run: |
+          docker build -f src/gui/Dockerfile --provenance=false --sbom=false \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=AGPL-3.0-only" \
+            -t "$IMAGE:$VERSION" .
+
+      # The release smoke: a module the image does not copy shows only at start.
+      - name: Smoke
+        run: |
+          docker run --rm "$IMAGE:$VERSION" test -f /app/LICENSE
+          docker run --rm "$IMAGE:$VERSION" test -s /app/dist/THIRD-PARTY-NOTICES.txt
+          # Tenant Documentation: git, the font and the native resvg binary show only when the job runs.
+          docker run --rm "$IMAGE:$VERSION" git --version
+          docker run --rm "$IMAGE:$VERSION" test -f /app/fonts/Roboto-Regular.ttf
+          docker run --rm "$IMAGE:$VERSION" node -e 'require("@resvg/resvg-js")'
+          docker run -d --name smoke -p 127.0.0.1:3039:3030 \
+            -e ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000000 \
+            -e ENTRA_CLIENT_ID=00000000-0000-0000-0000-000000000000 \
+            "$IMAGE:$VERSION"
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3039/api/health; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs smoke
+          docker rm -f smoke
+          [ "$ok" = 1 ]
+
+      - name: Push
+        if: github.event_name == 'push'
+        run: docker push "$IMAGE:$VERSION"
+
+      # Last, so the release exists only with its image. --verify-tag: never let
+      # gh create a tag of its own.
+      - name: Create the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "IDemFlow $VERSION" \
+            --notes-file "docs/release-notes/$VERSION.md" --verify-tag

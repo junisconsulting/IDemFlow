@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400">
+  <title>Verify and fix one baseline area: you pick a posture such as Hardened for Tenant Authorization; verify reads the live tenant and lists each drifted setting with its current and desired value and a severity; Fix writes one setting, Fix all every drifted setting of the area, re-reading the live state first and sending only what drifted. Conditional Access, PIM and the built-in authentication strength are only reported, never written.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), copied from docs/images/permission-watch.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .note { font-size: 12.5px; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .k { font-size: 11px; font-weight: 600; fill: #6B7075; letter-spacing: 0.08em; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .mu { font-size: 12.5px; fill: #6B7075; }
+    .a { font-size: 12.5px; fill: #2F56A7; }
+    .r { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 11px; fill: #6B7075; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="399" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <path d="M10 1 L18 4.5 V10 C18 14.5 14.5 18 10 19 C5.5 18 2 14.5 2 10 V4.5 Z"/><path d="M6.5 10 L9 12.5 L13.5 7.5"/>
+  </g>
+  <text x="52" y="33" class="kick">Verify and fix one area</text>
+  <text x="956" y="33" class="note" text-anchor="end">Example: Tenant Authorization</text>
+
+  <!-- Station 1: pick a posture -->
+  <rect x="24" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <path d="M40 70 h20 a4 4 0 0 1 4 4 v11 a4 4 0 0 1 -4 4 h-12 l-6 5 v-5 h-2 a4 4 0 0 1 -4 -4 v-11 a4 4 0 0 1 4 -4 z" fill="none" stroke="#2F56A7" stroke-width="2" stroke-linejoin="round"/>
+  <text x="80" y="82" class="h">Pick a posture</text>
+  <text x="80" y="100" class="s">one per area, best practice</text>
+  <path d="M40 116 H298" stroke="#E4E7EE"/>
+  <rect x="36" y="128" width="266" height="146" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="50" y="150" class="k">TENANT AUTHORIZATION</text>
+  <rect x="50" y="162" width="238" height="28" rx="14" fill="#2F56A7"/>
+  <text x="66" y="181" font-size="12.5" font-weight="600" fill="#FFFFFF">✓</text>
+  <text x="84" y="181" font-size="12.5" font-weight="600" fill="#FFFFFF">Hardened</text>
+  <rect x="50" y="196" width="238" height="28" rx="14" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <text x="66" y="215" class="t">Balanced</text>
+  <text x="50" y="252" class="mu">Linked to its Microsoft Learn source</text>
+  <text x="40" y="336" class="r">Result: the desired state of the area</text>
+
+  <!-- Station 2: verify -->
+  <rect x="345" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <path d="M362 72 H384 M362 80 H384 M362 88 H378 M362 96 H384" fill="none" stroke="#2F56A7" stroke-width="2" stroke-linecap="round"/>
+  <text x="401" y="82" class="h">See the drift</text>
+  <text x="401" y="100" class="s">reads the live tenant via Graph</text>
+  <path d="M361 116 H619" stroke="#E4E7EE"/>
+  <rect x="357" y="128" width="266" height="146" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="371" y="148" class="m">/policies/authorizationPolicy</text>
+  <rect x="369" y="160" width="242" height="72" rx="8" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <text x="381" y="182" class="b">blockMsolPowerShell</text>
+  <text x="381" y="206" font-size="12.5" font-weight="600" fill="#B3261E">false</text>
+  <text x="418" y="206" class="a">→</text>
+  <text x="438" y="206" font-size="12.5" font-weight="600" fill="#2E7D4F">true</text>
+  <rect x="510" y="191" width="92" height="22" rx="11" fill="#F7E9E8" stroke="#E8BEBB"/>
+  <text x="556" y="206" font-size="11.5" font-weight="600" fill="#B3261E" text-anchor="middle">T0 · Critical</text>
+  <text x="371" y="256" class="mu">current → desired, with severity</text>
+  <rect x="357" y="284" width="266" height="30" rx="15" fill="#EAEEF6" stroke="#2F56A7" stroke-dasharray="4 3"/>
+  <text x="490" y="304" font-size="12.5" font-weight="600" fill="#2F56A7" text-anchor="middle">Nothing is written yet</text>
+  <text x="361" y="336" class="r">Result: every drifted setting, rated</text>
+
+  <!-- Station 3: fix -->
+  <rect x="666" y="52" width="290" height="296" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M704 70 a8 8 0 0 0 -10 10 L684 90 a3 3 0 0 0 4 4 L698 84 a8 8 0 0 0 10 -10 l-5 5 l-4 -1 l-1 -4 z"/>
+  </g>
+  <text x="722" y="82" class="h">Fix one or all</text>
+  <text x="722" y="100" class="s">with your own delegated rights</text>
+  <path d="M682 116 H940" stroke="#E4E7EE"/>
+  <text x="682" y="148" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Re-reads the live state first</text>
+  <text x="682" y="176" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Sends only what drifted</text>
+  <text x="682" y="204" font-size="12.5" font-weight="600" fill="#2E7D4F">✓ Checks again afterwards</text>
+  <rect x="678" y="264" width="266" height="48" rx="8" fill="#F6F0E5" stroke="#E2CC99"/>
+  <text x="692" y="284" font-size="12" font-weight="600" fill="#A66A00">Reported, never written:</text>
+  <text x="692" y="302" font-size="12" fill="#A66A00">CA, PIM, auth strength</text>
+  <text x="682" y="336" class="r">Result: the area matches again</text>
+
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M317 200 H340"/>
+    <path d="M638 200 H661"/>
+  </g>
+
+  <text x="490" y="380" class="take" text-anchor="middle">Only the settings that drifted are written, nothing else.</text>
+</svg>

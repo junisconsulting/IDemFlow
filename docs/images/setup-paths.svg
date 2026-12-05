@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 404" width="980" height="404">
+  <title>Three ways to run IDemFlow. Azure App Service, recommended for production: Deploy-IdemFlowWebApp.ps1 runs the public release image as a web app with an HTTPS address, and scheduled jobs run as its managed identity without a secret; you need an Azure subscription. Docker, on a server of your own: docker compose builds the image from a checkout, your reverse proxy adds HTTPS, and scheduled jobs need an app registration with a secret; you need Docker and a host. Node.js, to try it or work on the code: npm run dev:all starts the backend on port 3030 and the frontend on port 5173 on your own machine; you need Node.js 22.12 or later. Every path starts with Initialize-IdemFlowApp.ps1, which registers IDemFlow in your tenant.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md), copied from docs/images/app-service-deploy.svg. -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .sa { font-size: 11.5px; font-weight: 600; fill: #2F56A7; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .r { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 11px; fill: #0C1B3A; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <rect x="0.5" y="0.5" width="979" height="403" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <path d="M11 2 V8 M11 8 L3 15 M11 8 L19 15 M11 8 V20"/><circle cx="3" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><circle cx="11" cy="21" r="1"/>
+  </g>
+  <text x="52" y="33" class="kick">How do you want to run IDemFlow?</text>
+
+  <!-- Gate: shared first step -->
+  <rect x="24" y="52" width="932" height="34" rx="17" fill="#EAEEF6" stroke="#CBD5E9"/>
+  <text x="490" y="74" font-size="12.5" font-weight="600" fill="#2F56A7" text-anchor="middle">Every path starts alike: Initialize-IdemFlowApp.ps1 registers IDemFlow in your tenant</text>
+
+  <!-- Option 1: Azure App Service -->
+  <rect x="24" y="100" width="290" height="252" rx="12" fill="#FFFFFF" stroke="#2F56A7" stroke-width="1.6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(40,116)">
+    <path d="M6 19 H18 a4.5 4.5 0 0 0 0.5-9 a6.5 6.5 0 0 0-12.5 1.5 A3.8 3.8 0 0 0 6 19 z"/>
+  </g>
+  <text x="72" y="133" class="h">Azure App Service</text>
+  <text x="40" y="154" class="sa">Recommended for production</text>
+  <path d="M40 166 H298" stroke="#E4E7EE"/>
+  <rect x="36" y="176" width="266" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="169" y="207" class="m" text-anchor="middle">Deploy-IdemFlowWebApp.ps1</text>
+  <text x="40" y="256" class="t">Runs the public release image</text>
+  <text x="40" y="280" class="t">HTTPS address included</text>
+  <text x="40" y="304" class="t">Jobs run without a secret</text>
+  <text x="40" y="338" class="r">You need: an Azure subscription</text>
+
+  <!-- Option 2: Docker -->
+  <rect x="345" y="100" width="290" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(361,116)">
+    <path d="M11 2 L20 7 V16 L11 21 L2 16 V7 Z M2 7 L11 12 L20 7 M11 12 V21"/>
+  </g>
+  <text x="393" y="133" class="h">Docker</text>
+  <text x="361" y="154" class="s">On a server of your own</text>
+  <path d="M361 166 H619" stroke="#E4E7EE"/>
+  <rect x="357" y="176" width="266" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="490" y="207" class="m" text-anchor="middle">docker compose up -d --build</text>
+  <text x="361" y="256" class="t">Builds the image from a checkout</text>
+  <text x="361" y="280" class="t">Your reverse proxy adds HTTPS</text>
+  <text x="361" y="304" class="t">Jobs need a client secret</text>
+  <text x="361" y="338" class="r">You need: Docker and a host</text>
+
+  <!-- Option 3: Node.js -->
+  <rect x="666" y="100" width="290" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <g fill="none" stroke="#2F56A7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(682,116)">
+    <rect x="3" y="4" width="16" height="11" rx="1.5"/><path d="M1 19 H21"/>
+  </g>
+  <text x="714" y="133" class="h">Node.js</text>
+  <text x="682" y="154" class="s">To try it, or to work on the code</text>
+  <path d="M682 166 H940" stroke="#E4E7EE"/>
+  <rect x="678" y="176" width="266" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="811" y="207" class="m" text-anchor="middle">npm run dev:all</text>
+  <text x="682" y="256" class="t">Backend :3030, frontend :5173</text>
+  <text x="682" y="280" class="t">Runs on your machine only</text>
+  <text x="682" y="304" class="t">Frontend changes show at once</text>
+  <text x="682" y="338" class="r">You need: Node.js 22.12 or later</text>
+
+  <text x="490" y="384" class="take" text-anchor="middle">Pick one: each path has its own page, read from top to bottom.</text>
+</svg>

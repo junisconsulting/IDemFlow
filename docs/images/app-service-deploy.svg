@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 404" width="980" height="404">
+  <title>The first deployment on Azure App Service: pick the web app's name first, because its address is the sign-in address. Then four steps: the app registrations as Global Administrator, the web app as Contributor, the backend identity as Global and Exchange Administrator, and the first sign-in, where an IDemFlow admin sets the managed identity and switches the scheduler on.</title>
+  <!-- junis palette (junis readme skill, references/graphics.md). -->
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .kick { font-size: 13px; font-weight: 600; fill: #6B7075; }
+    .h { font-size: 15px; font-weight: 600; fill: #0C1B3A; }
+    .s { font-size: 11.5px; fill: #6B7075; }
+    .b { font-size: 12.5px; font-weight: 600; fill: #0C1B3A; }
+    .t { font-size: 12.5px; fill: #1A1A1A; }
+    .r { font-size: 11.5px; fill: #6B7075; }
+    .m { font-size: 11px; fill: #0C1B3A; font-family: "Cascadia Code", Consolas, Menlo, monospace; }
+    .n { font-size: 12px; font-weight: 700; fill: #FFFFFF; }
+    .take { font-size: 13px; fill: #3D4450; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2F56A7"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="979" height="403" rx="16" fill="#F0F2F7" stroke="#C9CDD6"/>
+
+  <!-- Header strip -->
+  <g fill="none" stroke="#6B7075" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(24,19)">
+    <rect x="1" y="4" width="20" height="14" rx="2"/><path d="M1 8 H21 M7 21 H15 M11 18 V21"/>
+  </g>
+  <text x="52" y="33" class="kick">First deployment on Azure App Service</text>
+
+  <!-- Gate: the name comes first -->
+  <rect x="24" y="52" width="932" height="34" rx="17" fill="#EAEEF6" stroke="#CBD5E9"/>
+  <text x="490" y="74" font-size="12.5" font-weight="600" fill="#2F56A7" text-anchor="middle">First pick the web app's name: https://&lt;name&gt;.azurewebsites.net is the sign-in address of steps 1 and 2</text>
+
+  <!-- Station 1: app registrations -->
+  <rect x="24" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="50" cy="128" r="10" fill="#2F56A7"/><text x="50" y="132" class="n" text-anchor="middle">1</text>
+  <text x="68" y="133" class="h">App registrations</text>
+  <text x="40" y="154" class="s">as Global Administrator</text>
+  <path d="M40 166 H220" stroke="#E4E7EE"/>
+  <rect x="36" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="48" y="198" class="m">Initialize-</text>
+  <text x="48" y="216" class="m">IdemFlowApp.ps1</text>
+  <text x="40" y="256" class="t">Redirect URI: the web app</text>
+  <text x="40" y="280" class="t">Admin consent, twice</text>
+  <text x="40" y="304" class="t">Members of both groups</text>
+  <text x="40" y="338" class="r">Result: both apps exist</text>
+
+  <!-- Station 2: web app -->
+  <rect x="264" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="290" cy="128" r="10" fill="#2F56A7"/><text x="290" y="132" class="n" text-anchor="middle">2</text>
+  <text x="308" y="133" class="h">Web app</text>
+  <text x="280" y="154" class="s">as Contributor</text>
+  <path d="M280 166 H460" stroke="#E4E7EE"/>
+  <rect x="276" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="288" y="198" class="m">Deploy-</text>
+  <text x="288" y="216" class="m">IdemFlowWebApp.ps1</text>
+  <text x="280" y="256" class="t">-WhatIf first, then run</text>
+  <text x="280" y="280" class="t">Runs the release image</text>
+  <text x="280" y="304" class="t">Waits for /api/health</text>
+  <text x="280" y="338" class="r">Result: IDemFlow is running</text>
+
+  <!-- Station 3: backend identity -->
+  <rect x="504" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="530" cy="128" r="10" fill="#2F56A7"/><text x="530" y="132" class="n" text-anchor="middle">3</text>
+  <text x="548" y="133" class="h">Backend identity</text>
+  <text x="520" y="154" class="s">as Global + Exchange Admin</text>
+  <path d="M520 166 H700" stroke="#E4E7EE"/>
+  <rect x="516" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="528" y="198" class="m">Initialize-IdemFlow</text>
+  <text x="528" y="216" class="m">BackendIdentity.ps1</text>
+  <text x="520" y="256" class="t">The managed identity</text>
+  <text x="520" y="280" class="t">Graph rights per report</text>
+  <text x="520" y="304" class="t">Sends from one mailbox</text>
+  <text x="520" y="338" class="r">Result: jobs have an identity</text>
+
+  <!-- Station 4: first sign-in -->
+  <rect x="744" y="100" width="212" height="252" rx="12" fill="#FFFFFF" stroke="#C9CDD6"/>
+  <circle cx="770" cy="128" r="10" fill="#2F56A7"/><text x="770" y="132" class="n" text-anchor="middle">4</text>
+  <text x="788" y="133" class="h">Sign in</text>
+  <text x="760" y="154" class="s">as an IDemFlow admin</text>
+  <path d="M760 166 H940" stroke="#E4E7EE"/>
+  <rect x="756" y="176" width="188" height="54" rx="8" fill="#F0F2F7" stroke="#C9CDD6"/>
+  <text x="768" y="198" class="b">Settings → Notifications</text>
+  <text x="768" y="216" class="b">&amp; Communication</text>
+  <text x="760" y="256" class="t">Sending: Managed Identity</text>
+  <text x="760" y="280" class="t">and the sender mailbox</text>
+  <text x="760" y="304" class="t">Dry Run: scheduler on</text>
+  <text x="760" y="338" class="r">Result: ready to use</text>
+
+  <g stroke="#2F56A7" stroke-width="2.2" marker-end="url(#arrow)">
+    <path d="M238 250 H259"/>
+    <path d="M478 250 H499"/>
+    <path d="M718 250 H739"/>
+  </g>
+
+  <text x="490" y="384" class="take" text-anchor="middle">Each script shows its writes with -WhatIf; a re-run is also the update.</text>
+</svg>

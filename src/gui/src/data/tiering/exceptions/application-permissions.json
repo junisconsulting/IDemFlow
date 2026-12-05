@@ -1,0 +1,552 @@
+[
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "81adad77-a25a-489d-ac43-321115620139",
+    "name": "PrivilegedAssignmentSchedule.ReadWrite.EntraAppRole",
+    "tier": "t0",
+    "reason": "Creates active app role assignments through PIM for app roles on any enterprise application, Microsoft Graph included, and active assignments accept workload identities, so the app can grant itself a Graph application permission such as RoleManagement.ReadWrite.Directory, as AppRoleAssignment.ReadWrite.All can; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "7f4c39f1-1aa7-44b7-ab05-38df2609c37a",
+    "name": "PrivilegedEligibilitySchedule.ReadWrite.EntraAppRole",
+    "tier": "t1",
+    "reason": "Creates eligible app role assignments through PIM for app roles on any enterprise application, but eligible assignments accept only users, groups, agents and agent identities, which cannot hold a Graph application permission or need credentials the app cannot get on its own, so it writes access without a takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "AccessReview.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "d07a8cc0-3d51-4b77-b3b0-32704d1f69fa",
+    "tier": "t2",
+    "reason": "Reads access reviews only; the one write devx lists (recordAllDecisions) is not marked least privileged for it and comes from a path set shared with write permissions."
+  },
+  {
+    "name": "AgentInstance.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "799a4732-85b8-4c67-b048-75f0e88a232b",
+    "tier": "t2",
+    "reason": "Reads agent instances only; devx lists adding an instance to a collection because Microsoft requires this read permission together with a collection write permission there."
+  },
+  {
+    "name": "Application.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9a5d68dd-52b0-4cc2-bd40-abcf44ac3a30",
+    "tier": "t2",
+    "reason": "Reads applications and service principals only; Microsoft names it for writes (app management policies, app role assignments, Conditional Access policies) only together with a write permission, which devx flattens into its own entry."
+  },
+  {
+    "name": "Bookings.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "6e98f277-b046-4193-a4f2-6bf6a78cd491",
+    "tier": "t2",
+    "reason": "Reads Bookings only; the writes devx lists for it are not marked least privileged and come from path sets shared with Bookings write permissions."
+  },
+  {
+    "name": "CloudPC.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "a9e09520-8ed4-4cde-838e-4fdea192c227",
+    "tier": "t2",
+    "reason": "Reads Cloud PCs only; the one write devx lists (organization settings) is not marked least privileged for it and comes from a path set shared with CloudPC.ReadWrite.All."
+  },
+  {
+    "name": "DeviceManagementApps.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "7a6ee1e7-141e-4cec-ae74-d9db155731ff",
+    "tier": "t2",
+    "reason": "Reads Intune apps and app protection only; the one write devx lists (wiping app registrations) is not marked least privileged for it."
+  },
+  {
+    "name": "DeviceManagementManagedDevices.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "2f51be20-0bb4-4fed-bf7b-db946066c75e",
+    "tier": "t2",
+    "reason": "Reads Intune managed devices only; the device actions devx lists for it are not marked least privileged for it and come from path sets shared with the device write permissions."
+  },
+  {
+    "name": "Directory.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "7ab1d382-f21e-4acd-a863-ba3e13f7da61",
+    "tier": "t2",
+    "reason": "Reads the directory only; the owner, app role assignment and password SSO credential writes devx lists for it are not marked least privileged for it and come from path sets that also list GET (Microsoft names it for them only together with an application write permission)."
+  },
+  {
+    "name": "EntitlementManagement.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "c74fd47d-ed3c-45c3-9a9e-b8676de685d2",
+    "tier": "t2",
+    "reason": "Reads entitlement management only; the one write devx lists for it (creating a custom workflow extension) is documented by Microsoft for EntitlementManagement.ReadWrite.All alone."
+  },
+  {
+    "name": "Member.Read.Hidden",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "658aa5d8-239f-45c4-aa12-864f4fc7e490",
+    "tier": "t2",
+    "reason": "Reads hidden memberships only; the one write devx lists (adding class members) is not marked least privileged for it and comes from a path set that also lists GET."
+  },
+  {
+    "name": "Policy.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "246dd0d5-5bd0-4def-940b-0421030a5b68",
+    "tier": "t2",
+    "reason": "Reads policies only; Microsoft names it for policy writes (Conditional Access, token policies, security defaults) only together with a policy write permission, which devx flattens into its own entry."
+  },
+  {
+    "name": "Policy.Read.ConditionalAccess",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "37730810-e9ba-4e46-b07e-8ca78d182097",
+    "tier": "t2",
+    "reason": "Reads Conditional Access policies only; the one write devx lists (deleting an authentication context) is not marked least privileged for it and comes from a path set that also lists GET."
+  },
+  {
+    "name": "RiskPreventionProviders.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "2a6baefd-edea-4ff6-b24e-bebcaa27a50d",
+    "tier": "t2",
+    "reason": "Reads web application firewall provider settings only; Microsoft documents the verify operation devx lists for it for RiskPreventionProviders.ReadWrite.All, and not for applications at all."
+  },
+  {
+    "name": "User.Read.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "df021288-bdef-4463-88db-98f22de89214",
+    "tier": "t2",
+    "reason": "Reads user profiles only; the profile writes devx marks for it are documented as delegated-only, with no application support."
+  },
+  {
+    "name": "AdministrativeUnit.ReadWriteBasic.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "bfe74bc6-06ed-4349-9ba5-6596149bf69a",
+    "tier": "t1",
+    "reason": "Changes the properties of every administrative unit, possibly including the dynamic membership rule that decides which users and devices fall under the unit's scoped admins, so it writes Entra configuration; it grants no role, and scoped admins cannot reset passwords or methods of users holding admin roles, so it has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "AdministrativeUnitMember.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9205f977-63a7-4c23-9d0c-8051235b0e4c",
+    "tier": "t1",
+    "reason": "Adds and removes users, groups and devices in every administrative unit, which places them under the admins scoped to that unit, so it writes Entra ID, but it grants no role, changes no group membership, and scoped admins cannot manage users who hold admin roles, so it has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "AgentCard.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "ef566853-42d6-45a5-bed9-5ccb82c98b4f",
+    "tier": "t1",
+    "reason": "Creates, changes and deletes every agent card and its skills in the Agent Registry, a write to a Microsoft 365 service that, as far as Microsoft describes it, touches no credential, role or sign-in, so it has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "AgentCard.ReadWrite.ManagedBy",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9c4a07db-e0c1-4fb0-8e85-dfd8ae3b8201",
+    "tier": "t1",
+    "reason": "Changes the agent cards and skills in the Agent Registry that name the calling app as their manager, a write to a Microsoft 365 service limited to its own cards and without a takeover path; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "AgentCommunicationConfiguration.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9c72696d-c77b-4d8d-b59e-dfca4792c9ec",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Replaces the communication configuration of every agent identity blueprint, including the callback URI or bot ID that Teams delivers the agent's messages to and whether the agent receives all messages or only @mentions in channels, group, one-on-one and meeting chats, so the app can route users' chat messages to an endpoint it controls; that reads content of others but grants no role and takes over no account or workload identity."
+  },
+  {
+    "name": "AppFederatedCredentialIssuers.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "aa595073-8ce6-409a-8b9e-258e9faab0f3",
+    "tier": "t1",
+    "reason": "Creates, changes and deletes the tenant's trusted issuers that restrict which identity providers a new federated identity credential may name, which loosens or tightens a guard on application credentials but adds no credential to any application, like AppCertTrustConfiguration.ReadWrite.All for certificate authorities; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "ApprovalSolution.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "45583558-1113-4d06-8969-e79a28edc9ad",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Microsoft grants it the reading of all Teams approvals in the tenant, the requests and responses users write, which is content of others, plus managing the tenant-wide approval change subscription; it changes no identity, policy or access."
+  },
+  {
+    "name": "Chat.ReadWrite.WhereInstalled",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "ad73ce80-f3cd-40ce-b325-df12c33df713",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Reads and writes every chat message in the chats where the app's own Teams app is installed, and chats are sensitive data under ADR 0012, but Microsoft documents no write to identities, roles or sign-in through it; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "ChatMember.ReadWrite.WhereInstalled",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "e32c2cd9-0124-4e44-88fc-772cd98afbdb",
+    "tier": "t1",
+    "reason": "Adds and removes members of the chats where the app's own Teams app is installed, a write to Teams, but chats are not Microsoft 365 groups and Microsoft documents no path from chat membership to a role, a group or a sign-in, so no takeover precondition applies; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "ContentHub-Installed.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "0c6404f6-8e7a-413b-adc0-e9b750d959c8",
+    "tier": "t1",
+    "reason": "Installs, updates and uninstalls Content Hub security packages and their content items such as analytics rules, workbooks and hunting queries, a write to the security workload that can remove detection content, while Microsoft documents no grant of access or sign-in through it; an exception because the devx file lists no paths for it although Microsoft Learn documents them."
+  },
+  {
+    "name": "CustomSecAttributeAssignment.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "de89b5e4-5b8f-48eb-8925-29c2b33bd8bd",
+    "tier": "t1",
+    "reason": "Writes custom security attribute values on every user, service principal and agent in the tenant, which Conditional Access filters for applications and agents and Azure role assignment conditions can evaluate, so it can widen access or move an identity out of a policy's scope only where the tenant has built such a policy or condition, which is a precondition and not a path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "DeviceManagementDeploymentPlans.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "68356fd1-028d-4ce3-b724-241dec11127a",
+    "tier": "t2",
+    "reason": "Writes only Intune deployment plans, reusable rollout templates of rings, groups and timing that Microsoft documents as containing no payload and delivering nothing until an admin with Read and Assign rights on the app or policy creates a deployment from them, so it has no write path to policies, apps or devices of its own."
+  },
+  {
+    "name": "Mail-Advanced.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "e118f1da-5c1c-46cf-bff6-8858d786f46f",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Creates, reads, changes and deletes the mail in every mailbox without a signed-in user, including the content of messages already sent or received, which is mail of others (ADR 0012) and a write to Exchange Online, but Microsoft excludes sending mail and documents no path from it to roles, credentials or sign-in, so it has no takeover path of its own."
+  },
+  {
+    "name": "EngagementConversation.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "bfbd4840-fba0-43a7-93a9-465b687e47d0",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Creates, reads, changes and deletes every Viva Engage conversation without a signed-in user, and Microsoft documents that their messages carry the body and the sender of posts in communities and storylines, which are messages of others like chats (ADR 0012), with no documented path to roles, credentials or sign-in."
+  },
+  {
+    "name": "NetworkAccessPolicy.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "f0c341be-8348-4989-8e43-660324294538",
+    "tier": "t1",
+    "reason": "Microsoft describes it as writing the security and routing policies of Global Secure Access without a signed-in user, a security policy of a Microsoft service, and nothing documented leads from those policies to roles, credentials or federation; routing traffic around Global Secure Access locks users out only where a Conditional Access policy requires the compliant network, a tenant precondition, so it is T1, not T0."
+  },
+  {
+    "name": "NetworkAccessBranch.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "8137102d-ec16-4191-aaf8-7aeda8026183",
+    "tier": "t1",
+    "reason": "Microsoft describes it as writing the organization's network access branches without a signed-in user, which in Global Secure Access are remote networks connected by IPsec tunnels, network configuration of a Microsoft service; traffic from a remote network passes the compliant-network check of Conditional Access, but a sign-in still needs a user's own credentials, so it has no takeover path of its own."
+  },
+  {
+    "name": "Policy.ReadWrite.FeatureRollout",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "2044e4f1-e56c-435b-925c-44cd8f6ba89a",
+    "tier": "t1",
+    "reason": "Writes staged rollout policies, which move synced users from federated to cloud sign-in (password hash sync, pass-through authentication, seamless SSO, certificate-based authentication, Entra MFA) for a group or the whole organization. That changes how those users sign in but issues no credential and federates nothing, so it writes Entra authentication configuration without a takeover path of its own. It is an exception because Microsoft marks every feature rollout API 'Application: Not supported' and publishes no application paths for it, so it is rated by what it would write."
+  },
+  {
+    "name": "RoleManagementPolicy.ReadWrite.AzureADGroup",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "b38dcc4d-a239-4ed6-aa84-6c65b284f97c",
+    "tier": "t1",
+    "reason": "Changes the PIM for Groups settings of any group: approval and approvers, MFA or authentication context, justification, custom extensions, notifications and maximum duration for membership or ownership. That can weaken the controls on role-assignable groups but grants no membership or eligibility by itself, like RoleManagementPolicy.ReadWrite.Directory for directory roles. It is an exception because the devx file lists no paths for it, although Microsoft's policy pages name it for applications."
+  },
+  {
+    "name": "RoleManagementPolicy.ReadWrite.EntraAppRole",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "ec563bdb-80dc-47c0-81d3-bff47cc6ac06",
+    "tier": "t1",
+    "reason": "Changes the PIM for app roles settings of any application's roles: approval and approvers, MFA or authentication context, justification, custom extensions, maximum activation and assignment duration, notifications. That can weaken the controls on activating an app role but creates no assignment by itself, like RoleManagementPolicy.ReadWrite.Directory for directory roles. It is an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "SynchronizationMetadata.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "71a8afcf-c9ac-4704-a49c-a2520ddfc6d8",
+    "tier": "t1",
+    "reason": "Deletes the stored link between a source and a target object in any provisioning job. Microsoft allows this only while the job is paused or disabled, and it changes neither object, cannot create or redirect a link, and needs another permission to pause the job, so it writes provisioning state without a takeover path of its own. It is an exception because the devx file lists no paths for it, although Microsoft documents it on the object connection API."
+  },
+  {
+    "name": "SynchronizationMetadata.ReadWrite.OwnedBy",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "dc64b9ee-d7b6-4de6-97d3-189051d1c773",
+    "tier": "t1",
+    "reason": "Deletes the stored object connections and manages the job metadata of provisioning jobs on service principals the app itself owns, so it changes provisioning state (the next cycle matches the object again) without a takeover path of its own; Microsoft limits it to owned jobs and documents that a deletion changes neither the source nor the target object."
+  },
+  {
+    "name": "TeamsTab.ReadWriteForUser.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "425b4b59-d5af-45c8-832f-bb0b7402348a",
+    "tier": "t1",
+    "reason": "Installs, upgrades and uninstalls any Teams tab in any user's personal scope, a write to Teams without a takeover path, as for the tab permissions on teams and chats that the rules rate T1; an exception because Microsoft documents no API page that accepts it."
+  },
+  {
+    "name": "TeamsTab.ReadWriteSelfForUser.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "3c42dec6-49e8-4a0a-b469-36cff0d9da93",
+    "tier": "t1",
+    "reason": "Installs, upgrades and uninstalls the app's own Teams tabs in any user's personal scope, a write to Teams without a takeover path, as for TeamsAppInstallation.ReadWriteSelfForUser.All, which the rules rate T1; an exception because Microsoft documents no API page that accepts it."
+  },
+  {
+    "name": "User-LifeCycleInfo.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "925f1248-0f97-47b9-8ec8-538c54e01325",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Reads and writes employeeLeaveDateTime of every user, HR data ADR 0012 counts as sensitive and the date that starts any Lifecycle Workflows leaver workflow scoped to the user, whose disable and delete tasks Microsoft documents as unsupported for users with Entra role assignments or role-assignable group membership, so it writes without a takeover path of its own."
+  },
+  {
+    "name": "UserCertificateIds.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "10d0f892-6ef8-4cd8-9f4c-614345762e90",
+    "tier": "t1",
+    "takeoverPreconditions": [
+      "ownedApp"
+    ],
+    "reason": "Writes certificateUserIds of any user, which binds a certificate to the account only where the tenant's certificate-based authentication has a username binding to that attribute, so the takeover needs CBA turned on with such a binding and a certificate whose private key the app holds from a CA the tenant trusts, a precondition the app cannot create; Microsoft documents no admin limit for the application permission, as on the Entra action authorizationInfo/update that the rules give ownedApp."
+  },
+  {
+    "name": "Workbooks.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "164a9e2c-8434-444a-a250-b8c70dded2af",
+    "tier": "t1",
+    "reason": "Creates, replaces and deletes every Microsoft Security workbook, the tenant's JSON workbook documents that security analysts rely on, a write to a security tool without a takeover path; a workbook is a definition, not security evidence, so it reads no sensitive data."
+  },
+  {
+    "name": "BillingConfiguration.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9e8be751-7eee-4c09-bcfd-d64f6b087fd8",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only that it reads and writes 'the billing configuration on all applications', with no resource, API page or property behind it, so it cannot be told what the permission changes."
+  },
+  {
+    "name": "CustomObject.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "2ebdaf81-319a-4058-9cb1-7c2c20cda877",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only that it creates, updates and retires tenant-defined custom objects, with no API page, no feature page and nothing on which service stores them or whether any access decision reads them, so whether it stays a narrow write (T2), a workload write (T1) or more cannot be judged."
+  },
+  {
+    "name": "CustomObjectDefinition.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "19f10513-d519-42cf-b01a-b3b662f46b8f",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only that it manages tenant-defined custom object definitions, with no API page or feature page saying what the definitions control or which service consumes them, so its reach cannot be judged."
+  },
+  {
+    "name": "EduAdministration.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9bc431c3-b8bc-4a8d-a219-40f10f92eff6",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only that it manages 'the state and settings of all Microsoft education apps', with no API page naming which apps or settings, so it is unclear whether it stays a narrow feature (T2) or reaches student data or data-sharing settings (T1)."
+  },
+  {
+    "name": "InfoProtectABACPolicy.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "4bfc1735-3a0c-4602-a159-9cfa07213339",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft names the feature only in Purview role descriptions, as policies and rules that control 'M365 ABAC Mandatory Access Control decisions', without saying which content, services or access decisions they govern or giving an API path, so a takeover path cannot be ruled out; it writes, so T1 is the floor once that is documented."
+  },
+  {
+    "name": "InfoProtectAttributeAssignment.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "bc81c4f9-5b1f-4107-b330-4665a9cebecf",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only that Microsoft 365 information protection attributes are assigned to users and service principals and that ABAC policies evaluate them for mandatory access control, without saying what an assigned attribute opens or giving an API path, so a takeover path cannot be ruled out; it writes, so T1 is the floor once that is documented."
+  },
+  {
+    "name": "InfoProtectAttributeDefinition.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "7ec4dbde-910f-4bbb-9717-d1cde4470763",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only that the definitions set which Microsoft 365 information protection attributes can be assigned, and that they can be activated or deactivated, without saying what changing or deactivating one does to access decisions or giving an API path; it writes, so T1 is the floor once that is documented."
+  },
+  {
+    "name": "InformationProtectionContent.Write.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "287bd98c-e865-4e8c-bade-1a85523195b9",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only 'create protected content' without a signed-in user and names this permission on no API page, so it is unknown whether it only encrypts data the app supplies, which would be T2, or also changes tenant state or decrypts content of others."
+  },
+  {
+    "name": "Policy.ReadWrite.IdentityProtection",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "2dcf8603-09eb-4078-b1ec-d30a1a76b873",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft names no API that this permission authorizes. The ID Protection policies it most likely covers are the legacy user risk and sign-in risk policies, which Microsoft retires on 2026-10-01, and the MFA registration policy, and Microsoft documents them only in the admin center, so what an app can write with the permission cannot be judged."
+  },
+  {
+    "name": "Policy.ReadWrite.Recovery",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "795fc94d-3deb-4632-b1eb-e6d1a5f44918",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft names no API for 'the organization's recovery policy'. If it is the Account recovery policy (tenant enablement, Temporary Access Pass issuance after identity verification, deletion of a recovered user's old methods), Microsoft documents neither a Graph resource nor this permission for it, so whether it opens a path to accounts cannot be judged."
+  },
+  {
+    "name": "RoleManagement-Authorization.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "7c4d6288-8d2f-40e0-82ce-efa72265e9fb",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft describes it as creating unified role definitions, multi-scope role assignments and their resource scopes, but names no RBAC provider and no API for it. Whether it reaches Entra directory roles, including Entra custom role definitions (T0), or only a workload's own RBAC (T1) cannot be judged."
+  },
+  {
+    "name": "ServicePrincipalEndpoint.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "89c8469c-83ad-45f7-8ff2-6e3d4285709e",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: it writes the discovery endpoints (capability, provider, resource and URI) that services such as SharePoint publish on their service principals for other applications to discover and use. Microsoft documents neither which clients use those endpoints, nor what they send to the URI, nor whether an app can change the endpoints of Microsoft's own service principals, so a redirect of those clients' tokens can neither be confirmed nor ruled out."
+  },
+  {
+    "name": "UserNotification.ReadWrite.CreatedByApp",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "4e774092-a092-48d1-90bd-baad67c7eb47",
+    "tier": null,
+    "reason": "Left Unclassified on purpose: Microsoft documents only the description (send, read, update and delete users' notifications), and the one notifications API it matches stopped returning data in January 2022 and supports no application permission, so there is no operation to judge; leave it Unclassified until Microsoft documents an API that accepts it."
+  },
+  {
+    "name": "User.ReadUpdate.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "5639c449-cfd9-4088-bc48-3e16da108bf8",
+    "tier": "t1",
+    "reason": "Updates the properties of every user, for which Microsoft names it the least privileged application permission on PATCH /users/{id}, so it writes to Entra ID; Microsoft requires User.ManageIdentities.All for identities and, app-only, an admin role on top of the permission for passwordProfile, accountEnabled, otherMails and mobilePhone, so it cannot reset a password or a recovery address on its own and has no takeover path of its own; an exception because the devx file lists no paths for it."
+  },
+  {
+    "name": "User.Create",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "4240f680-4f73-4082-a766-aa916a2dc9b3",
+    "tier": "t1",
+    "reason": "Creates users with a password the app sets, for which Microsoft names it the least privileged application permission on POST /users, so it writes to Entra ID and can sign in as a new user with default user permissions; the request body sets no role and no group membership, so it has no takeover path of its own; an exception because the devx file lists no paths for it."
+  },
+  {
+    "name": "Sites.Create.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "80819dd8-2b3b-4551-a1ad-2700fc44f533",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Creates SharePoint sites, for which Microsoft names it the least privileged application permission on the beta POST /sites, and Microsoft grants the app full control of every site it creates, so it writes to a Microsoft 365 service and reads the files that users later store in those sites (ADR 0012: files are sensitive data), without reaching existing sites; an exception because the devx file lists no paths for it."
+  },
+  {
+    "name": "UserAuthenticationMethod.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "712f5e0d-bc8d-4ae5-8242-cfb9a4921ed3",
+    "tier": "t1",
+    "reason": "Deletes the authentication methods of every user and, as Microsoft states, cannot read, create or change any, so it writes to Entra ID and can take sign-in methods away from users, where Microsoft documents no limit to non-admin users, but it gives the app no credential and no role and so has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-Email.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "f0e9adfd-ed6b-45f5-b969-324a75286a39",
+    "tier": "t1",
+    "reason": "Deletes the self-service password reset email of any user, admins included, because an application permission has no admin hierarchy; that writes to identities but adds no credential, and Microsoft documents email as a method for password reset only, so the app gains no sign-in of its own, the same judgment the rules give UserAuthMethod-MicrosoftAuthApp.ReadWrite.All, whose only writes are deletes; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-External.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "7fa6d39e-1e4e-44be-bf9c-e8260b12e1f5",
+    "tier": "t1",
+    "reason": "Deletes the external MFA registration of any user, admins included, which writes to identities and, as Microsoft documents, makes the user's next sign-in register it again, but it adds no credential the app could use, so it has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-HardwareOATH.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9d8eb432-7ea3-491a-9ed7-e6361b308f08",
+    "tier": "t1",
+    "reason": "Unassigns a hardware OATH token from any user, admins included, which writes to identities but, as Microsoft documents, leaves the token in the directory and gives the app no code or credential, so it has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-MicrosoftAuthApp.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "ae494ca6-9612-417a-972a-ef52efaf2de3",
+    "tier": "t1",
+    "reason": "Deletes the Microsoft Authenticator registration of any user, admins included, which writes to identities and can force re-registration, but adds no credential the app could use, the same judgment the rules give UserAuthMethod-MicrosoftAuthApp.ReadWrite.All, whose only writes are these deletes; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-Passkey.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9563fbd0-03a7-466e-8042-63d668b7d1a3",
+    "tier": "t1",
+    "reason": "Deletes the passkeys (FIDO2) of any user, admins included, which writes to identities and can lock out a user who signs in with a passkey only until an admin issues a Temporary Access Pass, but it cannot create a passkey and adds no credential, so unlike UserAuthMethod-Passkey.ReadWrite.All it has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-Phone.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "59f17651-8b6c-494e-a269-4ac582fbbca0",
+    "tier": "t1",
+    "reason": "Deletes the sign-in and MFA phone numbers of any user, admins included, which writes to identities but adds no credential, and Microsoft documents that a phone that is the user's default MFA method cannot be deleted, so the app gains no sign-in of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-PlatformCred.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "bd760918-651f-4e67-b66f-8f614384dec2",
+    "tier": "t1",
+    "reason": "Deletes the platform credential, which Microsoft documents as a sign-in method for macOS devices, of any user without a signed-in user, and Microsoft names admin-role limits for delegated calls only, so it writes to the credentials of identities, admins included, but cannot read, create or change a method and so has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-QR.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "e1c34213-26ac-400b-9548-a749f1b1a4e0",
+    "tier": "t1",
+    "reason": "Deletes the whole QR code and PIN method of any user without a signed-in user, after which Microsoft documents that the user cannot sign in with any of its QR codes, so it writes to the credentials of identities and can lock frontline workers out of shared-device sign-in, but it cannot read, create or change a method or PIN and so has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-ResourceKey.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "a71aecaf-82f1-47c5-ad0a-5e63503b928f",
+    "tier": "t1",
+    "reason": "Deletes the resource account keys that let shared devices such as Teams Rooms and Teams phones sign in silently, which Microsoft documents as irreversible and as ending that device's silent sign-in, so it writes to the credentials of identities but cannot read, create or change a key and so has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-SoftwareOATH.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "e5676e10-1a16-452b-ad10-71f54b755852",
+    "tier": "t1",
+    "reason": "Deletes the software OATH tokens of any user without a signed-in user, and Microsoft names admin-role limits for delegated calls only, so it removes an MFA method from identities, admins included, but cannot read, create or change a method and so has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-TAP.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "4f872e9d-d232-4ecd-ab9c-337cbdb184e5",
+    "tier": "t1",
+    "reason": "Deletes the Temporary Access Pass of any user without a signed-in user, and Microsoft names admin-role limits for delegated calls only, so it can cancel an onboarding or recovery pass for admins too, but it cannot issue or read one and so, unlike UserAuthMethod-TAP.ReadWrite.All, has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-WindowsHello.Delete.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "f3197110-aa7f-4acd-a0fd-71981ad68d42",
+    "tier": "t1",
+    "reason": "Deletes the Windows Hello for Business keys, which Microsoft documents as a sign-in method for Windows devices, of any user without a signed-in user, and Microsoft names admin-role limits for delegated calls only, so it writes to the credentials of identities, admins included, but cannot read, create or change a method and so has no takeover path of its own; an exception because Microsoft publishes no API paths for it."
+  },
+  {
+    "name": "UserAuthMethod-Password.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "f6d38dfd-ec08-4995-8f07-23e929df0936",
+    "tier": "t2",
+    "reason": "Reads the password methods of users but cannot reset a password app-only: an app holding only this permission read them and got 403 accessDenied on resetPassword (verified live in DEV 2026-11-27); a method's metadata is no sensitive data."
+  },
+  {
+    "name": "AppCatalog.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "dc149144-f292-421e-b185-5953f2e98d7f",
+    "tier": "t2",
+    "reason": "Reads only, app-only: Microsoft documents publishing, approving, updating and deleting apps in the Teams app catalog as 'Application: Not supported' on pages that name this permission for delegated access, and names it app-only only for listing catalog apps, so without a signed-in user it changes nothing in the catalog."
+  },
+  {
+    "name": "ConsentRequest.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "9f1b81a7-0223-4428-bfa4-0bcb5535f27d",
+    "tier": "t2",
+    "reason": "Reads only: Microsoft states that admin consent requests cannot be approved or denied through Microsoft Graph and that its consent request APIs only configure the workflow and read requests, so the permission reads the requests (app, requested permissions, requester, justification), which is directory metadata."
+  },
+  {
+    "name": "TeamsAppInstallation.ReadWriteSelectedForChat.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "25bbeaad-04be-4207-83ed-a263aae76ddf",
+    "tier": "t1",
+    "reason": "Microsoft describes it as installing, upgrading and uninstalling selected Teams apps in any chat without a signed-in user, a write to Teams like TeamsAppInstallation.ReadWriteSelectedForUser.All, which the rules rate T1, and unlike the ManageSelected permissions its description names no permission grants, so it has no takeover path; an exception because Microsoft names it on no API page that accepts a write."
+  },
+  {
+    "name": "TeamsAppInstallation.ReadWriteSelectedForTeam.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "7b5823ae-d0f2-424d-b90c-d843ffada7d9",
+    "tier": "t1",
+    "reason": "Microsoft describes it as installing, upgrading and uninstalling selected Teams apps in any team without a signed-in user, a write to Teams like TeamsAppInstallation.ReadWriteSelectedForUser.All, which the rules rate T1, and installing an app adds no member to the team's group, so neither a takeover path nor the azureGroup precondition applies; an exception because Microsoft names it on no API page that accepts a write."
+  },
+  {
+    "name": "VirtualAppointment.ReadWrite.All",
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "bf46a256-f47d-448f-ab78-f226fff08d40",
+    "tier": "t1",
+    "sensitiveDataAccess": true,
+    "reason": "Microsoft names it, with VirtualAppointment.Read.All, for reading the virtual appointment join URL of users' online meetings, the read for which the rules rate VirtualAppointment.Read.All T1 with sensitive data, within the users the online meetings application access policy allows, and its documented writes are deprecated and delegated-only, so it has no takeover path; an exception because devx marks that read least privileged only for the read permission."
+  }
+]
