@@ -8,7 +8,11 @@
 #
 # Prerequisites in a new repository: the federated credential for its main branch, the two
 # variables, and Settings → Actions → General → "Allow GitHub Actions to create and approve pull
-# requests" (off by default; without it the run fails after the push).
+# requests" (off by default; without it the run fails after the push). The organisation must
+# allow that setting too. The credential's subject is the prefix that
+# GET /repos/{owner}/{repo}/actions/oidc/customization/sub returns, plus ":ref:refs/heads/main".
+# With immutable subjects that prefix carries the owner and repository ids
+# (repo:{owner}@{id}/{repo}@{id}), not repo:{owner}/{repo}.
 #
 # One fixed branch, rebuilt from main and force-pushed on every run; the pull request's
 # description is rewritten each time and the pull request is closed when the data equals main
