@@ -8205,10 +8205,11 @@
         "matched": [
           "Microsoft.Web/connectorGateways/connections/*",
           "Microsoft.Web/connectorGateways/customConnectors/*",
+          "Microsoft.Web/connectorGateways/generateTools/action",
           "Microsoft.Web/connectorGateways/mcpserverconfigs/*",
           "Microsoft.Web/connectorGateways/triggerconfigs/*"
         ],
-        "matchedCount": 4
+        "matchedCount": 5
       }
     ],
     "description": "You can create and manage connections, custom connectors, MCP server configurations, and trigger configurations within an existing Connector Namespace. You can't create, modify, or delete the Connector Namespace itself.",
@@ -11751,6 +11752,23 @@
     ],
     "description": "Allows interacting with Foundry agents at runtime.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-agent-consumer"
+  },
+  {
+    "id": "9b4783a4-a2b0-49de-abac-91fa7ad9820c",
+    "name": "Foundry Local Contributor",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.FoundryLocal/*"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Manage Foundry Local control-plane resources.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-local-contributor"
   },
   {
     "id": "c883944f-8b7b-4483-af10-35834be79c4a",
@@ -20125,6 +20143,23 @@
     ],
     "description": "View all Azure Billing Benefit Flex Plan resources, but does not allow you to make any changes.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#flex-plan-reader"
+  },
+  {
+    "id": "0f78a79f-9839-41b4-9e57-1367c03d3fb7",
+    "name": "Foundry Local Reader",
+    "level": "2",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level2:readsMetadata",
+        "matched": [
+          "Microsoft.FoundryLocal/*/read"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Read Foundry Local control-plane resources.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-local-reader"
   },
   {
     "id": "b7b8f583-43d0-40ae-b147-6b46f53661c1",
