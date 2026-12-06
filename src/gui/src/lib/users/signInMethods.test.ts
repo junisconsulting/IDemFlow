@@ -24,7 +24,7 @@ describe("methodBadges (spec admin-passkey-read, decisions 18–24, 33, 37–40)
     expect(labels([fido2({ passkeyType: "deviceBound", model: "Some key", attestationLevel: "notAttested" })])).toEqual(["Device-bound passkey · Some key"]);
     expect(labels([fido2({ passkeyType: "deviceBound", model: null, attestationLevel: "attested" })])).toEqual(["Device-bound passkey"]);
     expect(labels([fido2({ passkeyType: "synced", model: null, attestationLevel: "notAttested" })])).toEqual(["Synced passkey"]);
-    expect(labels([fido2({ passkeyType: "synced", model: "iCloud Keychain" })])).toEqual(["Synced passkey (iCloud Keychain)"]);
+    expect(labels([fido2({ passkeyType: "synced", model: "iCloud Keychain" })])).toEqual(["Synced passkey · iCloud Keychain"]);
     expect(labels([fido2({ passkeyType: "unknownFutureValue" })])).toEqual(["Passkey (type unknown)"]);
   });
 
@@ -38,7 +38,7 @@ describe("methodBadges (spec admin-passkey-read, decisions 18–24, 33, 37–40)
     expect(attested.tooltip).not.toContain("reported by the authenticator");
   });
 
-  it("puts passkeys first, one each, then the other methods once in a fixed order", () => {
+  it("puts passkeys first, the same ones merged, then the other methods once in a fixed order", () => {
     const methods = [
       type("temporaryAccessPass"),
       type("phone"),
@@ -46,19 +46,28 @@ describe("methodBadges (spec admin-passkey-read, decisions 18–24, 33, 37–40)
       type("password"),
       type("hardwareOath"),
       fido2({ passkeyType: "deviceBound", model: "A", attestationLevel: "attested" }),
+      fido2({ passkeyType: "deviceBound", model: "B", attestationLevel: "attested" }),
       fido2({ passkeyType: "deviceBound", model: "A", attestationLevel: "attested" }),
       type("windowsHelloForBusiness"),
       type("microsoftAuthenticator"),
     ];
     expect(labels(methods)).toEqual([
-      "Security key · A",
-      "Security key · A",
+      "Security key · A (2)",
+      "Security key · B",
       "Windows Hello for Business",
       "Authenticator",
       "Phone",
       "Password",
       "Temporary Access Pass",
       "hardwareOath",
+    ]);
+  });
+
+  it("merges Windows Hello registrations into one badge whose tooltip names each device (decision 40)", () => {
+    const whfb = (device: string | null): AuthMethod => ({ "@odata.type": "#microsoft.graph.windowsHelloForBusinessAuthenticationMethod", displayName: device });
+    expect(methodBadges([whfb("LAPTOP-1")])).toEqual([{ label: "Windows Hello for Business", tone: "deviceBound", tooltip: "Device: LAPTOP-1" }]);
+    expect(methodBadges([whfb("LAPTOP-1"), whfb(null)])).toEqual([
+      { label: "Windows Hello for Business (2)", tone: "deviceBound", tooltip: "Device: LAPTOP-1\n\nDevice: not reported" },
     ]);
   });
 

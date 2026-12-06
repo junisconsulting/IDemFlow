@@ -82,11 +82,12 @@ function microsoftName(aaGuid: string | null | undefined): string | undefined {
 
 /** One passkey's badge: `passkeyType` decides its tone, the AAGUID or model its name (spec decisions 6, 18–24, 37). */
 function passkeyBadge(m: AuthMethod): MethodBadge {
-  if (m["@odata.type"] === WHFB) return { label: "Windows Hello for Business", tone: "deviceBound" };
+  // Graph names the device a Windows Hello for Business key lives on in displayName
+  if (m["@odata.type"] === WHFB) return { label: "Windows Hello for Business", tone: "deviceBound", tooltip: `Device: ${m.displayName || "not reported"}` };
   const name = microsoftName(m.aaGuid);
   if (m.passkeyType === "synced") {
     return {
-      label: name ?? (m.model ? `Synced passkey (${m.model})` : "Synced passkey"),
+      label: name ?? (m.model ? `Synced passkey · ${m.model}` : "Synced passkey"),
       tone: "synced",
       tooltip: passkeyTooltip(m, "A device-bound passkey is safer: a synced one can be copied to other devices."),
     };
@@ -99,13 +100,31 @@ function passkeyBadge(m: AuthMethod): MethodBadge {
 }
 
 /**
- * The badges of one account's methods: passkeys first, one badge each, then the
- * other methods once per label in a fixed order (spec decisions 33, 38–40).
+ * Passkeys with the same label and tone as one badge, counted when there are
+ * several, the tooltip listing each (decision 40): two Windows Hello
+ * registrations read as one method on two devices, not as a duplicate.
+ */
+function mergeSame(badges: readonly MethodBadge[]): MethodBadge[] {
+  const groups = new Map<string, MethodBadge[]>();
+  for (const b of badges) {
+    const key = `${b.tone}|${b.label}`;
+    groups.set(key, [...(groups.get(key) ?? []), b]);
+  }
+  return [...groups.values()].map(([first, ...rest]) =>
+    rest.length === 0
+      ? first
+      : { ...first, label: `${first.label} (${rest.length + 1})`, tooltip: [first, ...rest].map((b) => b.tooltip).join("\n\n") }
+  );
+}
+
+/**
+ * The badges of one account's methods: passkeys first, the same ones merged,
+ * then the other methods once per label in a fixed order (spec decisions 33, 38–40).
  */
 export function methodBadges(methods: readonly AuthMethod[]): MethodBadge[] {
   if (methods.length === 0) return [{ label: "No sign-in methods", tone: "weak" }];
   if (methods.every((m) => m["@odata.type"] === PASSWORD)) return [{ label: "Password only", tone: "weak" }];
-  const badges = methods.filter(isPasskey).map(passkeyBadge);
+  const badges = mergeSame(methods.filter(isPasskey).map(passkeyBadge));
   const others = new Set(methods.filter((m) => !isPasskey(m)).map((m) => m["@odata.type"]));
   for (const [type, label] of OTHER_LABELS) if (others.delete(type)) badges.push({ label, tone: "other" });
   for (const type of [...others].sort()) {

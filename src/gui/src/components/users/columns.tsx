@@ -158,7 +158,8 @@ function signInMethodsCell(cell: MethodsCell) {
             <TooltipTrigger asChild>
               <span tabIndex={0} className="cursor-help">{view}</span>
             </TooltipTrigger>
-            <TooltipContent className="max-w-xs whitespace-pre-line">{badge.tooltip}</TooltipContent>
+            {/* A merged badge lists every passkey: scroll rather than run off a short viewport */}
+            <TooltipContent className="max-h-[60vh] max-w-xs overflow-y-auto whitespace-pre-line">{badge.tooltip}</TooltipContent>
           </Tooltip>
         ) : (
           <span key={i}>{view}</span>

@@ -125,7 +125,8 @@ suffix counts, the page names the reason and the tab's number becomes a lower bo
 ### Sign-in methods
 
 On the *Admin accounts* tab, the *Sign-in methods* column shows how each enabled admin
-account can sign in: its passkeys first, one badge each, then the other method types
+account can sign in: its passkeys first, the same ones merged into one badge with their
+count (*Windows Hello for Business (2)*, the tooltip listing each passkey, a Windows Hello one by its device), then the other method types
 (Authenticator, Phone, Password …), never their values. A passkey is named by what
 Microsoft reports: *Passkey in Microsoft Authenticator* and *Passkey on Windows* by their
 AAGUID, *Security key · YubiKey 5 Series with NFC* when the key is attested,
