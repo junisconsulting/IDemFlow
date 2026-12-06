@@ -170,7 +170,9 @@ describe("Per-object audit read", () => {
             const events = await auditEvents(t.id);
             // The matcher the tooltip runs, on the events Graph returned.
             const hit = findDisablingEvent(events, t.id, t.kind);
-            if ((hit && "at" in hit && !hit.atCreation) || Date.now() > deadline) return { ...t, events, hit };
+            // The user's creation event can land after its later updates (seen 2026-12-06), so wait for it too
+            const created = t.kind !== "user" || events.some((e) => e.activityDisplayName === "Add user");
+            if ((hit && "at" in hit && !hit.atCreation && created) || Date.now() > deadline) return { ...t, events, hit };
             await sleep(20_000);
           }
         }),
