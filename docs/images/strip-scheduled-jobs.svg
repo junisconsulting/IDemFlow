@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 140" width="980" height="140">
-  <title>Example of a scheduled job: Inactive Guest Cleanup, one of ten templates, starts in Dry Run, which mails a preview and changes nothing; in Live it disables the guests, mails their sponsor and logs every row.</title>
+  <title>Example of a scheduled job: Inactive Guest Cleanup, one of eleven templates, starts in Dry Run, which mails a preview and changes nothing; in Live it disables the guests, mails their sponsor and logs every row.</title>
   <!-- junis palette (junis readme skill, references/graphics.md), stations copied from docs/images/strip-tiering.svg;
        the cycle matches docs/images/scheduled-jobs.svg. -->
   <style>
@@ -39,7 +39,7 @@
 
   <!-- Template -->
   <text x="80" y="80" class="h">Inactive Guest Cleanup</text>
-  <text x="80" y="99" class="mu">one of ten templates</text>
+  <text x="80" y="99" class="mu">one of eleven templates</text>
 
   <!-- Dry run -->
   <text x="401" y="80" class="h">Dry Run</text>

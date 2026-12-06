@@ -2,18 +2,18 @@
 
 ##
 Tool Name: IDemFlow (from "Identity", "Idempotent" and "Flow").
-Idea: The Entra admin center shows you everything. IDemFlow shows you what matters: what is unused, what has no owner, what is Tier 0, and what to fix. Ready-made jobs handle the recurring part.
+Idea: The Entra admin center shows you everything. IDemFlow shows you what matters, in three pillars: **See** who holds and can reach what; **Watch** the tenant with ready-made checks that mail when something changes; **Clean up** what nobody uses.
 
 ## Vision
 
-Entra ID is huge, and most identity teams, above all in mid-sized companies, are small and overwhelmed by it. IDemFlow gives them one UI and **ready-made automations** that make Entra manageable: lists that show owner, last sign-in and tier at a glance, a start page that says what to fix first, and jobs that clean up with a dry run first. Identity admins should not have to figure out how to build a tiering model, how to clean up stale guests and apps, or how to enforce naming conventions by hand. Anything the admin would first have to model themselves does not belong in the product. It must work with Entra ID P1/P2 alone, without Entra ID Governance or Sentinel.
+Entra ID is huge, and most identity teams, above all in mid-sized companies, are small and overwhelmed by it. IDemFlow gives them one UI in three pillars (ADR 0026). **See**: a start page that says what to fix first, lists that show owner, last sign-in and tier at a glance, Tier 0 and admin accounts, and what one identity can reach across Entra, Azure, Exchange, SharePoint and Defender. **Watch**: ready-made checks that mail when the tenant drifts from its baseline or someone gains Tier 0 rights, and a fix for a drifted property after a preview. **Clean up**: jobs that clean up stale guests and apps with a dry run first. The value is the bundle, which a small team would otherwise build itself from Graph, scripts and Logic Apps. Identity admins should not have to figure out how to build a tiering model, how to clean up stale guests and apps, or how to enforce naming conventions by hand. Anything the admin would first have to model themselves does not belong in the product. It must work with Entra ID P1/P2 alone, without Entra ID Governance or Sentinel.
 
-## Product Focus (decided 2026-11-28)
+## Product Focus (decided 2026-11-28, recut 2026-12-06)
 
 | Focus | Features | Rule |
 | --- | --- | --- |
-| **Core** | App Registrations and Enterprise Apps (lists, credential expiry, inactive and orphaned apps, App Owner Attestation); admin accounts; Users and Groups lists with the naming check; guest list and the two guest jobs; tiers shown in the lists; Tiering: T0 Protection, Role Assignments, Role Classification and the Tiering Overview; drift detection and its alert: baseline verify, Baseline Drift Report, Drift Overview (ADR 0021); the T0 Rights Watch (ADR 0022) | new work goes here |
-| **Frozen** | baseline apply (ADR 0021); Permission Check and custom Permission Watches (ADR 0022); Access Analyzer; Tenant Documentation; Devices, SCIM, App Proxy; PIM Overview and CA Audit | no new features of their own; bug fixes, and what a core change needs there (ADR 0024) |
+| **Core** (ADR 0026) | **See**: App Registrations and Enterprise Apps lists; admin accounts; Users and Groups lists with the naming check; guest list; tiers shown in the lists; Tiering: T0 Protection, Role Assignments, Role Classification and the Tiering Overview; Access Analyzer; Permission Check; Tenant Documentation. **Watch**: drift detection and its alert: baseline verify, Baseline Drift Report, Drift Overview (ADR 0021), and baseline apply; the T0 Rights Watch (ADR 0022); Permission Watch, custom watches included. **Clean up**: the app jobs (credential expiry, inactive and orphaned apps, App Owner Attestation); the two guest jobs | new work goes here |
+| **Frozen** | Devices, SCIM, App Proxy, PIM Overview and CA Audit | no new features of their own; bug fixes, and what a core change needs there (ADR 0024) |
 | **To be removed** | nothing at the moment | do not extend; remove when asked |
 
 ## Project
@@ -22,7 +22,7 @@ Microsoft Entra ID governance admin tool. Covers identity governance, security g
 
 ## Desired-State Baselines
 
-Admins pick a security posture per category, IDemFlow verifies the live tenant against it (drift detection) and applies only the drifted properties back — idempotently. Detection, its alert and new categories are core, apply frozen (ADRs 0021, 0024): Microsoft's Tenant Governance monitors every six hours, mails nobody, and leaves the baseline to the admin, while its deployments (preview since 2026-11) cover what apply does. The engine lives in `src/gui/src/lib/baselines/` with hooks `useBaselineVerify`/`useBaselineApply`; see the "Baselines / Desired-State System" section in `src/gui/CLAUDE.md` for the module map and invariants before touching it. The same engine also runs headless in the backend: the **Baseline Drift Report** automation verifies the home tenant on a schedule with the backend's app-only identity and mails fixed recipients only when the result changes (setup: `docs/setup/backend-identity.md`).
+Admins pick a security posture per category, IDemFlow verifies the live tenant against it (drift detection) and applies only the drifted properties back — idempotently. Detection, its alert, apply and new categories are core (ADRs 0021, 0026): Microsoft's Tenant Governance monitors every six hours, mails nobody and leaves the baseline to the admin, and its deployments are preview (since 2026-11); IDemFlow verifies on demand and fixes a drifted property after a preview, as an interactive action with the admin's own token. The engine lives in `src/gui/src/lib/baselines/` with hooks `useBaselineVerify`/`useBaselineApply`; see the "Baselines / Desired-State System" section in `src/gui/CLAUDE.md` for the module map and invariants before touching it. The same engine also runs headless in the backend: the **Baseline Drift Report** automation verifies the home tenant on a schedule with the backend's app-only identity and mails fixed recipients only when the result changes (setup: `docs/setup/backend-identity.md`).
 
 ## Key Documentation
 

@@ -5,7 +5,7 @@ description: Add a resource or category to the IDemFlow desired-state posture ca
 
 # New Baseline Resource
 
-This is the extension point of the baselines engine, with the subtlest semantics in the codebase. Apply is frozen, new resources are core (root `CLAUDE.md`, "Product Focus"): add a resource only when asked, and give it write scopes only when its apply path already exists. Read the "Baselines / Desired-State System" section of `src/gui/CLAUDE.md` (module map + invariants) before touching anything. The three invariants there are non-negotiable — especially: **`buildPatchBody` sends only the projection of diffed paths; a full-object PATCH can clobber live tenant configuration.**
+This is the extension point of the baselines engine, with the subtlest semantics in the codebase. Verify, apply and new resources are core (root `CLAUDE.md`, "Product Focus"; ADR 0026): add a resource only when asked, and give it write scopes only when its apply path already exists. Read the "Baselines / Desired-State System" section of `src/gui/CLAUDE.md` (module map + invariants) before touching anything. The three invariants there are non-negotiable — especially: **`buildPatchBody` sends only the projection of diffed paths; a full-object PATCH can clobber live tenant configuration.**
 
 ## 1. Resource definition — `src/lib/baselines/postureCatalog.ts`
 

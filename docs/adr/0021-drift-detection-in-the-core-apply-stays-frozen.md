@@ -34,3 +34,5 @@ cadence of minutes needs a cap on the stored run history first. Permission Watch
 separately.
 
 Amended 2026-12-01 (ADR 0024): new categories are no longer frozen; apply stays frozen.
+
+Amended 2026-12-06 (ADR 0026): apply is core too, as an interactive action; the backend still never writes.

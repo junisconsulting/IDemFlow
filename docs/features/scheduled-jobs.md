@@ -12,7 +12,7 @@ under **Scheduled Jobs**.
   <img src="../images/scheduled-jobs.svg" alt="From template to Live, with Inactive Guest Cleanup as the example: you set the job up from a template, and it starts in Dry Run. A Dry Run reads the tenant for real, lists what it would disable and mails a preview to your reviewers. Only after you switch it to Live does it disable the matching guests, mail their sponsor or a fallback, and log every row. Scheduled runs are off until you switch them on." width="100%">
 </p>
 
-## The ten templates
+## The eleven templates
 
 Every template that is not set up yet shows as a row with a **Set Up** button. Unless
 the table says otherwise, a new job runs daily at 03:00 UTC.

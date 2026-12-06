@@ -7,7 +7,8 @@
 
 <p align="center">
   <strong>The Entra admin center shows you everything. IDemFlow shows you what matters.</strong><br>
-  What is unused, what has no owner, what is Tier 0, and what to fix.
+  See who can reach what. Get a mail when your tenant drifts or someone gains Tier 0. Clean up what nobody uses.<br>
+  Ready-made and self-hosted.
 </p>
 
 <p align="center">
@@ -18,31 +19,48 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/overview.svg" alt="IDemFlow at a glance: directory objects get cleaned up, recurring chores run as scheduled jobs, a new admin gets a passwordless account, Entra roles get a tier, a permission shows its holders, one identity shows everything it can reach, and tenant settings become a drift fix." width="100%">
+  <img src="docs/images/overview.svg" alt="IDemFlow at a glance in three columns. See: who holds what, what an identity can reach, and the tier of every role and permission. Watch: tenant drift leads to a mail and, in three baseline areas, to a fix after a preview, a new Tier 0 holder leads to a mail, and so does a new holder of a watched permission. Clean up: unused guests and apps get disabled and later deleted, app owners get asked whether their apps are still needed, and owners get warned before a credential expires." width="100%">
 </p>
 
 Entra ID is huge, and most identity teams are small. The admin center lists every app
 registration, guest and group, but you open each one to learn who owns it, when it was
 last used and how far its rights reach. So unused apps keep their client secrets, guests
-stay long after their project ended, and nobody can say who holds a Tier 0 right until
-someone goes looking.
+stay long after their project ended, settings drift without anyone noticing, and nobody
+can say who holds a Tier 0 right, one that can take over the whole tenant, until someone
+goes looking.
 
-IDemFlow is a self-hosted web app that puts the answers into the list: owners and last
-use next to every app, the last sign-in next to every user and guest, a tier on every
-Entra role and Microsoft Graph application permission, and a start page that says what
-to fix first. Ready-made jobs handle the recurring chores: they warn owners before a
-credential expires, disable guests and apps nobody uses, and ask app owners twice a year
-whether their apps are still needed. Every job starts in dry run. IDemFlow is built for
-small identity teams who want a tidy tenant without maintaining PowerShell scripts. It
-works with Entra ID P1; the full feature set needs P2. Nothing in it needs an Entra ID
-Governance licence.
+IDemFlow is a self-hosted web app that does three things:
+
+- **See** who holds what: owners and last use next to every app, the last sign-in next
+  to every user and guest, a tier on every Entra role and Microsoft Graph application
+  permission, every holder of a right and how they hold it (directly, through a group,
+  through PIM, as an app's owner), and what one identity can reach across Entra, Azure,
+  Exchange, SharePoint, Fabric and Defender.
+- **Watch** the tenant: you get a mail when a tenant setting moves away from your
+  baseline (best-practice settings per area, such as authentication methods or guest
+  access), when someone gains a Tier 0 right, or when a right you watch gets a new
+  holder. In three of the baseline areas you then fix a drifted setting in one click,
+  after you have seen its current and desired value; IDemFlow writes only that setting,
+  under your own sign-in.
+- **Clean up** what nobody uses: jobs warn owners before a credential expires, disable
+  guests and apps nobody uses and delete them after a grace period, and ask app owners
+  twice a year whether their apps are still needed. Every job starts in dry run.
+
+The Baseline Drift Report and the T0 Rights Watch are ready-made: after one setup script
+for the backend identity, whose values you enter in Settings, you turn on the scheduler,
+name the recipients and switch them to Live, with no rules to write, no Logic Apps, no Sentinel. A Permission
+Watch also asks which rights to watch. A small team would otherwise build this itself from
+Graph queries, PowerShell scripts and Logic Apps, and keep maintaining it. IDemFlow works with Entra ID P1; the full feature set
+needs P2. Nothing in it needs an Entra ID Governance licence.
 
 The name: **Id**entity · Id**em**potent · **Flow**.
 
 | You want to … | Go to |
 | --- | --- |
-| see what IDemFlow shows and what it cleans up | [Features](#features) |
-| check your tenant settings against a best-practice posture | [Desired-state baselines](#desired-state-baselines) |
+| see who holds what and what one identity can reach | [See](#see) |
+| get a mail when your tenant drifts or someone gains Tier 0 | [Watch](#watch) |
+| check your tenant settings against a best-practice posture and fix the drift | [Desired-state baselines](#desired-state-baselines) |
+| disable unused guests and apps and ask app owners | [Clean up](#clean-up) |
 | try it on a test tenant | [Quick start](#quick-start) |
 | know which permissions it uses and where your data stays | [Security and permissions](#security-and-permissions) |
 | deploy it on a server, add tenants, run unattended jobs | [docs/setup/](docs/setup/README.md) |
@@ -50,67 +68,32 @@ The name: **Id**entity · Id**em**potent · **Flow**.
 
 ## Features
 
-### Dashboard
+### See
+
+#### Lists
+
+- **One list per object type:** users, guests, groups, devices, app registrations,
+  enterprise apps, SCIM provisioning and Application Proxy, with owner, last sign-in and
+  tier where they apply.
+- **Names checked as you type:** new group names against the
+  [naming convention](docs/naming-convention/groups.md).
+
+What each list lets you do: [docs/features/directory-hygiene.md](docs/features/directory-hygiene.md).
+
+#### Dashboard
 
 - **Needs attention** sorts every finding into Critical, High and Clean up, one row per
   kind with a button that opens the list already filtered.
 - **Five status tiles** show Tier 0, unused, without an owner, expiring and admin
-  accounts at a glance; **Automate** says which of the nine core jobs run and which to
-  set up next.
+  accounts at a glance; **Automate** says which of nine recommended jobs run and which
+  to set up next.
 - **Unknown is never 0:** one notice names every check that could not run completely,
   and why.
 
 What each row counts, its thresholds and what it needs:
 [docs/features/dashboard.md](docs/features/dashboard.md).
 
-### Directory hygiene
-
-<p align="center">
-  <img src="docs/images/strip-hygiene.svg" alt="Example: a guest account whose last sign-in was 120 days ago shows red, because the list turns red after 90 days and amber after 45; Disable and send notification blocks the sign-in and then mails the guest's sponsor." width="100%">
-</p>
-
-- **Finds what nobody looks after:** apps without an owner, guests without a sponsor,
-  and objects nobody uses; [scheduled jobs](#scheduled-jobs) disable the unused ones and
-  mail the owner or sponsor.
-- **Covers** users, groups, devices, app registrations, enterprise apps, SCIM
-  provisioning and Application Proxy.
-- **Names checked as you type:** new group names against the
-  [naming convention](docs/naming-convention/groups.md).
-
-The lifecycle, what each page lets you do and the notifications:
-[docs/features/directory-hygiene.md](docs/features/directory-hygiene.md).
-
-### Scheduled jobs
-
-<p align="center">
-  <img src="docs/images/strip-scheduled-jobs.svg" alt="Example: Inactive Guest Cleanup, one of ten templates, starts in Dry Run, which mails a preview and changes nothing; in Live it disables the guests, mails their sponsor and logs every row." width="100%">
-</p>
-
-- **Ten templates:** guest cleanup, app credential expiry, inactive and orphaned apps,
-  App Owner Attestation, inactive admin sessions, the Baseline Drift Report,
-  Permission Watch and Tenant Documentation.
-- **Tenant Documentation** commits your tenant's baseline configuration as wiki pages
-  to an Azure DevOps or GitHub repository, only when it changed, so Git keeps its history.
-- **Runs** every 1, 4 or 12 hours, daily, weekly or monthly; the drift report and
-  Permission Watch also every 15 minutes.
-
-What each template does in Live and which identity runs it:
-[docs/features/scheduled-jobs.md](docs/features/scheduled-jobs.md). What the
-documentation holds, the optional pictures and PDF, and its limits:
-[docs/features/tenant-documentation.md](docs/features/tenant-documentation.md).
-
-### Admin accounts
-
-<p align="center">
-  <img src="docs/images/strip-admin-accounts.svg" alt="Example: Jane Doe, the owner, gets a dedicated cloud-only account jane.doe_admin with a password nobody knows, and turns a single-use Temporary Access Pass into two passkeys." width="100%">
-</p>
-
-- **Create** dedicated admin accounts one at a time or from a CSV file.
-
-What the account looks like, the CSV format and the onboarding mail:
-[docs/features/admin-accounts.md](docs/features/admin-accounts.md).
-
-### Tiering
+#### Tiering
 
 <p align="center">
   <img src="docs/images/strip-tiering.svg" alt="Example: the Entra role Global Administrator is T0, path to Global Admin, whose PIM target is an activation of at most 2 hours; the tenant allows 8 hours, so PIM Overview flags the deviation." width="100%">
@@ -127,21 +110,18 @@ What the account looks like, the CSV format and the onboarding mail:
 Where the tiers come from, every page: [docs/features/tiering.md](docs/features/tiering.md).
 What to do about it: [docs/eam/README.md](docs/eam/README.md).
 
-### Permission Check and Permission Watch
+#### Admin accounts
 
 <p align="center">
-  <img src="docs/images/strip-permissions.svg" alt="Example: the Graph application permission Application.ReadWrite.All, a T0 right, is held by the app Deploy Pipeline directly and can be taken by Jane Doe as the app's owner; when a new holder appears, the watch mails a red alert naming the right, the path and who granted it." width="100%">
+  <img src="docs/images/strip-admin-accounts.svg" alt="Example: Jane Doe, the owner, gets a dedicated cloud-only account jane.doe_admin with a password nobody knows, and turns a single-use Temporary Access Pass into two passkeys." width="100%">
 </p>
 
-- **Permission Check** shows every holder of an API permission or Entra role, with the
-  path; presets pick every T0 or T0+T1 right.
-- **Permission Watch** runs that check on a schedule. Both only read.
+- **Create** dedicated admin accounts one at a time or from a CSV file.
 
-Every path and the rules behind it: [docs/features/permission-check.md](docs/features/permission-check.md).
-How a watch decides what to mail, how to set it up, and its limits:
-[docs/features/permission-watch.md](docs/features/permission-watch.md).
+What the account looks like, the CSV format and the onboarding mail:
+[docs/features/admin-accounts.md](docs/features/admin-accounts.md).
 
-### Access Analyzer
+#### Access Analyzer
 
 <p align="center">
   <img src="docs/images/strip-access-analyzer.svg" alt="Example: one admin account, read across Entra, Azure, Exchange, Fabric, SharePoint, Defender and billing, shows what it can reach, such as the T0 role Global Administrator and Azure Contributor through a group." width="100%">
@@ -152,18 +132,55 @@ How a watch decides what to mail, how to set it up, and its limits:
 What it shows and what it cannot, and the rights each service needs:
 [docs/features/access-analyzer.md](docs/features/access-analyzer.md).
 
-### Desired-state baselines
+#### Permission Check
+
+<p align="center">
+  <img src="docs/images/strip-permissions.svg" alt="Example: the Graph application permission Application.ReadWrite.All, a T0 right, is held by the app Deploy Pipeline directly and can be taken by Jane Doe as the app's owner; when a new holder appears, the watch mails a red alert naming the right, the path and who granted it." width="100%">
+</p>
+
+- **Permission Check** shows every holder of an API permission or Entra role, with the
+  path; presets pick every T0 or T0+T1 right. It only reads.
+- **[Permission Watch](#permission-watch)** runs the same check on a schedule.
+
+Every path and the rules behind it: [docs/features/permission-check.md](docs/features/permission-check.md).
+
+#### Tenant Documentation
+
+- **Writes down how your home tenant is configured:** one page per baseline area with
+  the desired state, the live state and every deviation, committed as wiki pages to an
+  Azure DevOps or GitHub repository, only when it changed, so Git keeps its history.
+- **Runs as a scheduled job.** It reads the tenant and never writes to it.
+
+What the documentation holds, the optional pictures and PDF, and its limits:
+[docs/features/tenant-documentation.md](docs/features/tenant-documentation.md).
+
+### Watch
+
+The three watches below (Baseline Drift Report, T0 Rights Watch, Permission Watch) run
+as scheduled jobs in IDemFlow's backend and mail only when something changed. They watch
+the home tenant, the one the backend identity belongs to. They need that identity, which
+one setup script prepares ([docs/setup/backend-identity.md](docs/setup/backend-identity.md)),
+and the scheduler switched on in Settings; each starts in dry run until you set it to
+Live. Verifying and fixing baselines on demand runs in your browser under your own
+sign-in and needs neither.
+
+#### Desired-state baselines
 
 <p align="center">
   <img src="docs/images/why.svg" alt="By hand today: look up each setting, click or script it, keep track of what you set and why, miss later changes, prove it to the auditor screen by screen. With IDemFlow: pick a posture, see every drifted setting, and fix one setting or all of them under your own sign-in, nothing else; run it again tomorrow and nothing changes." width="100%">
 </p>
 
 A **posture** is a set of desired settings for one area, based on current best practice
-and linked to its Microsoft Learn source. IDemFlow reads your tenant through Microsoft
-Graph and lists every setting that differs: current value, desired value, severity. Run
-it on demand for the tenant you work in, or on a schedule for your home tenant with a
-mail whenever the result changes (the *Baseline Drift Report*). Overrides
-adjust a posture's desired values where your tenant needs them.
+and linked to its Microsoft Learn source. Overrides adjust a posture's desired values
+where your tenant needs them.
+
+- **Verify:** IDemFlow reads your tenant through Microsoft Graph and lists every setting
+  that differs: current value, desired value, severity. Nothing is written yet.
+- **Get a mail:** the *Baseline Drift Report* checks your home tenant on a schedule and
+  mails your recipients only when the result changes.
+- **Fix:** on the Drift Overview, **Fix** writes one drifted setting, and **Fix all**
+  every drifted setting of an area after a dialog that lists each write. Only the
+  drifted parts are sent, under your own sign-in.
 
 | Area | Shipped postures | IDemFlow |
 | --- | --- | --- |
@@ -181,6 +198,60 @@ names follow the [naming convention](docs/naming-convention/conditional-access.m
 
 What each posture sets, how a fix is written and the limits:
 [docs/features/baselines.md](docs/features/baselines.md).
+
+#### T0 Rights Watch
+
+- **Mails when someone gains Tier 0:** a new holder of any Tier 0 Entra role or
+  Microsoft Graph application permission in IDemFlow's tier data, or of a custom role
+  IDemFlow rates Tier 0 in your tenant, whether held directly, through a group, through
+  PIM or as an app's owner. Delegated grants are not watched.
+- **Every 15 minutes by default**, read-only; the [Dashboard](#dashboard) lists the new
+  Tier 0 holders of the last 7 days.
+
+What it watches and how it judges custom roles:
+[docs/features/scheduled-jobs.md](docs/features/scheduled-jobs.md#t0-rights-watch-and-custom-roles).
+
+#### Permission Watch
+
+- **Mails when a right you watch gets a new holder:** it runs
+  [Permission Check](#permission-check) on a schedule, compares each run with the one
+  before, and names the right, the path and, where the audit log shows it, who granted
+  it. It only reads.
+
+How a watch decides what to mail, how to set it up, and its limits:
+[docs/features/permission-watch.md](docs/features/permission-watch.md).
+
+### Clean up
+
+#### Directory hygiene
+
+<p align="center">
+  <img src="docs/images/strip-hygiene.svg" alt="Example: a guest account whose last sign-in was 120 days ago shows red, because the list turns red after 90 days and amber after 45; Disable and send notification blocks the sign-in and then mails the guest's sponsor." width="100%">
+</p>
+
+- **Finds what nobody looks after:** apps without an owner, guests without a sponsor,
+  and objects nobody uses; [scheduled jobs](#scheduled-jobs) disable the unused ones,
+  mail the owner or sponsor, and delete them after a grace period.
+
+The lifecycle, what each page lets you do and the notifications:
+[docs/features/directory-hygiene.md](docs/features/directory-hygiene.md).
+
+#### Scheduled jobs
+
+<p align="center">
+  <img src="docs/images/strip-scheduled-jobs.svg" alt="Example: Inactive Guest Cleanup, one of eleven templates, starts in Dry Run, which mails a preview and changes nothing; in Live it disables the guests, mails their sponsor and logs every row." width="100%">
+</p>
+
+- **Seven cleanup templates:** inactive and pending guests, app credential expiry,
+  inactive and orphaned apps, App Owner Attestation and inactive admin sessions. The
+  [watches](#watch) and Tenant Documentation are scheduled jobs too.
+- **Every job starts in dry run**, which mails a preview and changes nothing, until you
+  switch it to Live.
+- **Runs** every 1, 4 or 12 hours, daily, weekly or monthly; the Baseline Drift Report,
+  Permission Watch and the T0 Rights Watch also every 15 minutes.
+
+What each template does in Live and which identity runs it:
+[docs/features/scheduled-jobs.md](docs/features/scheduled-jobs.md).
 
 ### Several tenants
 

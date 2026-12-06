@@ -5,7 +5,7 @@ What needs attention → in three levels → one click to the list
 The start page is a to-do list. **Needs attention** sorts every finding into Critical,
 High and Clean up, one row per kind of finding, with a button that opens the list
 behind it. Below it, one notice names every check that could not run completely; five
-status tiles show each area at a glance; **Automate** says which of the nine core jobs
+status tiles show each area at a glance; **Automate** says which of the nine recommended jobs
 already run and which one to set up next. Every user who reaches the app sees the page.
 Find it at the top of the sidebar, as **Dashboard**.
 
@@ -30,7 +30,7 @@ writes nothing: every button opens a list.
 | Critical | Third-party enterprise apps with T0 application permissions and no owner | **Assign owner** → Enterprise Apps, `owners=none`, `tier=t0` | Tier 0 |
 | High | App registrations with an expired credential, the most recently expired first | **Renew** → App Registrations, `credentials=expired` | Expiring |
 | High | App registrations whose soonest credential expires within 7 days | **Renew** → App Registrations, `credentials=expiring:7` | Expiring |
-| High | Switched-on jobs whose last run failed, of every template, the frozen areas' jobs included | **View run** → Scheduled Jobs | none |
+| High | Switched-on jobs whose last run failed, of every template, the jobs outside the Automate card's nine included | **View run** → Scheduled Jobs | none |
 | High | Configuration drift: the checks of the home tenant that drift in the last scheduled Baseline Drift Report, severity first, with "since" and "checked" | **Review** → Drift Overview | none |
 | High | New T0 holders: holders of a T0 right the T0 Rights Watch found in the last 7 days, newest first, as "<holder> · <right> · <path>" | **Review** → T0 Protection | Tier 0 |
 | High | Enabled admin accounts without a device-bound passkey (`passKeyDeviceBound`) in Microsoft's authentication-method registration report | **Set up passkey** → Users, Admin accounts tab | Admin accounts |
@@ -147,7 +147,7 @@ twice the job's interval.
 
 ## Automate
 
-The card counts how many of the nine core jobs run live, with a progress bar, and lists
+The card counts how many of the nine recommended jobs run live, with a progress bar, and lists
 them in the order of the levels they cover: App Credential Expiry Notifications, Revoke
 Inactive Admin Account Sessions, Baseline Drift Report, T0 Rights Watch, App Owner Attestation, Inactive Guest Cleanup, Pending
 Guest Cleanup, Inactive App Lifecycle Notifications, Orphaned App Cleanup.
@@ -190,8 +190,8 @@ page uses the list pages' own reads and shares them through the cache, so a list
 from a row shows the same data without reading it again, and the app sign-in sweep of
 App Registrations runs once per session. The page reads nothing it does not show: no
 managers, sponsors for guests only, owners of groups without their member counts, no
-sign-in activity of enterprise apps. Data of the frozen areas (Permission Watch
-findings, drift) does not appear, except a failed run of one of their jobs.
+sign-in activity of enterprise apps. Permission Watch findings do not appear,
+except a failed run of its job.
 
 The passkey read starts once the users list has classified the admin accounts: one
 request per enabled admin account, 20 to a batch. When the users cannot be read, the

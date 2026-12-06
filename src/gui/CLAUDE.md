@@ -162,7 +162,7 @@ useEffect(() => { fetch(); }, [fetch]);
 
 ## Baselines / Desired-State System
 
-Apply is frozen, verify and new categories are core (root `CLAUDE.md`, "Product Focus"). Engine + React-wrapper split — the engine core is state-free and injectable (this is what makes it integration-testable):
+Verify, apply and new categories are core (ADR 0026). Engine + React-wrapper split — the engine core is state-free and injectable (this is what makes it integration-testable):
 
 | File | Role |
 | --- | --- |

@@ -18,3 +18,5 @@ Considered options:
 
 Consequences: "what a core change needs" is a judgment call; a review that finds a frozen area
 gaining behaviour no core feature uses treats it as scope creep.
+
+Amended 2026-12-06 (ADR 0026): frozen are now only Devices, SCIM, App Proxy, PIM Overview and CA Audit.

@@ -26,3 +26,5 @@ added to the watch are not alerted, as for any watch; a custom role that turns T
 tenant is the exception, ADR 0025); delegated grants on Microsoft Graph are
 not read, since the tier data tiers application permissions only. The basis is a documentation
 review of Microsoft's notifications as of 2026-11, not a live test.
+
+Amended 2026-12-06 (ADR 0026): custom Permission Watches and Permission Check are core.
