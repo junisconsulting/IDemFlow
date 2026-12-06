@@ -25,11 +25,16 @@ const ASSIGNED_TO_HINT: Record<EnrichedRoleAssignment["principalType"], string> 
   servicePrincipal: "An app identity holds the role. It applies without any sign-in.",
 };
 
-/** What each "Assignment" value means (decisions 9, 18); Unknown names its own cause */
-function stateHint(state: AssignmentState): string {
+/**
+ * What each "Assignment" value means (decisions 9, 18); Unknown names its own cause. PIM offers no
+ * eligible assignment to a service principal (Microsoft Learn, 2026-12), so its Permanent says so.
+ */
+function stateHint(state: AssignmentState, principalType: EnrichedRoleAssignment["principalType"]): string {
   switch (state.kind) {
     case "permanent":
-      return "Active at all times. For a T0/T1 role, make it eligible in PIM instead.";
+      return principalType === "servicePrincipal"
+        ? "Active at all times. A service principal can't be made eligible in PIM; keep its role as small as possible."
+        : "Active at all times. For a T0/T1 role, make it eligible in PIM instead.";
     case "until":
       return "Assigned in PIM for a limited time and active until then without activation.";
     case "activated":
@@ -151,7 +156,7 @@ export const roleAssignmentColumns = [
       const mayBeStanding = state.kind === "permanent" || state.kind === "unknown";
       return (
         <div className="flex items-center gap-1.5">
-          <HintBadge label={stateLabel(state)} hint={stateHint(state)} variant={standing ? "destructive" : "outline"} />
+          <HintBadge label={stateLabel(state)} hint={stateHint(state, principalType)} variant={standing ? "destructive" : "outline"} />
           {standing && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" aria-hidden />}
           {principalType === "user" && state.kind === "permanent" && isBreakGlass && (
             <HintBadge label="Break glass" hint={BREAK_GLASS_HINT} variant="secondary" />
