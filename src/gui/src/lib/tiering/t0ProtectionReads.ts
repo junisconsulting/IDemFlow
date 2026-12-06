@@ -162,7 +162,7 @@ function ownersUrl(collection: "servicePrincipals" | "applications", id: string)
  * Run one source's read; a failure becomes its reason. A missing P2 licence is marked as such,
  * and so is a silent-only ARM read that needs an interactive sign-in (arm.ts `silentOnly`).
  */
-async function read<T>(load: () => Promise<T>, reasonOf: (err: unknown) => string = getErrorMessage): Promise<Read<T>> {
+export async function read<T>(load: () => Promise<T>, reasonOf: (err: unknown) => string = getErrorMessage): Promise<Read<T>> {
   try {
     return { ok: true, value: await load() };
   } catch (err) {

@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, type Dispatch, type SetStateAction } from "react";
 import type { Row } from "@tanstack/react-table";
 import {
   useReactTable,
@@ -31,7 +31,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDirectoryRoleAssignments } from "@/hooks/useDirectoryRoleAssignments";
-import { directUserTierSubtitle } from "@/lib/tiering/roleAssignments";
+import {
+  ASSIGNED_TO_LABEL,
+  globalAdminSubtitle,
+  permanentT0T1Subtitle,
+  standingT0T1Warning,
+  stateLabel,
+} from "@/lib/tiering/roleAssignments";
 import type { CsvColumn } from "@/lib/csv-export";
 import { TIER_BORDER, tierText } from "@/lib/tiers";
 import type { EnrichedRoleAssignment } from "@/types/directoryRole";
@@ -39,23 +45,24 @@ import type { EnrichedRoleAssignment } from "@/types/directoryRole";
 /** CSV columns for export */
 const ASSIGNMENT_CSV_COLUMNS: CsvColumn<EnrichedRoleAssignment>[] = [
   { header: "Principal", accessor: (r) => r.principalDisplayName ?? r.principalId },
-  { header: "Principal Type", accessor: (r) => r.principalType },
+  { header: "Assigned to", accessor: (r) => ASSIGNED_TO_LABEL[r.principalType] },
   { header: "Role", accessor: (r) => r.roleDisplayName ?? r.roleDefinitionId },
   { header: "Tier", accessor: (r) => tierText(r.tier) },
-  { header: "Assignment Method", accessor: (r) => r.assignmentMethod },
+  { header: "Assignment", accessor: (r) => stateLabel(r.state) },
   { header: "Managed Group", accessor: (r) => r.isManagedGroup },
   { header: "Scope", accessor: (r) => r.directoryScopeId },
 ];
 
 /**
  * Directory Role Assignments page (/tiering/assignments).
- * Shows ALL role assignments in the tenant — not just PIM-managed ones.
- * Detects anti-patterns: direct user assignments to T0/T1 roles,
- * too many Global Admins, assignments outside the group model.
+ * Shows ALL role assignments in the tenant — permanent, time-bound, activated
+ * and eligible. Detects anti-patterns: T0/T1 roles users hold permanently
+ * (declared break-glass accounts aside), too many Global Admins.
  */
 export function TieringRoleAssignmentsPage() {
-  const { assignments, summary, isLoading, error, refetch } =
+  const { assignments, summary, pim, breakGlassUnknown, isLoading, error, refetch } =
     useDirectoryRoleAssignments();
+  const standingWarning = standingT0T1Warning(summary, { pimUnlicensed: pim.unlicensed, breakGlassUnknown });
 
   // Table state
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -133,9 +140,10 @@ export function TieringRoleAssignmentsPage() {
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Direct User Assignments"
-          value={summary.directUserAssignments}
-          subtitle={directUserTierSubtitle(summary)}
+          title="Permanent T0/T1 (users)"
+          // A lower bound while some states are Unknown: never a bare "0" for "not known".
+          value={`${summary.permanentT0T1UserCount}${summary.possiblyPermanentT0T1UserCount > 0 ? "+" : ""}`}
+          subtitle={permanentT0T1Subtitle(summary)}
           icon={User}
         />
         <KpiCard
@@ -146,12 +154,8 @@ export function TieringRoleAssignmentsPage() {
         />
         <KpiCard
           title="Global Admins"
-          value={summary.globalAdminCount}
-          subtitle={
-            summary.globalAdminCount > 5
-              ? "Microsoft recommends fewer than 5"
-              : "Within recommended limit"
-          }
+          value={summary.globalAdmin.total}
+          subtitle={globalAdminSubtitle(summary.globalAdmin)}
           icon={ShieldAlert}
         />
         <KpiCard
@@ -163,25 +167,27 @@ export function TieringRoleAssignmentsPage() {
       </div>
 
       {/* Governance warnings */}
-      {summary.directUserT0T1Count > 0 && (
+      {standingWarning && (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
           <AlertTriangle className="mr-1.5 inline h-4 w-4" />
-          <strong>Governance concern:</strong>{" "}
-          {summary.directUserT0T1Count} direct user assignment
-          {summary.directUserT0T1Count > 1 ? "s" : ""} to T0/T1 roles
-          detected. The tier best practices recommend assigning roles
-          through direct PIM-eligible assignments for consistent governance
-          and audit trails.
+          <strong>Governance concern:</strong> {standingWarning}
         </div>
       )}
 
-      {summary.globalAdminCount > 5 && (
+      {pim.eligibleUnreadable && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+          <AlertTriangle className="mr-1.5 inline h-4 w-4" />
+          Eligible assignments could not be read, so they are missing below: {pim.eligibleUnreadable}
+        </div>
+      )}
+
+      {summary.globalAdmin.total > 5 && (
         <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
           <ShieldAlert className="mr-1.5 inline h-4 w-4" />
           <strong>Security concern:</strong>{" "}
-          {summary.globalAdminCount} Global Administrator assignments detected.
-          Microsoft recommends fewer than 5. Only 2 should be permanent (Break
-          Glass accounts).
+          {summary.globalAdmin.total} Global Administrator accounts (
+          {globalAdminSubtitle(summary.globalAdmin)}). Microsoft recommends
+          fewer than 5. Only 2 should be permanent (Break Glass accounts).
         </div>
       )}
 
@@ -197,57 +203,46 @@ export function TieringRoleAssignmentsPage() {
           />
         </div>
 
-        <Select
-          value={
-            (columnFilters.find((f) => f.id === "assignmentMethod")
-              ?.value as string) ?? "all"
-          }
-          onValueChange={(v) =>
-            setColumnFilters((prev) => {
-              const filtered = prev.filter(
-                (f) => f.id !== "assignmentMethod"
-              );
-              return v === "all"
-                ? filtered
-                : [...filtered, { id: "assignmentMethod", value: v }];
-            })
-          }
-        >
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder="All methods" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All methods</SelectItem>
-            <SelectItem value="direct-user">Direct User</SelectItem>
-            <SelectItem value="via-group">Via Group</SelectItem>
-            <SelectItem value="service-principal">Service Principal</SelectItem>
-          </SelectContent>
-        </Select>
+        <ColumnFilterSelect
+          columnId="principalType"
+          columnFilters={columnFilters}
+          setColumnFilters={setColumnFilters}
+          className="w-44"
+          options={[
+            ["all", "Assigned to: all"],
+            ["user", "User"],
+            ["group", "Group"],
+            ["servicePrincipal", "Service principal"],
+          ]}
+        />
 
-        <Select
-          value={
-            (columnFilters.find((f) => f.id === "tier")?.value as string) ??
-            "all"
-          }
-          onValueChange={(v) =>
-            setColumnFilters((prev) => {
-              const filtered = prev.filter((f) => f.id !== "tier");
-              return v === "all"
-                ? filtered
-                : [...filtered, { id: "tier", value: v }];
-            })
-          }
-        >
-          <SelectTrigger className="w-28">
-            <SelectValue placeholder="All tiers" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All tiers</SelectItem>
-            <SelectItem value="t0">T0</SelectItem>
-            <SelectItem value="t1">T1</SelectItem>
-            <SelectItem value="t2">T2</SelectItem>
-          </SelectContent>
-        </Select>
+        <ColumnFilterSelect
+          columnId="state"
+          columnFilters={columnFilters}
+          setColumnFilters={setColumnFilters}
+          className="w-44"
+          options={[
+            ["all", "All assignments"],
+            ["permanent", "Permanent"],
+            ["until", "Active until"],
+            ["activated", "Activated via PIM"],
+            ["eligible", "Eligible"],
+            ["unknown", "Unknown"],
+          ]}
+        />
+
+        <ColumnFilterSelect
+          columnId="tier"
+          columnFilters={columnFilters}
+          setColumnFilters={setColumnFilters}
+          className="w-28"
+          options={[
+            ["all", "All tiers"],
+            ["t0", "T0"],
+            ["t1", "T1"],
+            ["t2", "T2"],
+          ]}
+        />
       </div>
 
       {/* Table */}
@@ -268,5 +263,43 @@ export function TieringRoleAssignmentsPage() {
         />
       )}
     </div>
+  );
+}
+
+/** One equals-filter on a column as a dropdown; "all" clears it. */
+function ColumnFilterSelect({
+  columnId,
+  columnFilters,
+  setColumnFilters,
+  options,
+  className,
+}: {
+  columnId: string;
+  columnFilters: ColumnFiltersState;
+  setColumnFilters: Dispatch<SetStateAction<ColumnFiltersState>>;
+  options: [value: string, label: string][];
+  className: string;
+}) {
+  return (
+    <Select
+      value={(columnFilters.find((f) => f.id === columnId)?.value as string) ?? "all"}
+      onValueChange={(v) =>
+        setColumnFilters((prev) => {
+          const others = prev.filter((f) => f.id !== columnId);
+          return v === "all" ? others : [...others, { id: columnId, value: v }];
+        })
+      }
+    >
+      <SelectTrigger className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(([value, label]) => (
+          <SelectItem key={value} value={value}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

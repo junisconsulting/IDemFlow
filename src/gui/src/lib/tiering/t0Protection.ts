@@ -323,7 +323,7 @@ function isGroup(p: DirectoryPrincipal): boolean {
 }
 
 /** Same principal, role and scope: how an assignment finds its schedule instance. */
-function grantKey(g: { principalId: string; roleDefinitionId: string; directoryScopeId?: string | null }): string {
+export function grantKey(g: { principalId: string; roleDefinitionId: string; directoryScopeId?: string | null }): string {
   return `${g.principalId}|${g.roleDefinitionId}|${g.directoryScopeId ?? "/"}`.toLowerCase();
 }
 

@@ -1,12 +1,12 @@
 /**
  * Types for Directory Role Assignment data from Graph API.
- * Covers ALL role assignments (PIM-managed AND direct/permanent),
+ * Covers ALL role assignments (permanent, time-bound, activated and eligible),
  * with principal resolution and tier classification.
  */
 
 import type { Tier } from "@/lib/tiers";
 
-/** A directory role assignment from /roleManagement/directory/roleAssignments */
+/** An active role assignment (roleAssignments) or an eligibility (roleEligibilityScheduleInstances) */
 export interface DirectoryRoleAssignment {
   id: string;
   /** The role definition ID (= the role template id for built-in roles, the tier data's key) */
@@ -25,6 +25,17 @@ export interface DirectoryRoleAssignment {
   directoryScopeId: string;
 }
 
+/**
+ * How an assignment holds its role (spec role-assignment-state, decision 4): from PIM's schedule
+ * instances for an active assignment, `eligible` for an eligibility. `unknown` carries why.
+ */
+export type AssignmentState =
+  | { kind: "permanent" }
+  | { kind: "until"; endDateTime: string }
+  | { kind: "activated" }
+  | { kind: "eligible" }
+  | { kind: "unknown"; reason: string };
+
 /** Enriched assignment with tier classification and governance analysis */
 export interface EnrichedRoleAssignment extends DirectoryRoleAssignment {
   /**
@@ -35,31 +46,26 @@ export interface EnrichedRoleAssignment extends DirectoryRoleAssignment {
   tier: Tier | null | undefined;
   /** Whether this principal is a managed group (grp-* naming convention) */
   isManagedGroup: boolean;
-  /**
-   * Assignment method detected:
-   * - "direct-user": User directly assigned (anti-pattern for T0/T1)
-   * - "via-group": Assigned through a group
-   * - "service-principal": SP assigned
-   */
-  assignmentMethod: "direct-user" | "via-group" | "service-principal";
-  /** Whether this is likely a PIM-managed assignment */
-  isPimManaged: boolean;
+  /** Permanent, time-bound, activated, eligible or unknown */
+  state: AssignmentState;
+  /** A break-glass account declared under CA governance; undefined while that list is unread or unreadable */
+  isBreakGlass: boolean | undefined;
 }
 
-/** Summary statistics for the role assignments overview */
+/** Summary statistics for the role assignments overview (active and eligible rows) */
 export interface RoleAssignmentSummary {
-  /** Total role assignments in the tenant */
+  /** Every row: active and eligible assignments */
   totalAssignments: number;
-  /** Assignments to users directly (not via group) */
-  directUserAssignments: number;
-  /** Assignments via groups */
+  /** Rows held by groups */
   groupAssignments: number;
-  /** Assignments to service principals */
+  /** Rows held by service principals */
   spAssignments: number;
-  /** Global Admin assignment count */
-  globalAdminCount: number;
-  /** Direct user assignments to T0/T1 roles (anti-pattern) */
-  directUserT0T1Count: number;
-  /** Direct user assignments whose role's tier is Unknown: each could be T0/T1 */
-  directUserUnknownTierCount: number;
+  /** Global Administrator accounts, and how many hold it permanently or (only) eligible */
+  globalAdmin: { total: number; permanent: number; eligible: number };
+  /** Permanent T0/T1 rows of users who are not declared break-glass accounts (the warning) */
+  permanentT0T1UserCount: number;
+  /** T0/T1 rows of such users whose state is Unknown: each may be permanent */
+  possiblyPermanentT0T1UserCount: number;
+  /** Rows of such users, Permanent or Unknown, whose role's tier is Unknown: each could be T0/T1 */
+  unknownTierUserCount: number;
 }
