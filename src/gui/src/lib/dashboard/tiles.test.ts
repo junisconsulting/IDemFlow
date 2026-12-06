@@ -7,6 +7,7 @@ import type { EnrichedGroup } from "@/hooks/useGroups";
 import type { ProtectionRow, T0Protection } from "@/lib/tiering/t0Protection";
 import type { Automation, DriftCheckResult, T0HolderEntry } from "@/types/automation";
 import { formatDate, formatDateTime } from "@/lib/dateUtils";
+import type { AccountMethods, AuthMethod } from "@/lib/users/signInMethods";
 
 const NOW = new Date("2026-11-28T12:00:00Z");
 
@@ -122,7 +123,7 @@ function input(overrides: Partial<DashboardInput> = {}): DashboardInput {
     users: { state: "ok", value: [] },
     adminAccountSuffixes: { state: "ok", value: ["_eadm"] },
     adminRoles: { state: "ok", reasons: new Map(), gaps: [], activeOnly: false, extraUsers: [] },
-    adminRegistrations: { state: "ok", value: [] },
+    adminSignInMethods: { state: "ok", value: new Map() },
     groups: { state: "ok", value: [] },
     jobs: { state: "ok", value: { automations: [], templates: [] } },
     homeTenantActive: true,
@@ -406,21 +407,27 @@ describe("credential rows (decisions 11, 19)", () => {
   });
 });
 
+/** The sign-in methods read of the given accounts (spec admin-passkey-read): methods, or an outcome. */
+function methods(byId: Record<string, AuthMethod[] | AccountMethods>): DashboardInput["adminSignInMethods"] {
+  return {
+    state: "ok",
+    value: new Map(Object.entries(byId).map(([id, m]) => [id, Array.isArray(m) ? { state: "read" as const, methods: m } : m])),
+  };
+}
+const fido2 = (passkeyType: string): AuthMethod => ({ "@odata.type": "#microsoft.graph.fido2AuthenticationMethod", passkeyType });
+const password: AuthMethod = { "@odata.type": "#microsoft.graph.passwordAuthenticationMethod" };
+
 describe("admin-account rows (ui-refocus decision 14)", () => {
-  it("counts admin accounts without a device-bound passkey and inactive ones, with the context line", () => {
+  it("counts admin accounts without any passkey and inactive ones, with the context line", () => {
     const users = [
       user({ id: "a", userPrincipalName: "a_eadm@contoso.com", signInActivity: { lastSignInDateTime: ago(30), lastNonInteractiveSignInDateTime: ago(20) } }),
       user({ id: "b", userPrincipalName: "b_eadm@contoso.com", signInActivity: null }),
       user({ id: "c", userPrincipalName: "c_eadm@contoso.com", signInActivity: { lastSignInDateTime: ago(30), lastNonInteractiveSignInDateTime: null }, userStatus: "disabled" }),
       user({ id: "m", userPrincipalName: "member@contoso.com" }),
     ];
-    const registrations = [
-      { userPrincipalName: "a_eadm@contoso.com", methodsRegistered: ["passKeyDeviceBound", "windowsHelloForBusiness"] },
-      { userPrincipalName: "b_eadm@contoso.com", methodsRegistered: ["passKeySynced"] },
-    ];
-    const read = input({ users: { state: "ok", value: users }, adminRegistrations: { state: "ok", value: registrations } });
-    // b has none; c is disabled, which the report leaves out
-    expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ count: 1, link: "/users?type=admin" });
+    // a's synced passkey counts (spec admin-passkey-read, decision 5); b has a password only; c is disabled, never read
+    const read = input({ users: { state: "ok", value: users }, adminSignInMethods: methods({ a: [password, fido2("synced")], b: [password] }) });
+    expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ count: 1, link: "/users?type=admin&passkey=none" });
     // a: latest sign-in 20 days ago > 14; b never signed in; c disabled
     expect(rowOf(read, "inactiveAdmins")).toMatchObject({ count: 1, threshold: "> 14 days", link: "/users?type=admin&signin=inactive:14&status=enabled" });
     // admin-account-detection decision 22: the disabled c is not counted
@@ -441,8 +448,7 @@ describe("admin-account rows (ui-refocus decision 14)", () => {
       activeOnly: false,
       extraUsers: [synced],
     };
-    const registrations = [{ userPrincipalName: "office@contoso.com", methodsRegistered: ["passKeyDeviceBound"] }, { userPrincipalName: "synced@contoso.com", methodsRegistered: [] }];
-    const read = input({ users: { state: "ok", value: users }, adminRoles, adminRegistrations: { state: "ok", value: registrations } });
+    const read = input({ users: { state: "ok", value: users }, adminRoles, adminSignInMethods: methods({ o: [fido2("deviceBound")], s: [] }) });
     expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ count: 1 });
     expect(rowOf(read, "inactiveAdmins")).toMatchObject({ count: 1 });
     expect(tileOf(read, "adminAccounts")).toMatchObject({ context: "2 admin accounts" });
@@ -467,22 +473,30 @@ describe("admin-account rows (ui-refocus decision 14)", () => {
     expect(rowOf(input({ adminRoles: { state: "loading" } }), "inactiveAdmins").state).toBe("loading");
   });
 
-  it("counts an enabled admin account the report holds no row for as unknown, never as without a passkey", () => {
-    const users = [user({ id: "a", userPrincipalName: "a_eadm@contoso.com" }), user({ id: "b", userPrincipalName: "B_eadm@contoso.com" })];
-    const registrations = [{ userPrincipalName: "b_eadm@contoso.com", methodsRegistered: ["passKeyDeviceBound"] }];
-    const read = input({ users: { state: "ok", value: users }, adminRegistrations: { state: "ok", value: registrations } });
-    expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ state: "ok", count: 0, unknown: 1 });
-    expect(tileOf(read, "adminAccounts").state).toBe("incomplete");
+  it("counts an admin account that could not be read as unknown, never as without a passkey", () => {
+    const users = ["a", "b", "c", "d"].map((id) => user({ id, userPrincipalName: `${id}_eadm@contoso.com` }));
+    const refused = { state: "unknown" as const, reason: "Needs Global Reader, Privileged Authentication Administrator or Global Administrator.", refused: true };
+    const throttled = { state: "unknown" as const, reason: "Microsoft throttled the read. Try again." };
+    // a: refused, b: throttled, c: not in the read, d: a password only
+    const read = input({ users: { state: "ok", value: users }, adminSignInMethods: methods({ a: refused, b: throttled, d: [password] }) });
+    expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({
+      state: "ok",
+      count: 1,
+      unknown: 3,
+      gaps: [{ reason: refused.reason, refused: true }, { reason: throttled.reason }, { reason: "Not read yet. Try again." }],
+    });
+    expect(lowerBound(rowOf(read, "adminsWithoutPasskey"))).toMatch(/^At least 1; 3 could not be judged/);
   });
 
-  it("names a refused registration report in the notice without a retry", () => {
-    const read = input({ adminRegistrations: { state: "refused", reason: "Needs Reports Reader." } });
-    expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ state: "refused", reason: "Admin account passkeys: Needs Reports Reader." });
-    expect(buildDashboard(read).notice).toEqual([{ reason: "Admin account passkeys: Needs Reports Reader." }]);
+  it("names a refused read in the notice without a retry", () => {
+    const reason = "Needs the permission UserAuthenticationMethod.Read.All (admin consent).";
+    const read = input({ adminSignInMethods: { state: "refused", reason } });
+    expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ state: "refused", reason: `Admin account passkeys: ${reason}` });
+    expect(buildDashboard(read).notice).toEqual([{ reason: `Admin account passkeys: ${reason}` }]);
   });
 
   it("follows the users read when it fails, since the passkey read never starts then, and offers to retry it", () => {
-    const read = input({ users: { state: "failed", reason: "Throttled" }, adminRegistrations: { state: "loading" } });
+    const read = input({ users: { state: "failed", reason: "Throttled" }, adminSignInMethods: { state: "loading" } });
     expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ state: "failed", reason: "Users: Throttled", retry: "users" });
     expect(buildDashboard(read).notice).toEqual([{ reason: "Users: Throttled", retry: "users" }]);
   });

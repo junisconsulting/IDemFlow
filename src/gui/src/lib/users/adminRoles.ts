@@ -4,7 +4,8 @@
  * Protection never disagree about who holds a T0 or T1 Entra role.
  */
 
-import type { AdminRoles } from "@/types/cloudUser";
+import type { AdminRoles, CloudUser } from "@/types/cloudUser";
+import { getAccountCategory } from "@/types/cloudUser";
 import type { T0Protection } from "@/lib/tiering/t0Protection";
 
 /**
@@ -25,4 +26,15 @@ export function adminRolesFrom(protection: T0Protection): AdminRoles {
     activeOnly: protection.activeOnly,
     extraUsers: [],
   };
+}
+
+/**
+ * The ids of the enabled admin accounts, the role holders outside the list
+ * included: the accounts whose sign-in methods are read (ADR 0028). Disabled
+ * and deleted ones are not read.
+ */
+export function enabledAdminIds(users: readonly CloudUser[], suffixes: readonly string[], roles: AdminRoles): string[] {
+  return [...users, ...(roles.state === "ok" ? roles.extraUsers : [])]
+    .filter((u) => u.userStatus === "enabled" && getAccountCategory(u, suffixes, roles) === "Admin Account")
+    .map((u) => u.id);
 }

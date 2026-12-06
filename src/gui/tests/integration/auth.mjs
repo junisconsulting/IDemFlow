@@ -35,6 +35,7 @@ export const INTEGRATION_SCOPES = [
   "Policy.Read.All",           // baseline verify (CA / auth policies)
   "Policy.Read.PermissionGrant", // custom-role consent tier: app consent policies (Policy.Read.All answers 403)
   "AuditLog.Read.All",         // signInActivity in automation queries
+  "UserAuthenticationMethod.Read.All", // admin accounts' sign-in methods (ADR 0028); read only
   "Organization.Read.All",     // tenant guard + default-domain lookup
   "Directory.Read.All",        // user-access: roleAssignments + transitiveMemberOf reads
   "RoleManagement.Read.Directory", // user-access: PIM schedule-instance reads (P2)

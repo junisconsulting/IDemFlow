@@ -226,6 +226,7 @@ $RESOURCE_PERMISSIONS = @(
             'User.Read.All'
             'User.ReadWrite.All'
             'User.Invite.All'
+            'UserAuthenticationMethod.Read.All'
             'UserAuthenticationMethod.ReadWrite.All'
             'AuditLog.Read.All'
             'Application.Read.All'

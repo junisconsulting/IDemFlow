@@ -135,7 +135,7 @@ export function enterpriseAppUrlFilters(params: URLSearchParams): ColumnFiltersS
 
 /**
  * Users: `type=guest|guestPending|admin|member`, `signin=never|inactive:<days>|idle:<days>`,
- * `sponsor=none`, `status=enabled`.
+ * `sponsor=none`, `status=enabled`, `passkey=none`.
  * "inactive" leaves out accounts that never signed in: they are not inactive
  * (decision 14) and have a parameter of their own. "idle" is Inactive Guest
  * Cleanup's criterion (decision 11b): an account that never signed in is
@@ -160,6 +160,8 @@ export function userUrlFilters(
             : undefined,
     sponsor: params.get("sponsor") === "none" ? { text: "", showEmptyOnly: true } : undefined,
     userStatus: params.get("status") === "enabled" ? ["enabled"] : undefined,
+    // The start page's passkey finding (spec admin-passkey-read, decision 44)
+    signInMethods: params.get("passkey") === "none" ? ["noPasskey"] : undefined,
   });
 }
 

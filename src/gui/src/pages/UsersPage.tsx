@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -15,6 +16,11 @@ import { DataAge } from "@/components/shared/DataAge";
 import { useCloudUsers } from "@/hooks/useCloudUsers";
 import { useAdminAccounts } from "@/hooks/useAdminAccounts";
 import { useUserActions } from "@/hooks/useUserActions";
+import { CONSENT_NEEDED, useAdminSignInMethods } from "@/hooks/useAdminSignInMethods";
+import { useAdminAccountSuffixes } from "@/hooks/useNamingConvention";
+import { useActiveTenantKey } from "@/contexts/TenantContext";
+import { enabledAdminIds } from "@/lib/users/adminRoles";
+import { SIGN_IN_METHOD_ROLES } from "@/lib/users/signInMethods";
 import type { CloudUser } from "@/types/cloudUser";
 import type { UserTab } from "@/lib/users/userTabs";
 
@@ -47,16 +53,37 @@ export function UsersPage() {
     () => (roles.state === "ok" && roles.extraUsers.length > 0 ? [...users, ...roles.extraUsers] : users),
     [users, roles]
   );
-  /** Refresh re-reads the list and the synced admin accounts; the roles keep their 5-minute cache */
+  // null: the Type filter matches no tab, which offers the actions of All
+  const [activeTab, setActiveTab] = useState<UserTab | null>(null);
+  const adminAccountSuffixes = useAdminAccountSuffixes();
+  // The enabled admin accounts' sign-in methods, read only on the Admin accounts
+  // tab (ADR 0028, decision 42) and only once the list, naming and roles are in
+  const adminIds = useMemo(
+    () =>
+      activeTab === "admin" && !isLoading && !error && adminAccountSuffixes && roles.state !== "loading"
+        ? enabledAdminIds(users, adminAccountSuffixes, roles)
+        : undefined,
+    [activeTab, isLoading, error, users, adminAccountSuffixes, roles]
+  );
+  // Read silently; the notice's button asks for consent (decision 17)
+  const methods = useAdminSignInMethods(adminIds);
+  const failure = methods.status === "refused" ? `Needs ${methods.needs}.` : methods.status === "failed" ? methods.reason : undefined;
+  const byId = methods.status === "ok" ? methods.byId : undefined;
+  // Memoised, so the table's columns are not rebuilt on every render
+  const signInMethods = useMemo(() => byId ?? (failure ? { reason: failure } : undefined), [byId, failure]);
+  const refusedCount =
+    methods.status === "ok" ? [...methods.byId.values()].filter((m) => m.state === "unknown" && m.refused).length : 0;
+  const queryClient = useQueryClient();
+  const tenantKey = useActiveTenantKey();
+  /** Refresh re-reads the list, the synced admin accounts and the sign-in methods (decision 45); the roles keep their 5-minute cache */
   const refreshAll = useCallback(() => {
     refetch();
     refetchRoles();
-  }, [refetch, refetchRoles]);
+    void queryClient.invalidateQueries({ queryKey: ["adminSignInMethods", tenantKey] });
+  }, [refetch, refetchRoles, queryClient, tenantKey]);
   const [filteredCount, setFilteredCount] = useState<number | undefined>(
     undefined
   );
-  // null: the Type filter matches no tab, which offers the actions of All
-  const [activeTab, setActiveTab] = useState<UserTab | null>(null);
   const showCreate = activeTab !== "guests" && activeTab !== "members";
   const showInvite = activeTab !== "admin" && activeTab !== "members";
 
@@ -207,9 +234,27 @@ export function UsersPage() {
           </AlertDescription>
         </Alert>
       )}
+      {/* Sign-in methods of admin accounts (decisions 16, 45) */}
+      {activeTab === "admin" && (methods.status === "refused" || refusedCount > 0) && (
+        <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            {methods.status === "refused"
+              ? `Sign-in methods need ${methods.needs}.`
+              : `Sign-in methods of ${refusedCount} admin account${refusedCount === 1 ? "" : "s"} could not be read: they need ${SIGN_IN_METHOD_ROLES}.`}
+            {methods.status === "refused" && methods.needs === CONSENT_NEEDED && (
+              <Button variant="outline" size="sm" className="ml-2" onClick={methods.retryWithSignIn}>
+                Grant permission
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
       <CloudUserTable
         users={rows}
         roles={roles}
+        signInMethods={signInMethods}
+        showSignInMethods={activeTab === "admin"}
         isLoading={isLoading}
         error={error}
         onRetry={refreshAll}

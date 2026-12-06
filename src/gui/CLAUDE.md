@@ -77,6 +77,7 @@ All Graph API calls go through `src/hooks/useGraphFetch.ts`:
 
 - Acquires MSAL tokens automatically (silent first, redirect fallback on `InteractionRequiredAuthError`)
 - A read the admin did not click for (a tooltip) passes `interactive: false`: a token that needs sign-in or consent then throws `InteractionRequiredAuthError` instead of redirecting the page (`lib/lifecycle/disabledSince.ts`)
+- So does a read that starts by itself when a page or tab opens for a scope added after setup: after a refused consent the redirect returns to the same URL, the read starts again and prompts again, in a loop. Name the permission and offer a button that asks once (`retryWithSignIn` in `useAdminSignInMethods`; found in review 2026-12-06)
 - Handles both relative endpoints (`/users`) and absolute `@odata.nextLink` URLs
 - Throws `GraphApiError` on non-OK responses
 
@@ -251,7 +252,8 @@ a hook's `error` slot the page may render subtly, or — on a background refetch
   (`useTapPolicy` — Entra enforces the real TAP range anyway — and the
   existence hint in `AdminAccountCreateForm`, which says the check failed and
   leaves the refusal to the create step's authoritative re-check; the start
-  page's passkey read `useAdminAuthMethods`, whose tile names the refusal).
+  page's and the Admin accounts tab's sign-in methods read `useAdminSignInMethods`,
+  whose row and notice name the refusal).
 - **TanStack hooks are covered by `QueryCache`; the legacy hook
   `useAccessReviews` calls `notifyGraphRefusal` directly** in its read-path
   catch — it predates TanStack Query and had call sites that never rendered

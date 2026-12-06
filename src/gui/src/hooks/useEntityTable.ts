@@ -28,6 +28,8 @@ interface UseEntityTableOptions<TData> {
    * Stable per-row identity. REQUIRED on purpose — see the note on the hook.
    */
   getRowId: (row: TData) => string;
+  /** Columns hidden whatever the preference says, e.g. one that belongs to another tab. */
+  hiddenColumns?: readonly string[];
   /** Table name for the persisted column-visibility preference. */
   storageName: string;
   /** Columns hidden until the admin turns them on. */
@@ -80,6 +82,7 @@ export function useEntityTable<TData>({
   getRowId,
   storageName,
   visibilityDefaults,
+  hiddenColumns,
   initialSorting = [],
   initialColumnFilters = [],
   globalFilterFn,
@@ -93,7 +96,10 @@ export function useEntityTable<TData>({
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [columnVisibility, onColumnVisibilityChange, visibilityStorageKey] =
     useColumnVisibility(storageName, visibilityDefaults);
-  const shownVisibility = useMemo(() => withFilteredColumnsShown(columnVisibility, columnFilters), [columnVisibility, columnFilters]);
+  const shownVisibility = useMemo(() => {
+    const shown = withFilteredColumnsShown(columnVisibility, columnFilters);
+    return hiddenColumns?.length ? { ...shown, ...Object.fromEntries(hiddenColumns.map((id) => [id, false])) } : shown;
+  }, [columnVisibility, columnFilters, hiddenColumns]);
 
   const table = useReactTable({
     data,

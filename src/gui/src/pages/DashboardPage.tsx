@@ -14,12 +14,12 @@ import { useGroups } from "@/hooks/useGroups";
 import { useT0Protection } from "@/hooks/useT0Protection";
 import { useAdminAccounts } from "@/hooks/useAdminAccounts";
 import { useAutomations } from "@/hooks/useAutomations";
-import { useAdminAuthMethods } from "@/hooks/useAdminAuthMethods";
+import { useAdminSignInMethods } from "@/hooks/useAdminSignInMethods";
+import { enabledAdminIds } from "@/lib/users/adminRoles";
 import { useAdminAccountSuffixes } from "@/hooks/useNamingConvention";
 import { useActiveTenantKey } from "@/contexts/TenantContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { getErrorMessage } from "@/lib/errors";
-import { getAccountCategory } from "@/types/cloudUser";
 import type { AppType } from "@/lib/apps/appType";
 import { buildDashboard, type DashboardInput, type SourceKey } from "@/lib/dashboard/tiles";
 import { jobsSource, type Source, type SourceState } from "@/lib/dashboard/jobs";
@@ -76,19 +76,18 @@ export function DashboardPage() {
   const adminAccounts = useAdminAccounts(users.dataUpdatedAt > 0 ? users.users : undefined);
   const { roles } = adminAccounts;
 
-  // The enabled admin accounts' UPNs for the passkey read: Microsoft's report
-  // leaves out disabled users. Undefined holds the read until the users, the
-  // instance's admin-account naming and the roles are read, so it runs once.
-  const adminUpns = useMemo(
+  // The enabled admin accounts whose sign-in methods are read (ADR 0028).
+  // Undefined holds the read until the users, the instance's admin-account
+  // naming and the roles are read, so it runs once.
+  const adminIds = useMemo(
     () =>
       users.dataUpdatedAt > 0 && adminAccountSuffixes && roles.state !== "loading"
-        ? [...users.users, ...(roles.state === "ok" ? roles.extraUsers : [])]
-            .filter((u) => u.userStatus === "enabled" && getAccountCategory(u, adminAccountSuffixes, roles) === "Admin Account")
-            .map((u) => u.userPrincipalName)
+        ? enabledAdminIds(users.users, adminAccountSuffixes, roles)
         : undefined,
     [users.users, users.dataUpdatedAt, adminAccountSuffixes, roles]
   );
-  const authMethods = useAdminAuthMethods(adminUpns);
+  // Never prompts: without consent the row names the permission (decision 11)
+  const authMethods = useAdminSignInMethods(adminIds);
 
   // The jobs hook keeps no read time of its own: the time its lists last arrived.
   const jobsReadAt = useMemo(
@@ -136,9 +135,9 @@ export function DashboardPage() {
           ? { state: "failed", reason: `The admin-account naming could not be read: ${serverConfig.message}` }
           : { state: "loading" },
       adminRoles: roles,
-      adminRegistrations:
+      adminSignInMethods:
         authMethods.status === "ok"
-          ? { state: "ok", value: authMethods.rows }
+          ? { state: "ok", value: authMethods.byId }
           : authMethods.status === "refused"
             ? { state: "refused", reason: `Needs ${authMethods.needs}.` }
             : authMethods.status === "failed"
@@ -158,7 +157,7 @@ export function DashboardPage() {
   // Registrations' reload also reloads Enterprise Apps' full application read
   // (its grants) and joins a running activity sweep itself (cancelRefetch: false).
   const reloadAuthMethods = useCallback(
-    () => void queryClient.invalidateQueries({ queryKey: ["adminAuthMethods", tenantKey] }),
+    () => void queryClient.invalidateQueries({ queryKey: ["adminSignInMethods", tenantKey] }),
     [queryClient, tenantKey]
   );
   const loading = {
@@ -168,7 +167,7 @@ export function DashboardPage() {
     groups: groups.isLoading || groups.isRefetching,
     jobs: automations.isLoading,
     // Not started while the users or the naming are unread: nothing is running then.
-    authMethods: authMethods.status === "loading" && adminUpns !== undefined,
+    authMethods: authMethods.status === "loading" && adminIds !== undefined,
   };
   const reload: Record<keyof typeof loading, () => void> = {
     // Also re-reads the synced admin accounts; the roles come from T0 Protection's read itself.

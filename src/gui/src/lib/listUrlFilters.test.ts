@@ -117,6 +117,11 @@ describe("userUrlFilters", () => {
     expect(userUrlFilters(p("type=guest"))).toEqual([{ id: "category", value: ["Guest"] }]);
     expect(userUrlFilters(p("type=guestPending"))).toEqual([{ id: "category", value: ["Guest (Pending)"] }]);
     expect(userUrlFilters(p("type=admin"))).toEqual([{ id: "category", value: ["Admin Account"] }]);
+    // The start page's passkey finding (spec admin-passkey-read, decision 44)
+    expect(userUrlFilters(p("type=admin&passkey=none"))).toEqual([
+      { id: "category", value: ["Admin Account"] },
+      { id: "signInMethods", value: ["noPasskey"] },
+    ]);
     expect(userUrlFilters(p("type=member"))).toEqual([{ id: "category", value: ["Cloud Member"] }]);
   });
 

@@ -18,6 +18,7 @@ import type { EnterpriseApp } from "@/types/enterpriseApp";
 import type { EnrichedGroup } from "@/hooks/useGroups";
 import type { ProtectionRow, T0Protection } from "@/lib/tiering/t0Protection";
 import type { Automation } from "@/types/automation";
+import { hasPasskey, type AccountMethods } from "@/lib/users/signInMethods";
 import { formatDate, formatDateTime, getEffectiveLastSignIn, toLocalDay } from "@/lib/dateUtils";
 import { daysAgo } from "@/lib/listUrlFilters";
 import {
@@ -37,16 +38,6 @@ import {
   type ThresholdKind,
 } from "@/lib/dashboard/jobs";
 
-/**
- * One row of the authentication-method registration report for an admin
- * account (ui-refocus decision 14); the data hook reads it in this shape.
- */
-export interface AdminRegistration {
-  userPrincipalName: string;
-  /** Microsoft's method names, e.g. "passKeyDeviceBound" */
-  methodsRegistered: readonly string[];
-}
-
 /** Everything the start page reads, each with its own state, plus "now". */
 export interface DashboardInput {
   now: Date;
@@ -65,7 +56,8 @@ export interface DashboardInput {
   adminAccountSuffixes: Source<readonly string[]>;
   /** The admin accounts by their T0/T1 roles, synced holders included (ADR 0027). */
   adminRoles: AdminRoles;
-  adminRegistrations: Source<AdminRegistration[]>;
+  /** The enabled admin accounts' sign-in methods by user id (ADR 0028). */
+  adminSignInMethods: Source<ReadonlyMap<string, AccountMethods>>;
   groups: Source<EnrichedGroup[]>;
   jobs: Source<Jobs>;
   /**
@@ -238,7 +230,7 @@ export const FINDINGS: Record<FindingId, FindingInfo> = {
     level: "high",
     tile: "adminAccounts",
     verb: "Set up passkey",
-    why: "An admin account without a device-bound passkey signs in with methods that can be phished; Set up passkey opens the admin accounts.",
+    why: "An admin account without a passkey signs in with methods that can be phished, and a device-bound passkey is safer than a synced one; Set up passkey opens the admin accounts.",
   },
   inactiveAdmins: {
     level: "high",
@@ -644,9 +636,6 @@ function t0HoldersMetric(base: MetricBase, automations: readonly Automation[], n
 const protectionName = (r: ProtectionRow) =>
   r.displayName ?? `${r.kind === "user" ? "Account" : r.kind === "group" ? "Group" : "App"} that could not be read`;
 
-/** The registration report's value for a device-bound passkey (FIDO2 key, Authenticator passkey, Windows Hello). */
-export const DEVICE_BOUND_PASSKEY = "passKeyDeviceBound";
-
 // ── The rows (decision 11) ──────────────────────────────────────────────
 
 /**
@@ -764,7 +753,7 @@ export function buildRows(input: DashboardInput): Row[] {
   const failedBase = { id: "failedJobs", label: "Jobs whose last run failed", link: "/automations", retry: "jobs" as const };
   const driftBase = { id: "configurationDrift", label: "Configuration drift", link: "/configuration", retry: "jobs" as const };
   const t0HoldersBase = { id: "newT0Holders", label: "New T0 holders", link: "/tiering/protection", retry: "jobs" as const };
-  const passkeyBase = { id: "adminsWithoutPasskey", label: "Admin accounts without a passkey", link: "/users?type=admin", retry: "users" as const };
+  const passkeyBase = { id: "adminsWithoutPasskey", label: "Admin accounts without a passkey", link: "/users?type=admin&passkey=none", retry: "users" as const };
   const neverBase = { id: "neverSignedIn", label: "Accounts that never signed in", link: "/users?signin=never", threshold: moreThan(30), retry: "users" as const };
   const sponsorBase = { id: "guestsWithoutSponsor", label: "Guests without a sponsor", link: "/users?type=guest&sponsor=none", retry: "users" as const };
   const groupsBase = { id: "groupsWithoutOwner", label: "Groups without owners", link: "/groups?owners=none", retry: "groups" as const };
@@ -813,18 +802,18 @@ export function buildRows(input: DashboardInput): Row[] {
     // unread users would otherwise leave this row loading for good.
     adminRow(passkeyBase, (s) =>
       from(input.users, "users", passkeyBase, (users) =>
-        from(input.adminRegistrations, "authMethods", { ...passkeyBase, retry: "authMethods" }, (regs) => {
-          const byUpn = new Map(regs.map((r) => [r.userPrincipalName.toLowerCase(), r]));
-          return withRoles(passkeyBase, (r) =>
+        from(input.adminSignInMethods, "authMethods", { ...passkeyBase, retry: "authMethods" }, (byId) =>
+          withRoles(passkeyBase, (r) =>
             judge({ ...passkeyBase, retry: "authMethods" }, adminAccountsOf(users, s, r).filter((u) => u.userStatus === "enabled"), (u) => {
-              const reg = byUpn.get(u.userPrincipalName.toLowerCase());
-              if (!reg) return { unknown: "The registration report holds no row for some admin accounts yet." };
-              return reg.methodsRegistered.includes(DEVICE_BOUND_PASSKEY)
-                ? false
-                : { id: u.id, name: u.displayName || u.userPrincipalName, rank: 0 };
+              const account = byId.get(u.id);
+              // The page reads the accounts it classified the same way; one outside that read is unknown, never "no passkey"
+              if (!account) return { unknown: "Not read yet. Try again." };
+              if (account.state === "unknown") return { unknown: account.reason, ...(account.refused ? { refused: true } : {}) };
+              // Any passkey counts, synced ones too (spec admin-passkey-read, decision 5)
+              return hasPasskey(account.methods) ? false : { id: u.id, name: u.displayName || u.userPrincipalName, rank: 0 };
             }, roleGaps(r))
-          );
-        })
+          )
+        )
       )
     ),
     withThreshold(jobs, "inactiveAdmins", { id: "inactiveAdmins", label: "Inactive admin accounts", retry: "users" },
@@ -1013,7 +1002,7 @@ function buildNotice(rows: readonly Metric[], input: DashboardInput): Cause[] {
     [input.enterpriseApps, "apps"],
     [input.users, "users"],
     [input.groups, "groups"],
-    [input.adminRegistrations, "authMethods"],
+    [input.adminSignInMethods, "authMethods"],
     [input.jobs, "jobs"],
   ];
   for (const [source, key] of refreshes)

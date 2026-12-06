@@ -33,7 +33,7 @@ writes nothing: every button opens a list.
 | High | Switched-on jobs whose last run failed, of every template, the jobs outside the Automate card's nine included | **View run** → Scheduled Jobs | none |
 | High | Configuration drift: the checks of the home tenant that drift in the last scheduled Baseline Drift Report, severity first, with "since" and "checked" | **Review** → Drift Overview | none |
 | High | New T0 holders: holders of a T0 right the T0 Rights Watch found in the last 7 days, newest first, as "<holder> · <right> · <path>" | **Review** → T0 Protection | Tier 0 |
-| High | Enabled admin accounts without a device-bound passkey (`passKeyDeviceBound`) in Microsoft's authentication-method registration report | **Set up passkey** → Users, Admin accounts tab | Admin accounts |
+| High | Enabled admin accounts without a passkey: their sign-in methods, read per account, hold no FIDO2 passkey and no Windows Hello for Business. A synced passkey counts; the row says a device-bound one is safer | **Set up passkey** → Users, Admin accounts tab, `passkey=none` | Admin accounts |
 | High | Inactive admin accounts: enabled, the later of interactive and non-interactive sign-in more than N days back; never signed in does not count. The job *Revoke Inactive Admin Account Sessions* revokes the sessions of accounts with the admin suffix only | **Review** → Users, `type=admin`, `signin=inactive:N`, `status=enabled` | Admin accounts |
 | High | Inactive apps with T0 application permissions | **Review** → App Registrations, `usage=inactive:N`, `tier=t0` | Unused |
 | High | Apps with T0 application permissions whose soonest credential expires in 8 to N days | **Renew** → App Registrations, `credentials=expiring:N`, `tier=t0` | Expiring |
@@ -100,7 +100,7 @@ completely, one line per cause however many rows it hits, for example:
   role is there;
 - objects that could not be judged: an app whose last use is unknown because a source of
   the sign-in sweep failed, a guest whose sponsors or a group whose owners could not be
-  read, an enabled admin account the registration report holds no row for yet, a T0
+  read, an enabled admin account whose sign-in methods could not be read, a T0
   account whose protection is unknown, an app whose granted permissions could not be read;
 - a part T0 Protection could not read, and **Sign in on T0 Protection** when its Azure
   part needs a sign-in the start page does not ask for;
@@ -196,7 +196,9 @@ sign-in activity of enterprise apps. Permission Watch findings do not appear,
 except a failed run of its job.
 
 The passkey read starts once the users list and the role holders have classified the
-admin accounts: one request per enabled admin account, 20 to a batch. When the users
+admin accounts: one request per enabled admin account, 20 to a batch. It never asks you
+to sign in or consent: without the permission the row names it, and without a role that
+may read admin accounts' methods it names the three roles. When the users
 cannot be read, the passkey row shows the users' reason instead. When the role read
 lists no account, the admin-account rows show T0 Protection's reason; when it may miss
 some holders, their numbers are a lower bound.
@@ -216,7 +218,7 @@ polls.
 | App registrations, enterprise apps and their granted permissions | every app row | `Application.Read.All`, `Directory.Read.All` | — |
 | Apps' last use | inactive apps | `Reports.Read.All`, `AuditLog.Read.All` | Reports Reader, Security Reader or Global Reader |
 | Groups and their owners | groups | `Group.Read.All` | — |
-| Authentication-method registration report | admin accounts without a passkey | `AuditLog.Read.All` | Entra ID P1/P2 and Reports Reader, Security Reader, Security Administrator or Global Reader |
+| Admin accounts' sign-in methods | admin accounts without a passkey | `UserAuthenticationMethod.Read.All` | Global Reader, Privileged Authentication Administrator or Global Administrator; no licence |
 | T0 Protection | T0 accounts without protection | as on [T0 Protection](tiering.md#t0-protection) | as there; Reader on the tenant root management group for the Azure rows |
 | Scheduled jobs | failed jobs, every threshold, Automate | — | IDemFlow Operator |
 
@@ -225,14 +227,14 @@ polls.
 - **Sized for a few hundred to a few thousand users.** In a tenant with 50,000 users the
   user read takes about ten minutes, and the rows that need it load until then. There
   is no snapshot on the server.
-- **Only enabled admin accounts are asked for passkeys**: Microsoft's registration
-  report leaves out disabled users.
+- **Only enabled admin accounts are asked for passkeys**: a disabled one cannot sign
+  in, and each account read is a request.
 - **Some buttons open a wider list than the row counts.** *Accounts that never signed
   in* opens every account that never signed in, whatever its age; *Inactive apps* also the
   never-used apps registered within N days; *Pending guests* every pending guest; the
   "8 to N days" rows every app expiring within N days; the Clean up owner rows include T0
   apps; **Protect** opens T0 Protection unfiltered; **View run**
-  the jobs page; **Set up passkey** the Admin accounts tab, which has no passkey column.
+  the jobs page.
 - **The rows count differently from their jobs in places.** Inactive guests leave out the
   last change of the invitation state, inactive apps the job's minimum app age, and
   pending guests count from creation instead of the last change of the invitation state.

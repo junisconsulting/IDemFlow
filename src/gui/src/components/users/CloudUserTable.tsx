@@ -55,6 +55,7 @@ import {
 } from "@/components/users/columns";
 import type { CloudUserColumnActions } from "@/components/users/columns";
 import type { AdminRoles, CloudUser, SponsorInfo } from "@/types/cloudUser";
+import { methodsCell, methodsCsvText, type AccountMethods, type MethodsCell } from "@/lib/users/signInMethods";
 import { adminReasons, getAccountCategory } from "@/types/cloudUser";
 import type { ManagerInfo } from "@/types/adminAccountUser";
 import { useAdminAccountSuffixes } from "@/hooks/useNamingConvention";
@@ -71,7 +72,11 @@ import type { UserTab } from "@/lib/users/userTabs";
 /** CSV column definitions for cloud user export.
  *  Factory takes the suffixes and roles so the Category column classifies
  *  as the table does (ADR 0027). */
-function buildCsvColumns(adminAccountSuffixes: string[] | null, roles: AdminRoles): CsvColumn<CloudUser>[] {
+function buildCsvColumns(
+  adminAccountSuffixes: string[] | null,
+  roles: AdminRoles,
+  methodsOf: ((user: CloudUser) => MethodsCell | null) | null
+): CsvColumn<CloudUser>[] {
   return [
   { header: "Display Name", accessor: (u) => u.displayName },
   { header: "UPN", accessor: (u) => u.userPrincipalName },
@@ -83,6 +88,10 @@ function buildCsvColumns(adminAccountSuffixes: string[] | null, roles: AdminRole
     },
   },
   { header: "Admin Because", accessor: (u) => adminReasons(u, adminAccountSuffixes, roles).join("; ") },
+  // Method types only, never values, on the Admin accounts tab only (spec admin-passkey-read, decision 13)
+  ...(methodsOf
+    ? [{ header: "Sign-in Methods", accessor: (u: CloudUser) => { const cell = methodsOf(u); return cell ? methodsCsvText(cell) : ""; } }]
+    : []),
   // A deleted account's sync state is not read (the recycle bin read leaves it out)
   { header: "Synced", accessor: (u) => (u.synced ? "Yes" : u.userStatus === "deleted" ? "(unknown)" : "No") },
   { header: "Status", accessor: (u) => u.userStatus },
@@ -118,6 +127,13 @@ interface CloudUserTableProps {
   users: CloudUser[];
   /** The admin accounts by their roles (ADR 0027) */
   roles: AdminRoles;
+  /**
+   * The enabled admin accounts' sign-in methods (ADR 0028): by id, a reason
+   * when the read failed as a whole, undefined while it runs.
+   */
+  signInMethods: ReadonlyMap<string, AccountMethods> | { reason: string } | undefined;
+  /** Whether the Sign-in methods column shows: on the Admin accounts tab only */
+  showSignInMethods: boolean;
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -142,6 +158,9 @@ interface CloudUserTableProps {
   /** Reports the tab the Type filter matches (null: none) to the parent, for its header actions */
   onActiveTabChange?: (tab: UserTab | null) => void;
 }
+
+/** Hidden outside the Admin accounts tab; a constant, so the table's visibility memo holds */
+const SIGN_IN_METHODS_HIDDEN = ["signInMethods"];
 
 /** The three bulk changes on the Users list; each asks first (UX rule 4). */
 type BulkMode = "disable" | "enable" | "delete";
@@ -170,6 +189,8 @@ const BULK_CONFIRM: Record<BulkMode, { verb: string; done: string; description: 
 export function CloudUserTable({
   users,
   roles,
+  signInMethods,
+  showSignInMethods,
   isLoading,
   error,
   onRetry,
@@ -187,9 +208,15 @@ export function CloudUserTable({
 }: CloudUserTableProps) {
   const adminAccountSuffixes = useAdminAccountSuffixes();
   const { serverConfig } = useSettings();
+  /** An admin account's Sign-in methods cell; null for every other account */
+  const methodsOf = useCallback(
+    (u: CloudUser) =>
+      getAccountCategory(u, adminAccountSuffixes, roles) === "Admin Account" ? methodsCell(u, signInMethods) : null,
+    [adminAccountSuffixes, roles, signInMethods]
+  );
   const csvColumns = useMemo(
-    () => buildCsvColumns(adminAccountSuffixes, roles),
-    [adminAccountSuffixes, roles],
+    () => buildCsvColumns(adminAccountSuffixes, roles, showSignInMethods ? methodsOf : null),
+    [adminAccountSuffixes, roles, methodsOf, showSignInMethods],
   );
 
   // Which bulk action waits for its confirmation dialog; null = no dialog
@@ -243,8 +270,8 @@ export function CloudUserTable({
 
   /** Build column definitions with the current action callbacks */
   const columns = useMemo(
-    () => getCloudUserColumns(columnActions, adminAccountSuffixes, roles),
-    [columnActions, adminAccountSuffixes, roles]
+    () => getCloudUserColumns(columnActions, adminAccountSuffixes, roles, methodsOf),
+    [columnActions, adminAccountSuffixes, roles, methodsOf]
   );
 
   /** Memoise the global filter so it picks up suffix changes without
@@ -265,6 +292,7 @@ export function CloudUserTable({
       getRowId: (row) => row.id,
       storageName: "cloud-users",
       visibilityDefaults: { sponsor: false },
+      hiddenColumns: showSignInMethods ? undefined : SIGN_IN_METHODS_HIDDEN,
       initialSorting: [{ id: "displayName", desc: false }],
       // Read once: useEntityTable takes its initial filters only on mount
       initialColumnFilters: withDefaultFilters(
@@ -377,7 +405,9 @@ export function CloudUserTable({
   const activeTab = tabForTypeFilter(categoryColumn?.getFilterValue());
   useEffect(() => {
     onActiveTabChange?.(activeTab);
-  }, [activeTab, onActiveTabChange]);
+    // The Sign-in methods filter belongs to the Admin accounts tab, however the tab is left (decision 42)
+    if (activeTab !== "admin") table.getColumn("signInMethods")?.setFilterValue(undefined);
+  }, [activeTab, onActiveTabChange, table]);
 
   const tabCounts = useMemo(
     () =>

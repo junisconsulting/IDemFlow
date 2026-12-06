@@ -109,9 +109,10 @@ export const ORG_READ_SCOPES = ["User.Read"];
 // Cloud-only users page: sign-in activity requires AuditLog.Read.All
 export const CLOUD_USERS_READ_SCOPES = ["User.Read.All", "AuditLog.Read.All"];
 
-// Dashboard admin-accounts tile: the authentication-method registration report
-// (passkeys) requires AuditLog.Read.All, plus a reports reader role for the user
-export const AUTH_METHODS_REPORT_SCOPES = ["AuditLog.Read.All"];
+// Admin accounts' sign-in methods (start page passkey row, Admin accounts tab; ADR 0028):
+// read per account, plus Global Reader, Privileged Authentication Administrator or
+// Global Administrator for the signed-in user
+export const SIGN_IN_METHODS_READ_SCOPES = ["UserAuthenticationMethod.Read.All"];
 
 // Guest invitation: requires User.Invite.All
 export const GUEST_INVITE_SCOPES = ["User.Invite.All"];
@@ -369,7 +370,7 @@ export const ALL_PERMISSION_SCOPES = [
   { scope: "User.Read.All", description: "Read all user profiles", usedBy: "Users, Admin Accounts, Dashboard" },
   { scope: "User.ReadWrite.All", description: "Read and write all user profiles", usedBy: "Admin account management" },
   { scope: "User.Invite.All", description: "Invite guest users", usedBy: "Guest management" },
-  { scope: "AuditLog.Read.All", description: "Read audit and sign-in logs", usedBy: "Users, sign-in activity; disabled-since tooltip on Users, Devices, App Registrations, Enterprise Apps; Dashboard passkey registration of admin accounts" },
+  { scope: "AuditLog.Read.All", description: "Read audit and sign-in logs", usedBy: "Users, sign-in activity; disabled-since tooltip on Users, Devices, App Registrations, Enterprise Apps" },
   { scope: "Application.Read.All", description: "Read all app registrations", usedBy: "App Registrations, App Proxy, Permission Check, T0 Protection" },
   { scope: "Application.ReadWrite.All", description: "Manage app registrations", usedBy: "App disable/enable, API permission management (declare permissions, create the enterprise application)" },
   { scope: "AppRoleAssignment.ReadWrite.All", description: "Assign and remove application permissions (app roles) on service principals — this is also what grants admin consent for them. A path to Global Administrator of its own: it can grant any app role, including role management", usedBy: "API permission management — application permissions" },
@@ -388,6 +389,7 @@ export const ALL_PERMISSION_SCOPES = [
   { scope: "RoleAssignmentSchedule.Read.Directory", description: "Read PIM active assignments", usedBy: "PIM Overview, T0 Protection" },
   { scope: "Group.Read.All", description: "Read all groups", usedBy: "Groups management, T0 Protection" },
   { scope: "Group.ReadWrite.All", description: "Create and manage groups", usedBy: "Group creation, owner & description edits, admin account onboarding (group membership)" },
+  { scope: "UserAuthenticationMethod.Read.All", description: "Read the sign-in methods of admin accounts (method types and passkey details). The signed-in account must additionally hold Global Reader, Privileged Authentication Administrator or Global Administrator", usedBy: "Dashboard — admin accounts without a passkey; Users — Admin accounts tab, Sign-in methods" },
   { scope: "UserAuthenticationMethod.ReadWrite.All", description: "Issue Temporary Access Passes for users", usedBy: "Admin account onboarding (TAP)" },
   { scope: "RoleManagement.Read.Directory", description: "Read role management data", usedBy: "Tiering / role assignments, Role Classification (custom roles), Permission Check, T0 Protection" },
   { scope: "RoleManagement.ReadWrite.Directory", description: "Manage role assignments", usedBy: "Groups — owner, description and delete changes on role-assignable groups (Group.ReadWrite.All alone is refused for them)" },

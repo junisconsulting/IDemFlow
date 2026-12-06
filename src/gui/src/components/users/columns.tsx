@@ -37,6 +37,7 @@ import {
   createSelectColumn,
 } from "@/components/data-table";
 import type { DateRangeFilterValue } from "@/components/data-table";
+import { cellClass, matchesMethodsFilter, METHODS_FILTER_OPTIONS, type MethodBadge, type MethodsCell } from "@/lib/users/signInMethods";
 
 const columnHelper = createColumnHelper<CloudUser>();
 
@@ -127,6 +128,46 @@ function userTypeFilterFn(
   return false;
 }
 
+/** Badge colours by how strong a method is (spec admin-passkey-read): device-bound green, synced amber, password only red. */
+const TONE_CLASS: Record<MethodBadge["tone"], string> = {
+  deviceBound: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800",
+  synced: "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800",
+  weak: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800",
+  passkey: "",
+  other: "",
+};
+
+/**
+ * One admin account's Sign-in methods cell: its method badges, "…" while the
+ * read runs, "Unknown" with the reason, or why it is not read (ADR 0028).
+ */
+function signInMethodsCell(cell: MethodsCell) {
+  if (cell.kind === "loading") return <span className="animate-pulse text-xs text-muted-foreground">…</span>;
+  if (cell.kind === "notRead") return <span className="text-xs text-muted-foreground">{cell.text}</span>;
+  if (cell.kind === "unknown") return unknownWithReason(cell.reason);
+  return (
+    <div className="flex max-w-[360px] flex-wrap gap-1">
+      {cell.badges.map((badge, i) => {
+        const view = (
+          <Badge variant="outline" className={`text-xs ${TONE_CLASS[badge.tone]}`}>
+            {badge.label}
+          </Badge>
+        );
+        return badge.tooltip ? (
+          <Tooltip key={i} delayDuration={200}>
+            <TooltipTrigger asChild>
+              <span tabIndex={0} className="cursor-help">{view}</span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs whitespace-pre-line">{badge.tooltip}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <span key={i}>{view}</span>
+        );
+      })}
+    </div>
+  );
+}
+
 // ─── Action callbacks passed to the column factory ────────────────────────────
 export interface CloudUserColumnActions {
   onDisable: (userId: string) => Promise<void>;
@@ -155,12 +196,14 @@ export interface CloudUserColumnActions {
  *
  * `adminAccountSuffixes` and `roles` are threaded through from the parent so
  * the factory does not have to read settings context directly — keeps it
- * pure and unit-testable without a SettingsProvider.
+ * pure and unit-testable without a SettingsProvider. `methodsOf` gives an
+ * admin account's Sign-in methods cell, null for any other account.
  */
 export function getCloudUserColumns(
   actions: CloudUserColumnActions,
   adminAccountSuffixes: string[] | null,
   roles: AdminRoles,
+  methodsOf: (user: CloudUser) => MethodsCell | null,
 ): ColumnDef<CloudUser, unknown>[] {
   return [
     // ── Bulk select column (checkbox) ────────────────────────────────────
@@ -297,6 +340,32 @@ export function getCloudUserColumns(
             ))}
           </div>
         );
+      },
+    }) as ColumnDef<CloudUser, unknown>,
+
+    // ── Sign-in methods (ADR 0028): admin accounts only, shown on the Admin accounts tab ──
+    columnHelper.accessor((row) => {
+      const cell = methodsOf(row);
+      return cell ? cellClass(cell) : "";
+    }, {
+      id: "signInMethods",
+      header: "Sign-in methods",
+      // It exists on one tab only, so the Columns menu does not offer it (decision 43)
+      enableHiding: false,
+      enableSorting: false,
+      meta: {
+        displayName: "Sign-in methods",
+        filterMeta: { filterVariant: "enum", options: [...METHODS_FILTER_OPTIONS] },
+      },
+      filterFn: ((row: Row<CloudUser>, _columnId: string, value: string[]) => {
+        if (!value || value.length === 0) return true;
+        const cell = methodsOf(row.original);
+        return cell !== null && matchesMethodsFilter(cell, value);
+      }) as FilterFnOption<CloudUser>,
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const cell = methodsOf(row.original);
+        return cell ? signInMethodsCell(cell) : null;
       },
     }) as ColumnDef<CloudUser, unknown>,
 

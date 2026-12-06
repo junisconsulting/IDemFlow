@@ -122,6 +122,25 @@ active assignments are read, and the page says so. When the role read fails, onl
 suffix counts, the page names the reason and the tab's number becomes a lower bound
 (`3+`).
 
+### Sign-in methods
+
+On the *Admin accounts* tab, the *Sign-in methods* column shows how each enabled admin
+account can sign in: its passkeys first, one badge each, then the other method types
+(Authenticator, Phone, Password …), never their values. A passkey is named by what
+Microsoft reports: *Passkey in Microsoft Authenticator* and *Passkey on Windows* by their
+AAGUID, *Security key · YubiKey 5 Series with NFC* when the key is attested,
+*Device-bound passkey* or *Synced passkey* otherwise; the tooltip shows the AAGUID, the
+name its owner gave it and the attestation. A synced passkey counts as a passkey, and its
+tooltip says a device-bound one is safer, because a synced one can be copied to other
+devices. Without attestation, make and type are what the authenticator says about itself.
+
+The column filters by *No passkey* (password only and no methods included),
+*Device-bound passkey*, *Synced passkey only*, *Password only* and *Unknown*; the start
+page's passkey row opens the tab with *No passkey* set. Disabled and deleted accounts
+are not read and say so. An account that could not be read shows *Unknown* with its
+reason, never "no passkey". The methods are read once a session, only while the tab is
+open, and again on **Refresh**. Decision: [ADR 0028](../adr/0028-admin-passkeys-are-read-per-account.md).
+
 The job *Revoke Inactive Admin Account Sessions* still finds accounts by the suffix, and
 the owner search of Create Admin Account leaves out suffix accounts only, so the office
 account of a Global Administrator can own a new admin account.
@@ -146,6 +165,13 @@ Authentication Administrator issue a pass for an account that already holds an a
 role. Sending the mail needs an IDemFlow admin: without that, the account and its pass
 are created but the mail is refused, and the dialog says so. Reading the tenant's
 verified domains needs no further permission.
+
+The *Sign-in methods* column reads with `UserAuthenticationMethod.Read.All` and needs
+Global Reader, Privileged Authentication Administrator or Global Administrator: Microsoft
+lets no other role read an admin's methods. Without one, a notice above the table names
+the roles and the cells say *Unknown*. Without admin consent for the permission, the
+notice names it and offers **Grant permission**, which asks for it once; the tab never
+asks by itself. No Entra ID licence is needed.
 
 ## Limits
 
