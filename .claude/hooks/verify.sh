@@ -120,27 +120,31 @@ fi
 
 # --- 5. backend boot probe --------------------------------------------------
 # node --check parses, it does not execute: a bad require or a top-level throw
-# only surfaces on boot. Throwaway port AND throwaway DATA_DIR — the user's
-# :3030 instance and their persisted JSON are never touched. The ENTRA_* pair is
+# only surfaces on boot. A port the OS picks (PORT=0, read back from the boot
+# line) AND a throwaway DATA_DIR — a fixed port probed whatever already listened
+# there (a local IDemFlow container on 3031 answered 401, 2026-12-06), and the
+# user's persisted JSON is never touched. The ENTRA_* pair is
 # blanked and IDEMFLOW_INSECURE_NO_AUTH=1 set, so the gated probes pass whatever
 # the calling shell exports — without the switch they answer 503, and with the
 # pair set (or under NODE_ENV=production, hence its pin) the switch is ignored.
 if has '^src/gui/[^/]*\.cjs$' && command -v curl >/dev/null 2>&1; then
   LOG="$(mktemp)"; DATATMP="$(mktemp -d)"
-  ( cd "$GUI"; exec env PORT=3031 DATA_DIR="$DATATMP" ENTRA_TENANT_ID= ENTRA_CLIENT_ID= \
+  ( cd "$GUI"; exec env PORT=0 DATA_DIR="$DATATMP" ENTRA_TENANT_ID= ENTRA_CLIENT_ID= \
       IDEMFLOW_INSECURE_NO_AUTH=1 NODE_ENV=development node server.cjs ) >"$LOG" 2>&1 &
   PID=$!
   trap 'kill "$PID" 2>/dev/null' EXIT
 
+  BOOTPORT=""
   for _ in $(seq 30); do
-    curl -sf -o /dev/null "http://localhost:3031/api/health" && break
+    BOOTPORT="$(sed -n 's/.*Server listening on .*, port \([0-9][0-9]*\).*/\1/p' "$LOG" | head -n 1)"
+    [ -n "$BOOTPORT" ] && break
     kill -0 "$PID" 2>/dev/null || break
     sleep 0.5
   done
 
   # health, branding and auth-config are public; the rest pass through the switch.
   for EP in health branding auth-config automations automation-templates config; do
-    CODE="$(curl -s -o "$LOG.body" -w '%{http_code}' "http://localhost:3031/api/$EP" || true)"
+    CODE="$(curl -s -o "$LOG.body" -w '%{http_code}' "http://localhost:${BOOTPORT:-0}/api/$EP" || true)"
     if [ "$CODE" != "200" ] || \
        ! node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$LOG.body" 2>/dev/null; then
       { echo "GET /api/$EP -> HTTP $CODE (expected 200 + parseable JSON)"

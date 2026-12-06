@@ -24,7 +24,7 @@ It selects checks from `git status`, so nothing changed → nothing runs. Covera
 | `src/gui/src/`, `src/gui/tests/`, tsconfig, `vite.config.ts` | `npx tsc -b` (covers `src` **and** `tests/integration` — see `tsconfig.app.json`) |
 | `src/gui/src/`, `package*.json`, tsconfig, `build-server.mjs` | `npm run build:server` (the drift report's backend bundle; the build itself refuses React/MSAL and apply code) + require smoke on `dist-server/baselines.cjs` |
 | `src/gui/src/`, `src/gui/tests/`, `src/gui/*.cjs`, `package*.json` | `npm test` |
-| backend `src/gui/*.cjs` | boot on `PORT=3031` with a throwaway `DATA_DIR`, a blanked `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` pair, `IDEMFLOW_INSECURE_NO_AUTH=1` and `NODE_ENV=development` (without the switch every gated route answers 503), probe `/api/health`, `/api/branding`, `/api/auth-config`, `/api/automations`, `/api/automation-templates`, `/api/config` |
+| backend `src/gui/*.cjs` | boot on a port the OS picks (`PORT=0`, read back from the boot line, so a local instance on a fixed port is never probed by mistake) with a throwaway `DATA_DIR`, a blanked `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` pair, `IDEMFLOW_INSECURE_NO_AUTH=1` and `NODE_ENV=development` (without the switch every gated route answers 503), probe `/api/health`, `/api/branding`, `/api/auth-config`, `/api/automations`, `/api/automation-templates`, `/api/config` |
 | any `*.ps1` under `scripts/` | every `scripts/tests/*.Tests.ps1` (offline mock suites) |
 
 The same script is wired as a `Stop` hook, so a red tree already blocks the turn from ending. Running it by hand only gets you the output sooner. Two safeties: it stands down when `stop_hook_active` is set, and after 3 blocks in one session (then fix it manually — do not fight the gate).
