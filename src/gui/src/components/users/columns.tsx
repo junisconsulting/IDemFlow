@@ -25,8 +25,8 @@ import { UserTypeBadge } from "@/components/users/UserTypeBadge";
 import { UserActionsMenu } from "@/components/users/UserActionsMenu";
 import { UserReferencePopover } from "@/components/users/UserReferencePopover";
 import { formatDate, formatRelativeTime, getEffectiveLastSignIn, daysSince } from "@/lib/dateUtils";
-import { getAccountCategory } from "@/types/cloudUser";
-import type { CloudUser, SponsorInfo } from "@/types/cloudUser";
+import { adminReasons, getAccountCategory } from "@/types/cloudUser";
+import type { AdminRoles, CloudUser, SponsorInfo } from "@/types/cloudUser";
 import type { ManagerInfo } from "@/types/adminAccountUser";
 import {
   textContainsFilterFn,
@@ -118,7 +118,8 @@ function userTypeFilterFn(
   if (filterValue.includes(category)) return true;
   if (
     filterValue.includes("Guest (Pending)") &&
-    category === "Guest" &&
+    // userType, not the category: a guest with a T0/T1 role is an admin account (ADR 0027)
+    row.original.userType === "Guest" &&
     row.original.externalUserState === "PendingAcceptance"
   ) {
     return true;
@@ -152,13 +153,14 @@ export interface CloudUserColumnActions {
  * This is a factory function (not a constant) because the Actions column
  * needs callback references that differ per parent component instance.
  *
- * `adminAccountSuffixes` is threaded through from the parent so the
- * factory does not have to read settings context directly — keeps it
+ * `adminAccountSuffixes` and `roles` are threaded through from the parent so
+ * the factory does not have to read settings context directly — keeps it
  * pure and unit-testable without a SettingsProvider.
  */
 export function getCloudUserColumns(
   actions: CloudUserColumnActions,
   adminAccountSuffixes: string[] | null,
+  roles: AdminRoles,
 ): ColumnDef<CloudUser, unknown>[] {
   return [
     // ── Bulk select column (checkbox) ────────────────────────────────────
@@ -177,13 +179,12 @@ export function getCloudUserColumns(
       enableColumnFilter: true,
       cell: ({ row }) => {
         const user = row.original;
-        const category = getAccountCategory(user, adminAccountSuffixes);
         return (
           <div className="font-medium">
             {user.displayName}
             {(user.companyName || user.department) && (
               <span className="block text-xs text-muted-foreground">
-                {category === "Guest"
+                {user.userType === "Guest"
                   ? user.companyName
                   : user.department}
               </span>
@@ -228,7 +229,7 @@ export function getCloudUserColumns(
     }) as ColumnDef<CloudUser, unknown>,
 
     // ── Type (computed from account category) ───────────────────────────────
-    columnHelper.accessor((row) => getAccountCategory(row, adminAccountSuffixes), {
+    columnHelper.accessor((row) => getAccountCategory(row, adminAccountSuffixes, roles), {
       id: "category",
       header: "Type",
       meta: {
@@ -248,11 +249,11 @@ export function getCloudUserColumns(
       enableColumnFilter: true,
       cell: ({ row }) => {
         const user = row.original;
-        const category = getAccountCategory(user, adminAccountSuffixes);
+        const category = getAccountCategory(user, adminAccountSuffixes, roles);
         return (
           <div className="flex items-center gap-1">
             <UserTypeBadge category={category} />
-            {category === "Guest" &&
+            {user.userType === "Guest" &&
               user.externalUserState === "PendingAcceptance" && (
                 <Badge
                   variant="outline"
@@ -261,6 +262,39 @@ export function getCloudUserColumns(
                   Pending
                 </Badge>
               )}
+            {user.synced && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="outline" className="cursor-default text-xs">
+                    Synced
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>Managed on-premises</TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
+    }) as ColumnDef<CloudUser, unknown>,
+
+    // ── Admin because (ADR 0027): the roles that make it an admin account, or its name suffix ──
+    columnHelper.accessor((row) => adminReasons(row, adminAccountSuffixes, roles).join("; "), {
+      id: "adminBecause",
+      header: "Admin because",
+      meta: {
+        displayName: "Admin because",
+        filterMeta: { filterVariant: "text" },
+      },
+      filterFn: textContainsFilterFn as FilterFnOption<CloudUser>,
+      enableSorting: true,
+      enableColumnFilter: true,
+      cell: ({ row }) => {
+        const reasons = adminReasons(row.original, adminAccountSuffixes, roles);
+        return (
+          <div className="max-w-[320px] space-y-0.5 text-xs">
+            {reasons.map((reason) => (
+              <p key={reason}>{reason}</p>
+            ))}
           </div>
         );
       },
@@ -421,6 +455,9 @@ export function getCloudUserColumns(
       cell: ({ row }) => {
         const user = row.original;
         if (user.manager === undefined) return unknownRelation(user);
+        // Managed on-premises: shown, never edited here (ADR 0027)
+        if (user.synced)
+          return <span className="text-sm">{user.manager?.displayName ?? "--"}</span>;
         return (
           <UserReferencePopover
             mode="manager"
@@ -455,12 +492,13 @@ export function getCloudUserColumns(
       cell: ({ row }) => {
         const user = row.original;
         if (user.sponsors === undefined) return unknownRelation(user);
-        const category = getAccountCategory(user, adminAccountSuffixes);
         // Sponsor is semantically scoped to guests. For non-guest accounts
         // without a sponsor, keep the static "--" placeholder — the popover
         // is still offered on non-guests that happen to have a sponsor set
-        // so it can be cleared.
-        if (category !== "Guest" && user.sponsors.length === 0) {
+        // so it can be cleared. A synced account is never edited here.
+        if (user.synced)
+          return <span className="text-sm">{user.sponsors.map((s) => s.displayName).join("; ") || "--"}</span>;
+        if (user.userType !== "Guest" && user.sponsors.length === 0) {
           return <span className="text-xs text-muted-foreground">--</span>;
         }
         return (
@@ -534,7 +572,7 @@ export function getCloudUserColumns(
  * sponsor info, user type, account category, invitation status, and
  * enabled/disabled status.
  */
-export function makeCloudUserGlobalFilterFn(adminAccountSuffixes: string[] | null) {
+export function makeCloudUserGlobalFilterFn(adminAccountSuffixes: string[] | null, roles: AdminRoles) {
   return function cloudUserGlobalFilterFn(
     row: Row<CloudUser>,
     _columnId: string,
@@ -544,7 +582,7 @@ export function makeCloudUserGlobalFilterFn(adminAccountSuffixes: string[] | nul
 
     const lowerSearch = filterValue.toLowerCase();
     const user = row.original;
-    const category = getAccountCategory(user, adminAccountSuffixes);
+    const category = getAccountCategory(user, adminAccountSuffixes, roles);
   const inviteStatus = user.externalUserState ?? "";
 
   const searchableFields = [
@@ -561,6 +599,7 @@ export function makeCloudUserGlobalFilterFn(adminAccountSuffixes: string[] | nul
     ...(user.sponsors ?? []).flatMap((s) => [s.displayName, s.userPrincipalName ?? ""]),
     user.userType,
     category,
+    ...adminReasons(user, adminAccountSuffixes, roles),
     inviteStatus,
     // Allow searching "pending" / "accepted" as friendly terms
     inviteStatus === "PendingAcceptance" ? "pending" : "",

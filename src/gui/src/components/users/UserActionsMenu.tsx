@@ -30,9 +30,7 @@ import {
 import { DeleteUserDialog } from "@/components/users/DeleteUserDialog";
 import { RestoreUserDialog } from "@/components/users/RestoreUserDialog";
 import { getEntraUserUrl } from "@/lib/urls";
-import { getAccountCategory } from "@/types/cloudUser";
 import type { CloudUser } from "@/types/cloudUser";
-import { useAdminAccountSuffixes } from "@/hooks/useNamingConvention";
 
 interface UserActionsMenuProps {
   user: CloudUser;
@@ -67,11 +65,9 @@ export function UserActionsMenu({
   onDisableAndNotify,
   onDeleteAndNotify,
 }: UserActionsMenuProps) {
-  const adminAccountSuffixes = useAdminAccountSuffixes();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [disableDialogOpen, setDisableDialogOpen] = useState(false);
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
-  const category = getAccountCategory(user, adminAccountSuffixes);
   const isPendingGuest = user.externalUserState === "PendingAcceptance";
   // Soft-deleted users live in the directory recycle bin — disable / enable
   // / delete / resend-invitation calls all 404 against the standard
@@ -111,7 +107,8 @@ export function UserActionsMenu({
             </>
           )}
 
-          {!isDeleted && (
+          {/* A synced account is managed on-premises: no write from here (ADR 0027) */}
+          {!isDeleted && !user.synced && (
             <>
               <DropdownMenuSeparator />
 
@@ -138,7 +135,7 @@ export function UserActionsMenu({
               )}
 
               {/* Resend Invitation (only for pending guests) */}
-              {category === "Guest" && isPendingGuest && user.mail && (
+              {user.userType === "Guest" && isPendingGuest && user.mail && (
                 <DropdownMenuItem onClick={() => onResendInvitation(user.mail!)}>
                   <Mail className="mr-2 h-4 w-4" />
                   Resend Invitation

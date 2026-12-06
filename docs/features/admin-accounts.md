@@ -85,8 +85,8 @@ A new domain applies to accounts created afterwards; existing accounts stay wher
 are (see Limits). IDemFlow finds existing accounts on every verified domain: Create Admin
 Account, Bulk Create and the onboarding re-send look an account up by the part of its
 name before the `@`, and the job *Revoke Inactive Admin Account Sessions* and the
-admin-account count under Naming Conventions match the admin suffix on every verified
-domain, federated ones included.
+count of accounts with the suffix under Naming Conventions match the admin suffix on
+every verified domain, federated ones included.
 
 ## Re-send the onboarding mail
 
@@ -104,10 +104,33 @@ it as the template's document link under Settings → Notifications → Content)
 in directly** to Microsoft's My Sign-Ins. Without a document link the first button is
 left out.
 
+## Which accounts count
+
+Many tenants give their admins no dedicated account and protect the office account with
+PIM and Conditional Access instead. So IDemFlow counts an account as an admin account
+when it holds a T0 or T1 Entra role, active or eligible, directly, through a
+role-assignable group or through PIM for Groups, exactly as [T0 Protection](tiering.md#t0-protection)
+lists it, whatever the account is called. An account whose sign-in name carries an admin
+suffix counts too, so a new admin account is listed before it holds a role. Azure roles
+and T2 roles make no admin account. Decision: [ADR 0027](../adr/0027-admin-accounts-are-recognised-by-their-roles.md).
+
+This applies to the Users list's *Admin accounts* tab and to the start page's
+admin-account rows. The tab's *Admin because* column names the roles, or *Name suffix*.
+A synced office account with such a role is read on its own and listed with *Synced*; it
+is managed on-premises, so IDemFlow offers no change on it. Without Entra ID P2 only
+active assignments are read, and the page says so. When the role read fails, only the
+suffix counts, the page names the reason and the tab's number becomes a lower bound
+(`3+`).
+
+The job *Revoke Inactive Admin Account Sessions* still finds accounts by the suffix, and
+the owner search of Create Admin Account leaves out suffix accounts only, so the office
+account of a Global Administrator can own a new admin account.
+
 ## Settings
 
 - **Settings → Governance → Naming Conventions:** the admin suffixes (the first one is
-  used for new accounts, all of them to recognise existing ones) and the external prefix.
+  used for new accounts, all of them to recognise accounts that hold no role yet) and the
+  external prefix.
 - **Settings → Governance → Admin Onboarding:** the pass lifetime, 8 hours by default and
   bounded by your tenant's Temporary Access Pass policy, and the account domains (see
   [Account domain](#account-domain)).

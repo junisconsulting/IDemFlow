@@ -232,6 +232,11 @@ export interface SourceNote {
   pending?: boolean;
   /** Read silently only and needs a sign-in, which T0 Protection's own read asks for (decision 10b). */
   signInRequired?: boolean;
+  /**
+   * What the gap means for the account rows, which also make the admin accounts (ADR 0027):
+   * "unread" lists no account at all, "partial" may leave some out. Absent: no account is missing.
+   */
+  accounts?: "unread" | "partial";
 }
 
 export interface T0Protection {
@@ -344,6 +349,9 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
   const notes: SourceNote[] = [];
   const note = (label: string, reason: string, pending?: boolean) =>
     notes.push(pending ? { label, reason, pending } : { label, reason });
+  /** A gap in the account rows (ADR 0027): the admin accounts outside T0 Protection hang on it. */
+  const accountNote = (label: string, reason: string, accounts: "unread" | "partial" = "partial") =>
+    notes.push({ label, reason, accounts });
 
   const groups = new Map<string, { lookup: GroupLookup; because: string[] }>();
   const addGroup = (lookup: GroupLookup, because: string) => {
@@ -421,7 +429,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
   };
 
   const ADMINS = "Admin accounts";
-  if (!facts.activeRoles.ok) note(ADMINS, facts.activeRoles.reason);
+  if (!facts.activeRoles.ok) accountNote(ADMINS, facts.activeRoles.reason, "unread");
   else {
     // Groups holding T0/T1 roles: their members, owners and PIM for Groups eligibles follow.
     const holders = new Map<string, { name: string; tiers: Tier[]; roles: string[] }>();
@@ -458,7 +466,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
     // permission. Unread or Unknown is named, never taken as "not T0".
     const customRoles = new Map(facts.customRoles.ok ? facts.customRoles.value.map((v) => [v.roleId.toLowerCase(), v]) : []);
     if (!facts.customRoles.ok)
-      note("Custom roles", `Custom roles could not be read, so the holders of a T0 custom role may be missing: ${facts.customRoles.reason}`);
+      accountNote("Custom roles", `Custom roles could not be read, so the holders of a T0 custom role may be missing: ${facts.customRoles.reason}`);
     const unknownRoles = new Set<string>();
 
     const take = (g: RoleGrant, state: "active" | "eligible") => {
@@ -468,7 +476,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
       const custom = customRoles.get(g.roleDefinitionId.toLowerCase());
       if (custom && custom.tier === undefined && !unknownRoles.has(custom.roleId)) {
         unknownRoles.add(custom.roleId);
-        note(`Custom role ${custom.displayName}`, `Whether it is T0 is unknown, so its holders are not listed. ${custom.reason}`);
+        accountNote(`Custom role ${custom.displayName}`, `Whether it is T0 is unknown, so its holders are not listed. ${custom.reason}`);
       }
       const tier = custom ? (custom.tier === "t0" ? "t0" : null) : adminTier(g.roleDefinitionId);
       if (!tier) return;
@@ -488,7 +496,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
     for (const g of facts.activeRoles.value) take(g, "active");
     if (facts.eligibleRoles.ok) for (const g of facts.eligibleRoles.value) take(g, "eligible");
     else if (facts.eligibleRoles.unlicensed) activeOnly = true;
-    else note("Eligible role assignments", facts.eligibleRoles.reason);
+    else accountNote("Eligible role assignments", facts.eligibleRoles.reason);
 
     for (const [groupId, holder] of holders) {
       const tier = highestTier(holder.tiers) ?? "t1";
@@ -496,7 +504,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
       for (const [read, relation] of [[facts.members, "member"], [facts.owners, "owner"]] as const) {
         if (!read.ok) continue; // one note for the whole read, below
         const users = read.value.get(groupId);
-        if (!Array.isArray(users)) note(`The ${relation}s of ${holder.name}`, users ?? "Not read.");
+        if (!Array.isArray(users)) accountNote(`The ${relation}s of ${holder.name}`, users ?? "Not read.");
         else
           for (const u of users) {
             if (isServicePrincipal(u) && tier === "t0") addServicePrincipal(u.id, u.displayName || u.id, via(relation));
@@ -507,7 +515,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
       }
       if (facts.groupEligibility.ok) {
         const eligible = facts.groupEligibility.value.get(groupId);
-        if (!Array.isArray(eligible)) note(`PIM for Groups eligibility of ${holder.name}`, eligible ?? "Not read.");
+        if (!Array.isArray(eligible)) accountNote(`PIM for Groups eligibility of ${holder.name}`, eligible ?? "Not read.");
         else
           for (const e of eligible)
             if (e.principal && isUser(e.principal)) addAccount(e.principal, tier, via(`eligible ${e.accessId ?? "member"} through PIM for Groups`));
@@ -515,11 +523,11 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
     }
     if (!facts.groupEligibility.ok) {
       if (facts.groupEligibility.unlicensed) activeOnly = true;
-      else if (holders.size > 0) note("PIM for Groups eligibility", facts.groupEligibility.reason);
+      else if (holders.size > 0) accountNote("PIM for Groups eligibility", facts.groupEligibility.reason);
     }
 
     for (const [read, what] of [[facts.members, "members"], [facts.owners, "owners"]] as const)
-      if (!read.ok && holders.size > 0) note(`The ${what} of role-holding groups`, read.reason);
+      if (!read.ok && holders.size > 0) accountNote(`The ${what} of role-holding groups`, read.reason);
   }
 
   /**

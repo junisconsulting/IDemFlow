@@ -12,6 +12,7 @@ import { useAppRegistrations } from "@/hooks/useAppRegistrations";
 import { useEnterpriseApps } from "@/hooks/useEnterpriseApps";
 import { useGroups } from "@/hooks/useGroups";
 import { useT0Protection } from "@/hooks/useT0Protection";
+import { useAdminAccounts } from "@/hooks/useAdminAccounts";
 import { useAutomations } from "@/hooks/useAutomations";
 import { useAdminAuthMethods } from "@/hooks/useAdminAuthMethods";
 import { useAdminAccountSuffixes } from "@/hooks/useNamingConvention";
@@ -71,18 +72,21 @@ export function DashboardPage() {
   const automations = useAutomations();
   const adminAccountSuffixes = useAdminAccountSuffixes();
   const { serverConfig } = useSettings();
+  // ADR 0027: admin accounts by their T0/T1 roles too, synced ones included.
+  const adminAccounts = useAdminAccounts(users.dataUpdatedAt > 0 ? users.users : undefined);
+  const { roles } = adminAccounts;
 
   // The enabled admin accounts' UPNs for the passkey read: Microsoft's report
-  // leaves out disabled users. Undefined holds the read until the users and
-  // the instance's admin-account naming are read.
+  // leaves out disabled users. Undefined holds the read until the users, the
+  // instance's admin-account naming and the roles are read, so it runs once.
   const adminUpns = useMemo(
     () =>
-      users.dataUpdatedAt > 0 && adminAccountSuffixes
-        ? users.users
-            .filter((u) => u.userStatus === "enabled" && getAccountCategory(u, adminAccountSuffixes) === "Admin Account")
+      users.dataUpdatedAt > 0 && adminAccountSuffixes && roles.state !== "loading"
+        ? [...users.users, ...(roles.state === "ok" ? roles.extraUsers : [])]
+            .filter((u) => u.userStatus === "enabled" && getAccountCategory(u, adminAccountSuffixes, roles) === "Admin Account")
             .map((u) => u.userPrincipalName)
         : undefined,
-    [users.users, users.dataUpdatedAt, adminAccountSuffixes]
+    [users.users, users.dataUpdatedAt, adminAccountSuffixes, roles]
   );
   const authMethods = useAdminAuthMethods(adminUpns);
 
@@ -131,6 +135,7 @@ export function DashboardPage() {
         : serverConfig.status === "unreadable"
           ? { state: "failed", reason: `The admin-account naming could not be read: ${serverConfig.message}` }
           : { state: "loading" },
+      adminRoles: roles,
       adminRegistrations:
         authMethods.status === "ok"
           ? { state: "ok", value: authMethods.rows }
@@ -166,7 +171,11 @@ export function DashboardPage() {
     authMethods: authMethods.status === "loading" && adminUpns !== undefined,
   };
   const reload: Record<keyof typeof loading, () => void> = {
-    t0: t0.refetch,
+    // Also re-reads the synced admin accounts; the roles come from T0 Protection's read itself.
+    t0: () => {
+      t0.refetch();
+      adminAccounts.refetch();
+    },
     apps: appRegistrations.refetch,
     users: users.refetch,
     groups: groups.refetch,

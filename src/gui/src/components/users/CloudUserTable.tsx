@@ -1,7 +1,8 @@
 /**
  * Cloud user data table powered by TanStack Table with per-column filtering.
  *
- * Displays all cloud-only accounts (Admin Accounts, Guests, Cloud Members) with:
+ * Displays all cloud-only accounts (Admin Accounts, Guests, Cloud Members), plus
+ * the synced accounts that are admin accounts by their roles (ADR 0027), with:
  *   - Global search across all user-visible fields
  *   - Per-column filters (text, enum, boolean, date-range) via column header popovers
  *   - Active filter chips for quick visibility and removal
@@ -53,8 +54,8 @@ import {
   makeCloudUserGlobalFilterFn,
 } from "@/components/users/columns";
 import type { CloudUserColumnActions } from "@/components/users/columns";
-import type { CloudUser, SponsorInfo } from "@/types/cloudUser";
-import { getAccountCategory } from "@/types/cloudUser";
+import type { AdminRoles, CloudUser, SponsorInfo } from "@/types/cloudUser";
+import { adminReasons, getAccountCategory } from "@/types/cloudUser";
 import type { ManagerInfo } from "@/types/adminAccountUser";
 import { useAdminAccountSuffixes } from "@/hooks/useNamingConvention";
 import { formatDate, getEffectiveLastSignIn } from "@/lib/dateUtils";
@@ -68,19 +69,22 @@ import { USER_TABS, tabForTypeFilter, userTabCounts } from "@/lib/users/userTabs
 import type { UserTab } from "@/lib/users/userTabs";
 
 /** CSV column definitions for cloud user export.
- *  Factory takes adminAccountSuffixes so the Category column can use the
- *  tenant-configured suffix list rather than a baked-in default. */
-function buildCsvColumns(adminAccountSuffixes: string[] | null): CsvColumn<CloudUser>[] {
+ *  Factory takes the suffixes and roles so the Category column classifies
+ *  as the table does (ADR 0027). */
+function buildCsvColumns(adminAccountSuffixes: string[] | null, roles: AdminRoles): CsvColumn<CloudUser>[] {
   return [
   { header: "Display Name", accessor: (u) => u.displayName },
   { header: "UPN", accessor: (u) => u.userPrincipalName },
   {
     header: "Category",
     accessor: (u) => {
-      const category = getAccountCategory(u, adminAccountSuffixes);
+      const category = getAccountCategory(u, adminAccountSuffixes, roles);
       return category === "Unknown" ? "(unknown)" : category;
     },
   },
+  { header: "Admin Because", accessor: (u) => adminReasons(u, adminAccountSuffixes, roles).join("; ") },
+  // A deleted account's sync state is not read (the recycle bin read leaves it out)
+  { header: "Synced", accessor: (u) => (u.synced ? "Yes" : u.userStatus === "deleted" ? "(unknown)" : "No") },
   { header: "Status", accessor: (u) => u.userStatus },
   { header: "Account Enabled", accessor: (u) => u.accountEnabled ? "Yes" : "No" },
   { header: "User Type", accessor: (u) => u.userType },
@@ -112,6 +116,8 @@ function buildCsvColumns(adminAccountSuffixes: string[] | null): CsvColumn<Cloud
 
 interface CloudUserTableProps {
   users: CloudUser[];
+  /** The admin accounts by their roles (ADR 0027) */
+  roles: AdminRoles;
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -163,6 +169,7 @@ const BULK_CONFIRM: Record<BulkMode, { verb: string; done: string; description: 
 /** Main data table displaying all cloud-only accounts with sorting, filtering, and actions */
 export function CloudUserTable({
   users,
+  roles,
   isLoading,
   error,
   onRetry,
@@ -181,8 +188,8 @@ export function CloudUserTable({
   const adminAccountSuffixes = useAdminAccountSuffixes();
   const { serverConfig } = useSettings();
   const csvColumns = useMemo(
-    () => buildCsvColumns(adminAccountSuffixes),
-    [adminAccountSuffixes],
+    () => buildCsvColumns(adminAccountSuffixes, roles),
+    [adminAccountSuffixes, roles],
   );
 
   // Which bulk action waits for its confirmation dialog; null = no dialog
@@ -236,15 +243,15 @@ export function CloudUserTable({
 
   /** Build column definitions with the current action callbacks */
   const columns = useMemo(
-    () => getCloudUserColumns(columnActions, adminAccountSuffixes),
-    [columnActions, adminAccountSuffixes]
+    () => getCloudUserColumns(columnActions, adminAccountSuffixes, roles),
+    [columnActions, adminAccountSuffixes, roles]
   );
 
   /** Memoise the global filter so it picks up suffix changes without
    *  rebuilding the whole table instance on every render. */
   const globalFilterFn = useMemo(
-    () => makeCloudUserGlobalFilterFn(adminAccountSuffixes),
-    [adminAccountSuffixes],
+    () => makeCloudUserGlobalFilterFn(adminAccountSuffixes, roles),
+    [adminAccountSuffixes, roles],
   );
 
   /** Create the TanStack Table instance with all filtering, sorting, and global search */
@@ -265,7 +272,8 @@ export function CloudUserTable({
         userUrlFilters(searchParams)
       ),
       globalFilterFn,
-      selectable: true,
+      // A synced account is managed on-premises: no bulk change from here (ADR 0027)
+      selectable: (u) => !u.synced,
     });
 
   // ── Bulk actions ──────────────────────────────────────────────────
@@ -324,7 +332,7 @@ export function CloudUserTable({
     const csv = toCsvString(csvColumns, rows);
     downloadCsv(csv, buildCsvFilename("cloud-users-selected"));
     toast.success(`Exported ${rows.length} rows to CSV`);
-  }, [table]);
+  }, [table, csvColumns]);
 
   const bulkActions: BulkAction[] = [
     {
@@ -379,8 +387,9 @@ export function CloudUserTable({
         usersError: error,
         suffixes: adminAccountSuffixes,
         suffixesError: serverConfig.status === "unreadable" ? serverConfig.message : null,
+        roles,
       }),
-    [users, isLoading, error, adminAccountSuffixes, serverConfig]
+    [users, isLoading, error, adminAccountSuffixes, serverConfig, roles]
   );
 
   // A click replaces only the Type filter and never writes the URL; "" highlights no tab
@@ -413,6 +422,7 @@ export function CloudUserTable({
                 <TableHead>Display Name</TableHead>
                 <TableHead>UPN</TableHead>
                 <TableHead>Type</TableHead>
+                <TableHead>Admin because</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead>Last Sign-In</TableHead>
@@ -427,6 +437,7 @@ export function CloudUserTable({
                   <TableCell><Skeleton className="h-4 w-36" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-48" /></TableCell>
                   <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                   <TableCell><Skeleton className="h-6 w-18" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-24" /></TableCell>

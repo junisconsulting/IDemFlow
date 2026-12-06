@@ -38,8 +38,8 @@ interface UseEntityTableOptions<TData> {
   initialColumnFilters?: ColumnFiltersState;
   /** Matcher behind the search box. Omit for a table with no global search. */
   globalFilterFn?: FilterFn<TData>;
-  /** Enables checkbox selection (bulk actions). */
-  selectable?: boolean;
+  /** Enables checkbox selection (bulk actions); a function enables it per row. */
+  selectable?: boolean | ((row: TData) => boolean);
   /** Enables per-row detail expansion. */
   expandable?: boolean;
 }
@@ -113,7 +113,7 @@ export function useEntityTable<TData>({
     onExpandedChange: setExpanded,
     onColumnVisibilityChange,
     onRowSelectionChange: setRowSelection,
-    enableRowSelection: selectable,
+    enableRowSelection: typeof selectable === "function" ? (row) => selectable(row.original) : selectable,
     globalFilterFn,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),

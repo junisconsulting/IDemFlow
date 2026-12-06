@@ -3,7 +3,7 @@
  * each tab is a Type filter set on the one list, never a page of its own.
  */
 
-import type { AccountCategory, CloudUser } from "@/types/cloudUser";
+import type { AccountCategory, AdminRoles, CloudUser } from "@/types/cloudUser";
 import { getAccountCategory } from "@/types/cloudUser";
 
 /** The four tabs, in their order on the page */
@@ -47,12 +47,17 @@ export interface TabCountInput {
   suffixes: readonly string[] | null;
   /** The settings read's own message when the suffixes cannot be read, else null */
   suffixesError: string | null;
+  /** The admin accounts by their roles (ADR 0027) */
+  roles: AdminRoles;
 }
 
 /**
  * Each tab's number of loaded, not deleted users of its type, independent of
- * every other filter (decision 7). Members and Admin accounts depend on the
- * admin-account suffixes, so they wait for them; Guests and All do not.
+ * every other filter (decision 7). Members, Guests and Admin accounts depend
+ * on the roles (a role holder is an admin account whatever its type, ADR 0027),
+ * so they wait for them; Members and Admin accounts also on the suffixes.
+ * Roles that could not be read in full make Admin accounts a lower bound and
+ * say on Members and Guests that a role holder may be counted there.
  */
 export function userTabCounts(input: TabCountInput): Record<UserTab, TabCount> {
   const counts: Record<UserTab, TabCount> = {
@@ -72,18 +77,23 @@ export function userTabCounts(input: TabCountInput): Record<UserTab, TabCount> {
   for (const user of input.users) {
     if (user.userStatus === "deleted") continue;
     all++;
-    const category = getAccountCategory(user, input.suffixes);
+    const category = getAccountCategory(user, input.suffixes, input.roles);
     byCategory.set(category, (byCategory.get(category) ?? 0) + 1);
   }
   counts.all = { text: String(all) };
-  counts.guests = { text: String(byCategory.get("Guest") ?? 0) };
+  const { roles } = input;
+  if (roles.state === "loading") return counts;
 
+  const gap = roles.state === "failed" ? roles.reason : roles.gaps.join(" ") || null;
+  const mayInclude = gap === null ? undefined : `May include accounts with T0/T1 roles: ${gap}`;
+  counts.guests = { text: String(byCategory.get("Guest") ?? 0), tooltip: mayInclude };
   if (input.suffixesError !== null) {
     counts.members = { text: "?", tooltip: input.suffixesError };
     counts.admin = { text: "?", tooltip: input.suffixesError };
   } else if (input.suffixes !== null) {
-    counts.members = { text: String(byCategory.get("Cloud Member") ?? 0) };
-    counts.admin = { text: String(byCategory.get("Admin Account") ?? 0) };
+    counts.members = { text: String(byCategory.get("Cloud Member") ?? 0), tooltip: mayInclude };
+    const admins = byCategory.get("Admin Account") ?? 0;
+    counts.admin = gap === null ? { text: String(admins) } : { text: `${admins}+`, tooltip: gap };
   }
   return counts;
 }

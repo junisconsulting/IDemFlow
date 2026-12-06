@@ -25,8 +25,13 @@ const AZURE_GLOBAL_ONLY: Read<AzureFacts> = {
  * `silentAzure` (decision 10b): it reads Azure without a sign-in prompt, under a key of its own,
  * so its "needs sign-in" outcome never reaches T0 Protection, whose own read may ask. That outcome
  * is stale at once, so the start page reads again silently once the admin signed in there.
+ * `skipAzure` never starts the Azure query: the admin accounts (`useAdminAccounts`, ADR 0027)
+ * need only the account rows, which come from the directory facts alone.
  */
-export function useT0Protection({ silentAzure = false }: { silentAzure?: boolean } = {}): {
+export function useT0Protection({
+  silentAzure = false,
+  skipAzure = false,
+}: { silentAzure?: boolean; skipAzure?: boolean } = {}): {
   protection: T0Protection | undefined;
   isLoading: boolean;
   isFetching: boolean;
@@ -59,6 +64,7 @@ export function useT0Protection({ silentAzure = false }: { silentAzure?: boolean
     queryFn: () =>
       cloud === "global" ? readAzureGrants(resolveActiveSession, graphFetch, silentAzure) : AZURE_GLOBAL_ONLY,
     staleTime: (query) => (query.state.data?.ok === false && query.state.data.signInRequired ? 0 : staleTime),
+    enabled: !skipAzure,
   });
 
   const pending = serverConfig.status === "loading";

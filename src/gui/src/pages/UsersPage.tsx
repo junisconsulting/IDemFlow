@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { AlertTriangle, Info, RefreshCw } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { CloudUserTable } from "@/components/users/CloudUserTable";
@@ -12,12 +13,14 @@ import { BulkAdminAccountDialog } from "@/components/admin-accounts/BulkAdminAcc
 import { InviteGuestDialog } from "@/components/users/InviteGuestDialog";
 import { DataAge } from "@/components/shared/DataAge";
 import { useCloudUsers } from "@/hooks/useCloudUsers";
+import { useAdminAccounts } from "@/hooks/useAdminAccounts";
 import { useUserActions } from "@/hooks/useUserActions";
 import type { CloudUser } from "@/types/cloudUser";
 import type { UserTab } from "@/lib/users/userTabs";
 
 /**
- * Users page showing all cloud-only (non-on-premises synced) accounts.
+ * Users page showing all cloud-only (non-on-premises synced) accounts, plus
+ * the synced accounts that are admin accounts by their T0/T1 roles (ADR 0027).
  * Its tabs (All, Members, Guests, Admin accounts) are Type filters on the
  * one list; the header offers only the create actions that fit the active tab.
  */
@@ -37,6 +40,18 @@ export function UsersPage() {
   } = useCloudUsers();
   const { setUserEnabled, deleteUser, resendInvitation, restoreUser } =
     useUserActions();
+  // Not while the list loads or failed: every holder would count as missing then
+  const { roles, refetch: refetchRoles } = useAdminAccounts(isLoading || error ? undefined : users);
+  // The role holders the cloud-only list leaves out (synced) join it read-only
+  const rows = useMemo(
+    () => (roles.state === "ok" && roles.extraUsers.length > 0 ? [...users, ...roles.extraUsers] : users),
+    [users, roles]
+  );
+  /** Refresh re-reads the list and the synced admin accounts; the roles keep their 5-minute cache */
+  const refreshAll = useCallback(() => {
+    refetch();
+    refetchRoles();
+  }, [refetch, refetchRoles]);
   const [filteredCount, setFilteredCount] = useState<number | undefined>(
     undefined
   );
@@ -118,8 +133,8 @@ export function UsersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cloud-Only Users"
-        count={isLoading ? undefined : users.length}
+        title="Users"
+        count={isLoading ? undefined : rows.length}
         filteredCount={filteredCount}
         actions={
           <>
@@ -144,7 +159,7 @@ export function UsersPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={refetch}
+              onClick={refreshAll}
               disabled={isLoading || isRefetching}
             >
               <RefreshCw
@@ -162,11 +177,42 @@ export function UsersPage() {
           Loading managers &amp; sponsors… {enrichment.done}/{enrichment.total}
         </p>
       )}
+      {/* Admin accounts by role (ADR 0027): what could not be read, and the P2 limit */}
+      {roles.state === "failed" && (
+        <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            Who holds a T0 or T1 role could not be read, so only accounts with the admin name suffix count as admin accounts: {roles.reason}
+          </AlertDescription>
+        </Alert>
+      )}
+      {roles.state === "ok" && roles.gaps.length > 0 && (
+        <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            <p>Some accounts with T0 or T1 roles may be missing from the admin accounts:</p>
+            <ul className="list-disc pl-4">
+              {roles.gaps.map((gap, i) => (
+                <li key={i}>{gap}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+      {roles.state === "ok" && roles.activeOnly && (
+        <Alert>
+          <Info className="h-4 w-4" />
+          <AlertDescription>
+            This tenant has no Microsoft Entra ID P2, so eligible role assignments do not exist: admin accounts by role come from active assignments only.
+          </AlertDescription>
+        </Alert>
+      )}
       <CloudUserTable
-        users={users}
+        users={rows}
+        roles={roles}
         isLoading={isLoading}
         error={error}
-        onRetry={refetch}
+        onRetry={refreshAll}
         onDisable={disableAndPatch}
         onEnable={enableAndPatch}
         onDelete={deleteAndPatch}

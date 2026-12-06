@@ -331,14 +331,14 @@ describe("(d) admin accounts", () => {
 
   it("notes a failed eligibility read but keeps the active accounts", () => {
     const result = build({ activeRoles: ok([grant(user("a"), T0_ROLE)]), eligibleRoles: failed("500") });
-    expect(result.notes).toEqual([{ label: "Eligible role assignments", reason: "500" }]);
+    expect(result.notes).toEqual([{ label: "Eligible role assignments", reason: "500", accounts: "partial" }]);
     expect(row(result.rows, "a")).toBeDefined();
   });
 
   it("lists nothing under (d) when the active assignments cannot be read", () => {
     const result = build({ activeRoles: failed("403"), eligibleRoles: ok([grant(user("e"), T0_ROLE)]) });
     expect(result.rows).toEqual([]);
-    expect(result.notes).toEqual([{ label: "Admin accounts", reason: "403" }]);
+    expect(result.notes).toEqual([{ label: "Admin accounts", reason: "403", accounts: "unread" }]);
   });
 
   it("follows role-holding groups: members and owners protected, PIM for Groups eligibles not (decision 63)", () => {
@@ -410,11 +410,11 @@ describe("(d) admin accounts", () => {
     const unknown = build({ customRoles: ok([CUSTOM_UNKNOWN]), activeRoles: ok([grant(user("a"), "c-unknown"), grant(user("b"), "c-unknown")]) });
     expect(unknown.rows).toEqual([]);
     // Once per role, and only for a role somebody holds.
-    expect(unknown.notes).toEqual([{ label: "Custom role Blind", reason: expect.stringContaining("could not be read: 403") }]);
+    expect(unknown.notes).toEqual([{ label: "Custom role Blind", reason: expect.stringContaining("could not be read: 403"), accounts: "partial" }]);
     expect(protectionKpis(unknown).unprotectedAccounts.complete).toBe(false);
 
     const unread = build({ customRoles: failed("Throttled"), activeRoles: ok([grant(user("a"), "c-t0"), grant(user("ga"), T0_ROLE)]) });
-    expect(unread.notes).toEqual([{ label: "Custom roles", reason: expect.stringContaining("Throttled") }]);
+    expect(unread.notes).toEqual([{ label: "Custom roles", reason: expect.stringContaining("Throttled"), accounts: "partial" }]);
     // The built-in roles do not depend on that read.
     expect(unread.rows.map((r) => r.id)).toEqual(["ga"]);
   });

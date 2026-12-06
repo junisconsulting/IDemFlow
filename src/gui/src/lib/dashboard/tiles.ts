@@ -10,7 +10,7 @@
  * counted as unknown, never as 0 or as a finding.
  */
 
-import type { CloudUser } from "@/types/cloudUser";
+import type { AdminRoles, CloudUser } from "@/types/cloudUser";
 import { getAccountCategory } from "@/types/cloudUser";
 import type { AppRegistration } from "@/types/appRegistration";
 import { appTier, appTierRank } from "@/types/appRegistration";
@@ -63,6 +63,8 @@ export interface DashboardInput {
   users: Source<CloudUser[]>;
   /** The instance's admin-account UPN suffixes (its settings, which only an IDemFlow Operator may read). */
   adminAccountSuffixes: Source<readonly string[]>;
+  /** The admin accounts by their T0/T1 roles, synced holders included (ADR 0027). */
+  adminRoles: AdminRoles;
   adminRegistrations: Source<AdminRegistration[]>;
   groups: Source<EnrichedGroup[]>;
   jobs: Source<Jobs>;
@@ -242,7 +244,7 @@ export const FINDINGS: Record<FindingId, FindingInfo> = {
     level: "high",
     tile: "adminAccounts",
     verb: "Review",
-    why: "An admin account nobody uses keeps its rights, and a takeover of it goes unnoticed; Review opens the inactive admin accounts.",
+    why: "An admin account nobody uses keeps its rights, and a takeover of it goes unnoticed; Review opens the inactive admin accounts. The job Revoke Inactive Admin Account Sessions revokes the sessions of accounts with the admin name suffix only.",
   },
   inactiveT0Apps: {
     level: "high",
@@ -665,6 +667,17 @@ function t0Read(input: DashboardInput): { source: Source<T0Protection>; gaps: Ga
   };
 }
 
+/** The admin-account roles once read (ADR 0027). */
+type AdminRolesRead = Extract<AdminRoles, { state: "ok" }>;
+
+/** The admin-account roles as a source: "failed" lists no role holder at all. */
+const rolesSource = (r: AdminRoles): Source<AdminRolesRead> =>
+  r.state === "ok" ? { state: "ok", value: r } : r.state === "failed" ? { state: "failed", reason: r.reason } : { state: "loading" };
+
+/** The live admin accounts: the users list plus the role holders it leaves out (synced). */
+const adminAccountsOf = (users: readonly CloudUser[], s: readonly string[], r: AdminRolesRead) =>
+  live([...users, ...r.extraUsers]).filter((u) => getAccountCategory(u, s, r) === "Admin Account");
+
 /** The T0 accounts T0 Protection lists. */
 const t0Accounts = (p: T0Protection) => p.rows.filter((r) => r.tier === "t0" && r.kind === "user");
 
@@ -734,8 +747,11 @@ export function buildRows(input: DashboardInput): Row[] {
   /** An admin-account row once the naming is read. */
   const adminRow = (base: MetricBase, build: (suffixes: readonly string[]) => Metric) =>
     from(suffixes, undefined, base, build);
-  const adminUsers = (users: CloudUser[], s: readonly string[]) =>
-    live(users).filter((u) => getAccountCategory(u, s) === "Admin Account");
+  // ADR 0027: the role holders too. A role read that listed no account makes the
+  // row unknown; one that may miss some holders makes it a lower bound.
+  const roles = rolesSource(input.adminRoles);
+  const withRoles = (base: MetricBase, build: (roles: AdminRolesRead) => Metric) => from(roles, "t0", base, build);
+  const roleGaps = (r: AdminRolesRead): Gap[] => r.gaps.map((reason) => ({ reason }));
 
   const t0UnprotectedBase = { id: "t0Unprotected", label: "T0 accounts without protection", link: "/tiering/protection", retry: "t0" as const };
   const expiredBase = { id: "expiredCredentials", label: "Apps with expired credentials", link: "/app-registrations?credentials=expired", retry: "apps" as const };
@@ -799,20 +815,26 @@ export function buildRows(input: DashboardInput): Row[] {
       from(input.users, "users", passkeyBase, (users) =>
         from(input.adminRegistrations, "authMethods", { ...passkeyBase, retry: "authMethods" }, (regs) => {
           const byUpn = new Map(regs.map((r) => [r.userPrincipalName.toLowerCase(), r]));
-          return judge({ ...passkeyBase, retry: "authMethods" }, adminUsers(users, s).filter((u) => u.userStatus === "enabled"), (u) => {
-            const reg = byUpn.get(u.userPrincipalName.toLowerCase());
-            if (!reg) return { unknown: "The registration report holds no row for some admin accounts yet." };
-            return reg.methodsRegistered.includes(DEVICE_BOUND_PASSKEY)
-              ? false
-              : { id: u.id, name: u.displayName || u.userPrincipalName, rank: 0 };
-          });
+          return withRoles(passkeyBase, (r) =>
+            judge({ ...passkeyBase, retry: "authMethods" }, adminAccountsOf(users, s, r).filter((u) => u.userStatus === "enabled"), (u) => {
+              const reg = byUpn.get(u.userPrincipalName.toLowerCase());
+              if (!reg) return { unknown: "The registration report holds no row for some admin accounts yet." };
+              return reg.methodsRegistered.includes(DEVICE_BOUND_PASSKEY)
+                ? false
+                : { id: u.id, name: u.displayName || u.userPrincipalName, rank: 0 };
+            }, roleGaps(r))
+          );
         })
       )
     ),
     withThreshold(jobs, "inactiveAdmins", { id: "inactiveAdmins", label: "Inactive admin accounts", retry: "users" },
       (d) => `/users?type=admin&signin=inactive:${d}&status=enabled`, moreThan,
       (base, t) =>
-        adminRow(base, (s) => from(input.users, "users", base, (users) => judge(base, adminUsers(users, s), (u) => inactiveVerdict(u, t.days, now))))
+        adminRow(base, (s) =>
+          from(input.users, "users", base, (users) =>
+            withRoles(base, (r) => judge(base, adminAccountsOf(users, s, r), (u) => inactiveVerdict(u, t.days, now), roleGaps(r)))
+          )
+        )
     ),
     inactiveApps("inactiveT0Apps", "Inactive apps with T0 permissions", "t0", true),
     soonRows ? expiringSoon("t0CredentialsExpiringSoon", "Apps with T0 permissions and credentials expiring soon", "t0", true) : null,
@@ -1007,12 +1029,18 @@ const plural = (count: number, singular: string) => `${count} ${singular}${count
 function contextLines(input: DashboardInput): Partial<Record<StatusTileId, string>> {
   const t0 = t0Read(input).source;
   const { users, adminAccountSuffixes: suffixes } = input;
+  const roles = rolesSource(input.adminRoles);
+  // Decision 22 of admin-account-detection: enabled accounts only; "+" when role holders may be missing.
+  const admins =
+    users.state === "ok" && suffixes.state === "ok" && roles.state === "ok"
+      ? adminAccountsOf(users.value, suffixes.value, roles.value).filter((u) => u.userStatus === "enabled").length
+      : undefined;
   return {
     tier0: t0.state === "ok" ? plural(t0Accounts(t0.value).length, "T0 account") : undefined,
     adminAccounts:
-      users.state === "ok" && suffixes.state === "ok"
-        ? plural(live(users.value).filter((u) => getAccountCategory(u, suffixes.value) === "Admin Account").length, "admin account")
-        : undefined,
+      admins === undefined || roles.state !== "ok"
+        ? undefined
+        : `${admins}${roles.value.gaps.length > 0 ? "+" : ""} admin account${admins === 1 ? "" : "s"}`,
   };
 }
 

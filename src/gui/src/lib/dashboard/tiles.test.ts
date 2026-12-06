@@ -121,6 +121,7 @@ function input(overrides: Partial<DashboardInput> = {}): DashboardInput {
     enterpriseApps: { state: "ok", value: [] },
     users: { state: "ok", value: [] },
     adminAccountSuffixes: { state: "ok", value: ["_eadm"] },
+    adminRoles: { state: "ok", reasons: new Map(), gaps: [], activeOnly: false, extraUsers: [] },
     adminRegistrations: { state: "ok", value: [] },
     groups: { state: "ok", value: [] },
     jobs: { state: "ok", value: { automations: [], templates: [] } },
@@ -422,7 +423,48 @@ describe("admin-account rows (ui-refocus decision 14)", () => {
     expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ count: 1, link: "/users?type=admin" });
     // a: latest sign-in 20 days ago > 14; b never signed in; c disabled
     expect(rowOf(read, "inactiveAdmins")).toMatchObject({ count: 1, threshold: "> 14 days", link: "/users?type=admin&signin=inactive:14&status=enabled" });
-    expect(tileOf(read, "adminAccounts")).toMatchObject({ level: "high", count: 2, context: "3 admin accounts" });
+    // admin-account-detection decision 22: the disabled c is not counted
+    expect(tileOf(read, "adminAccounts")).toMatchObject({ level: "high", count: 2, context: "2 admin accounts" });
+  });
+
+  // ADR 0027: a T0/T1 role makes an admin account, a synced holder included
+  it("counts office and synced accounts with a T0/T1 role like suffix accounts", () => {
+    const users = [
+      user({ id: "o", userPrincipalName: "office@contoso.com", signInActivity: { lastSignInDateTime: ago(30), lastNonInteractiveSignInDateTime: null } }),
+      user({ id: "m", userPrincipalName: "member@contoso.com" }),
+    ];
+    const synced = user({ id: "s", userPrincipalName: "synced@contoso.com", synced: true });
+    const adminRoles = {
+      state: "ok" as const,
+      reasons: new Map([["o", ["T0 role Global Administrator (eligible)"]], ["s", ["T1 role User Administrator (active)"]]]),
+      gaps: [],
+      activeOnly: false,
+      extraUsers: [synced],
+    };
+    const registrations = [{ userPrincipalName: "office@contoso.com", methodsRegistered: ["passKeyDeviceBound"] }, { userPrincipalName: "synced@contoso.com", methodsRegistered: [] }];
+    const read = input({ users: { state: "ok", value: users }, adminRoles, adminRegistrations: { state: "ok", value: registrations } });
+    expect(rowOf(read, "adminsWithoutPasskey")).toMatchObject({ count: 1 });
+    expect(rowOf(read, "inactiveAdmins")).toMatchObject({ count: 1 });
+    expect(tileOf(read, "adminAccounts")).toMatchObject({ context: "2 admin accounts" });
+    // The synced holder joins the admin rows only
+    expect(rowOf(read, "neverSignedIn")).toMatchObject({ count: 0 });
+  });
+
+  it("shows the admin rows as unknown when the role read listed nobody, and as a lower bound when it may miss some", () => {
+    const failed = input({ adminRoles: { state: "failed", reason: "Admin accounts: 403" } });
+    expect(rowOf(failed, "inactiveAdmins")).toMatchObject({ state: "failed", reason: "T0 Protection: Admin accounts: 403", retry: "t0" });
+    expect(rowOf(failed, "adminsWithoutPasskey")).toMatchObject({ state: "failed", retry: "t0" });
+    expect(tileOf(failed, "adminAccounts").context).toBeUndefined();
+
+    const users = [user({ id: "a", userPrincipalName: "a_eadm@contoso.com", signInActivity: { lastSignInDateTime: ago(30), lastNonInteractiveSignInDateTime: null } })];
+    const partial = input({
+      users: { state: "ok", value: users },
+      adminRoles: { state: "ok", reasons: new Map(), gaps: ["The members of grp-x: 500"], activeOnly: false, extraUsers: [] },
+    });
+    expect(rowOf(partial, "inactiveAdmins")).toMatchObject({ state: "ok", count: 1, gaps: [{ reason: "The members of grp-x: 500" }] });
+    expect(tileOf(partial, "adminAccounts").context).toBe("1+ admin account");
+
+    expect(rowOf(input({ adminRoles: { state: "loading" } }), "inactiveAdmins").state).toBe("loading");
   });
 
   it("counts an enabled admin account the report holds no row for as unknown, never as without a passkey", () => {

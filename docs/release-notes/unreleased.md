@@ -1,2 +1,5 @@
+## Changed
+- **Accounts with a T0 or T1 Entra role now count as admin accounts, whatever their name.** Until now only the admin suffix (`_admin`) made an admin account, so a tenant whose admins work on their office accounts, protected by PIM and Conditional Access, showed none. The Users list's *Admin accounts* tab, its new *Admin because* column and the start page's admin-account rows now take every account T0 Protection lists, active or eligible, directly or through a group; synced office accounts appear too, marked *Synced* and read only. An account with the suffix but no role still counts. The tile's number counts enabled accounts only. The job *Revoke Inactive Admin Account Sessions* still finds accounts by the suffix.
+
 ## Fixed
 - **Role Assignments no longer tells you to make a service principal's role eligible in PIM.** PIM offers eligible assignments to users, groups and agent identities only, so the tooltip on a service principal's *Permanent* badge now says to keep its role as small as possible instead.

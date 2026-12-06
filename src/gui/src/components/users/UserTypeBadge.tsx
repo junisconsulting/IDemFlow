@@ -17,7 +17,7 @@ export function UserTypeBadge({ category }: { category: AccountCategory }) {
       className={`text-xs ${categoryStyles[category]}`}
       title={
         category === "Unknown"
-          ? "This instance's admin-account naming has not been read, so admin accounts cannot be told apart from members."
+          ? "Not known yet: the admin-account naming or who holds a T0 or T1 role has not been read, so admin accounts cannot be told apart from the rest."
           : undefined
       }
     >

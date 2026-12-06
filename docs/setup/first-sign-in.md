@@ -16,7 +16,7 @@ UI.
 | **Notifications & Communication → Sending** | Backend auth mode: `delegated` (no credentials, manual runs only), `managed-identity` or `app-registration` (unattended scheduler possible), or `none` | `none` = notifications and automations are off |
 | **Notifications & Communication → Sending / Content** | Notification mailbox (Sending); team name, IT-service contacts (Content) | Mails are unsigned and carry no contact block |
 | **Notifications & Communication → Appearance / Content** | Mail branding (logo, colours) and the mail templates | Shipped defaults are used |
-| **Governance** | Admin-account UPN suffixes, external-account prefix, TAP lifetime | Admin-account creation and detection fall back to defaults |
+| **Governance** | Admin-account UPN suffixes, external-account prefix, TAP lifetime | Admin-account creation and recognition by suffix fall back to defaults; accounts with a T0 or T1 role still count as admin accounts |
 | **Governance** | App-registration governance switches (purpose, owner, description, required tags) | No governance is enforced on new app registrations |
 | **Notifications & Communication → Dry Run** | **Scheduler master switch** — off by default | Automations run only when someone clicks Run Now. Configuring backend credentials never arms the scheduler by itself. |
 

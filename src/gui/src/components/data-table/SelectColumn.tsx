@@ -52,6 +52,7 @@ export function createSelectColumn<TData>(getLabel: (row: TData) => string): Col
     cell: ({ row }) => (
       <Checkbox
         checked={row.getIsSelected()}
+        disabled={!row.getCanSelect()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
         onClick={(e) => e.stopPropagation()}
         aria-label={`Select ${getLabel(row.original)}`}

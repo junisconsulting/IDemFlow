@@ -186,10 +186,11 @@ export function NamingConventionsCard() {
               </Label>
               <p className="text-xs text-muted-foreground max-w-2xl">
                 One or more suffixes appended to the UPN local part. The{" "}
-                <strong>first entry</strong> is used when creating new admin
-                accounts; <strong>all entries</strong> are used for detection,
-                so you can migrate from a legacy suffix without losing
-                visibility of existing accounts.
+                <strong>first entry</strong> names new admin accounts;{" "}
+                <strong>all entries</strong> recognise admin accounts before
+                they hold a role, so you can migrate from a legacy suffix
+                without losing sight of existing accounts. Accounts with a T0
+                or T1 role count as admin accounts whatever their name.
               </p>
             </div>
           </div>
@@ -340,7 +341,7 @@ function AdminAccountPreview({ suffixes, counts, total, isLoading, error }: Prev
           <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
         ) : (
           <span className="font-mono text-foreground">
-            {total === null ? "—" : `${total} admin account${total === 1 ? "" : "s"}`}
+            {total === null ? "—" : `${total} account${total === 1 ? "" : "s"} with ${suffixes.length === 1 ? "this suffix" : "these suffixes"}`}
           </span>
         )}
       </div>

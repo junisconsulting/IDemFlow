@@ -9,6 +9,7 @@ import type { CloudUser, SponsorInfo, UserStatus } from "@/types/cloudUser";
 import type { ManagerInfo } from "@/types/adminAccountUser";
 import type { GraphPagedResponse } from "@/types/graph";
 import { graphBatch } from "@/lib/graph/graphBatch";
+import { fetchAllPages } from "@/lib/graphHelpers";
 import { useBackgroundEnrichment } from "@/hooks/useBackgroundEnrichment";
 import { notifyGraphRefusal } from "@/lib/graphErrorToast";
 
@@ -31,6 +32,8 @@ interface GraphCloudUser {
   jobTitle: string | null;
   department: string | null;
   mail: string | null;
+  /** Read only for the role holders outside the cloud-only list (fetchRoleHolders). */
+  onPremisesSyncEnabled?: boolean | null;
 }
 
 /**
@@ -254,6 +257,52 @@ async function fetchUsersById(
   return raw.map((u) =>
     fillRelations(toCloudUser(u), relations?.get(u.id) ?? { relationsSettled: true })
   );
+}
+
+/**
+ * The T0/T1 role holders the cloud-only list leaves out (synced accounts),
+ * read with the list's fields and sign-in activity, so the admin-account
+ * views judge them like every other row (ADR 0027). A list read filtered by
+ * id, 15 ids a request (Graph's `in` limit), keeps the requests that select
+ * `signInActivity`, which Graph throttles hard, to a handful. When that read
+ * fails, read again without sign-in activity, as fetchCloudUsers does (a
+ * tenant without P1 refuses it). An id that no longer exists is not returned.
+ */
+export async function fetchRoleHolders(graphFetch: GraphFetchFn, ids: readonly string[]): Promise<CloudUser[]> {
+  const select =
+    "id,displayName,userPrincipalName,givenName,surname,accountEnabled," +
+    "userType,createdDateTime,signInActivity,externalUserState," +
+    "companyName,jobTitle,department,mail,onPremisesSyncEnabled";
+  const read = async (fields: string, scopes: string[]) => {
+    const users: GraphCloudUser[] = [];
+    for (let i = 0; i < ids.length; i += 15) {
+      const filter = `id in (${ids.slice(i, i + 15).map((id) => `'${id}'`).join(",")})`;
+      users.push(...(await fetchAllPages<GraphCloudUser>(graphFetch, `/users?$filter=${filter}&$select=${fields}`, scopes)));
+    }
+    return users;
+  };
+  let withSignIn = true;
+  let raw: GraphCloudUser[];
+  try {
+    raw = await read(select, CLOUD_USERS_READ_SCOPES);
+  } catch (err) {
+    notifyGraphRefusal(err);
+    withSignIn = false;
+    raw = await read(select.replace(",signInActivity", ""), ADMIN_ACCOUNT_READ_SCOPES);
+  }
+
+  const guests = new Set(raw.filter((u) => u.userType === "Guest").map((u) => u.id));
+  let relations: Map<string, UserRelationsPatch> | undefined;
+  try {
+    relations = await enrichUsers(graphFetch, raw.map((u) => u.id), (id) => guests.has(id));
+  } catch (err) {
+    notifyGraphRefusal(err);
+  }
+  return raw.map((u) => ({
+    ...fillRelations(toCloudUser(u), relations?.get(u.id) ?? { relationsSettled: true }),
+    signInActivity: withSignIn ? (u.signInActivity ?? null) : undefined,
+    synced: u.onPremisesSyncEnabled === true,
+  }));
 }
 
 /** Core fetch logic extracted for use with TanStack Query (exported for its unit test) */

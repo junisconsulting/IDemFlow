@@ -4,7 +4,7 @@ import type { GraphFetchFn } from "@/lib/graphHelpers";
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
-const { fetchCloudUsers, enrichUsers } = await import("@/hooks/useCloudUsers");
+const { fetchCloudUsers, enrichUsers, fetchRoleHolders } = await import("@/hooks/useCloudUsers");
 const { GraphApiError } = await import("@/lib/errors");
 
 const base = {
@@ -91,5 +91,49 @@ describe("enrichUsers without managers", () => {
     expect(urls.some((u) => u.includes("/manager"))).toBe(false);
     expect(patches.get("ok")).toEqual({ manager: undefined, sponsors: [{ id: "s1", displayName: "Sponsor" }], relationsSettled: undefined });
     expect(patches.get("bad")).toEqual({ manager: undefined, sponsors: undefined, relationsSettled: true });
+  });
+});
+
+/**
+ * A tenant answering the id-filtered user list (the synced holder "s"; "gone"
+ * no longer exists) and, in `$batch`, no manager for anyone; with
+ * `refuseSignIn`, a list read selecting signInActivity answers 403, as a
+ * tenant without P1 does. Records every list URL.
+ */
+function holderTenant(refuseSignIn: boolean, urls: string[] = []): GraphFetchFn {
+  return vi.fn(async (url: string, options?: { body?: string }) => {
+    if (url.startsWith("/users?")) {
+      urls.push(url);
+      if (refuseSignIn && url.includes("signInActivity"))
+        throw new GraphApiError(403, { error: { code: "Authentication_RequestFromNonPremiumTenantOrB2CTenant", message: "no premium" } });
+      const ids = [...decodeURIComponent(url).matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((id) => id !== "gone");
+      return page(ids.map((id) => ({ ...base, id, onPremisesSyncEnabled: true, ...(url.includes("signInActivity") ? { signInActivity: SIGNED_IN } : {}) })));
+    }
+    const { requests } = JSON.parse(options?.body ?? "{}") as { requests: { id: string }[] };
+    return new Response(JSON.stringify({ responses: requests.map(({ id }) => ({ id, status: 404, body: {} })) }));
+  }) as unknown as GraphFetchFn;
+}
+
+// admin-account-detection decision 18: synced role holders, read by id
+describe("fetchRoleHolders", () => {
+  beforeEach(() => toastError.mockClear());
+
+  it("reads the holders with sign-in activity, marks them synced and leaves a deleted id out", async () => {
+    const users = await fetchRoleHolders(holderTenant(false), ["s", "gone"]);
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ id: "s", synced: true, signInActivity: SIGNED_IN, manager: null, relationsSettled: true });
+  });
+
+  it("reads again without sign-in activity when the tenant refuses it, leaving it unknown, never none", async () => {
+    const users = await fetchRoleHolders(holderTenant(true), ["s"]);
+    expect(users[0].signInActivity).toBeUndefined();
+    expect(users[0].synced).toBe(true);
+  });
+
+  it("asks for 15 ids a request, so the throttled sign-in reads stay few", async () => {
+    const urls: string[] = [];
+    const ids = Array.from({ length: 31 }, (_, i) => `u${i}`);
+    expect(await fetchRoleHolders(holderTenant(false, urls), ids)).toHaveLength(31);
+    expect(urls).toHaveLength(3);
   });
 });

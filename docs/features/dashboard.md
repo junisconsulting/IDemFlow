@@ -34,7 +34,7 @@ writes nothing: every button opens a list.
 | High | Configuration drift: the checks of the home tenant that drift in the last scheduled Baseline Drift Report, severity first, with "since" and "checked" | **Review** → Drift Overview | none |
 | High | New T0 holders: holders of a T0 right the T0 Rights Watch found in the last 7 days, newest first, as "<holder> · <right> · <path>" | **Review** → T0 Protection | Tier 0 |
 | High | Enabled admin accounts without a device-bound passkey (`passKeyDeviceBound`) in Microsoft's authentication-method registration report | **Set up passkey** → Users, Admin accounts tab | Admin accounts |
-| High | Inactive admin accounts: enabled, the later of interactive and non-interactive sign-in more than N days back; never signed in does not count | **Review** → Users, `type=admin`, `signin=inactive:N`, `status=enabled` | Admin accounts |
+| High | Inactive admin accounts: enabled, the later of interactive and non-interactive sign-in more than N days back; never signed in does not count. The job *Revoke Inactive Admin Account Sessions* revokes the sessions of accounts with the admin suffix only | **Review** → Users, `type=admin`, `signin=inactive:N`, `status=enabled` | Admin accounts |
 | High | Inactive apps with T0 application permissions | **Review** → App Registrations, `usage=inactive:N`, `tier=t0` | Unused |
 | High | Apps with T0 application permissions whose soonest credential expires in 8 to N days | **Renew** → App Registrations, `credentials=expiring:N`, `tier=t0` | Expiring |
 | Clean up | Inactive apps: app registrations, disabled ones included, with no sign-in for more than N days, or none ever and created more than N days ago | **Review** → App Registrations, `usage=inactive:N` | Unused |
@@ -114,7 +114,9 @@ and one number with that level ("1 critical", "21 clean up"). The number counts
 distinct objects, not rows: a guest in three Unused rows counts once. When a level above
 that number is not fully checked, the tile says so beside it. Otherwise it reads **All
 good** (green) or **Not fully checked** (grey). Tier 0 adds the number of T0 accounts,
-Admin accounts the number of admin accounts. A stripe on top carries the same colour.
+Admin accounts the number of enabled admin accounts. An admin account is one with a T0 or
+T1 Entra role, as T0 Protection lists it, synced accounts included, or one whose sign-in
+name carries the admin suffix ([Admin accounts](admin-accounts.md#which-accounts-count)). A stripe on top carries the same colour.
 A click opens the tile's list. When the number spans several rows, for example app
 registrations and groups without owners, the tile lists those rows with their counts
 instead, each opening its own list; their counts can add up to more than the tile's
@@ -193,9 +195,11 @@ managers, sponsors for guests only, owners of groups without their member counts
 sign-in activity of enterprise apps. Permission Watch findings do not appear,
 except a failed run of its job.
 
-The passkey read starts once the users list has classified the admin accounts: one
-request per enabled admin account, 20 to a batch. When the users cannot be read, the
-passkey row shows the users' reason instead.
+The passkey read starts once the users list and the role holders have classified the
+admin accounts: one request per enabled admin account, 20 to a batch. When the users
+cannot be read, the passkey row shows the users' reason instead. When the role read
+lists no account, the admin-account rows show T0 Protection's reason; when it may miss
+some holders, their numbers are a lower bound.
 
 **Refresh** and **Try again** reload every source that is not still loading; a read
 that is still running is left to finish, never restarted. The header shows *as of* the
@@ -207,6 +211,7 @@ polls.
 | Source | Rows | Delegated permission | Also needs |
 | --- | --- | --- | --- |
 | Users | users, guests, admin accounts | `User.Read.All` | — |
+| Role holders (T0 Protection's directory read, no Azure) | admin accounts by role | as on [T0 Protection](tiering.md#t0-protection) | as there |
 | Users' sign-in activity | never signed in, inactive guests, inactive admin accounts | `AuditLog.Read.All` | Entra ID P1/P2 and Reports Reader, Security Reader or Global Reader |
 | App registrations, enterprise apps and their granted permissions | every app row | `Application.Read.All`, `Directory.Read.All` | — |
 | Apps' last use | inactive apps | `Reports.Read.All`, `AuditLog.Read.All` | Reports Reader, Security Reader or Global Reader |
@@ -237,4 +242,4 @@ polls.
 - **A refused list read** shows in the notice and also as the app's refusal message.
 - **The admin-account rows need the instance's settings** for the admin-account naming,
   which only an IDemFlow Operator may read; without them the notice names the backend's
-  sentence.
+  sentence. They also need T0 Protection's role read; without it they show its reason.
