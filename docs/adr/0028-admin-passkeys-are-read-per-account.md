@@ -7,7 +7,8 @@ The start page's passkey check read Microsoft's authentication-method registrati
 tenant without it the check could not run at all, although passkeys themselves need no licence.
 IDemFlow now reads each admin account's methods directly
 (`/users/{id}/authentication/methods`, delegated `UserAuthenticationMethod.Read.All`), which
-Microsoft documents without a licence requirement, in every tenant. Any passkey counts, synced
+Microsoft documents without a licence requirement, in every tenant (it answered in a tenant
+without P1/P2, seen live 2026-12-06). Any passkey counts, synced
 ones included, because tenants allow those on purpose; the Admin accounts tab shows whether it is
 device-bound or synced by its `passkeyType`, and Windows Hello for Business counts as a
 device-bound one.

@@ -7,7 +7,7 @@ paths:
 
 - Admin accounts' passkeys come from `GET /users/{id}/authentication/methods` per account (ADR 0028), never from
   `/reports/authenticationMethods/userRegistrationDetails`: the report needs Entra ID P1/P2, the per-account read
-  documents no licence. Delegated `UserAuthenticationMethod.Read.All` plus Global Reader, Privileged Authentication
+  documents no licence and answered in a tenant without P1/P2 (seen live 2026-12-06). Delegated `UserAuthenticationMethod.Read.All` plus Global Reader, Privileged Authentication
   Administrator or Global Administrator; an Authentication Administrator cannot read an admin's methods (documented;
   only Global Administrator verified live).
 - Its FIDO2 entries carry the same fields as `/fido2Methods` (`passkeyType`, `model`, `aaGuid`, `attestationLevel`,
