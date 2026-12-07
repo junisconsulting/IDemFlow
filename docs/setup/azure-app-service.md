@@ -287,6 +287,8 @@ Then re-run `Initialize-IdemFlowBackendIdentity.ps1` too, as after every update
   new container starts, the old one keeps running beside it for a moment: a job due
   in that minute can run in both, sending its mail twice, and a job still running is
   recorded as *Run interrupted* by the new container, while the old one may still finish it.
+  In that moment a container can also read a settings file as missing and save over it, so
+  export the settings before every update (Settings → Export).
 - **Rollback:** with `-Version` the script runs that release instead, an older one
   included. Export the settings first (Settings → Export), as an older release drops the
   settings it does not know the next time Settings is saved.
