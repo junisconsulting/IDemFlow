@@ -1,4 +1,5 @@
 import { Header } from "@/components/layout/Header";
+import { PauseBanner } from "@/components/layout/PauseBanner";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { useRedirectFailureToast } from "@/lib/redirectFailure";
@@ -13,6 +14,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <PauseBanner className="mb-6" />
           {children}
         </main>
       </div>

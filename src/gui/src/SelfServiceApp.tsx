@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AppAttestationPage } from "@/pages/AppAttestationPage";
 
@@ -26,12 +27,15 @@ export default function SelfServiceApp() {
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthGuard>
-            <Routes>
-              <Route path="/me/apps" element={<AppAttestationPage />} />
-              <Route path="*" element={<Navigate to="/me/apps" replace />} />
-            </Routes>
-          </AuthGuard>
+          {/* The answer buttons say why they are held (DisabledReason) */}
+          <TooltipProvider>
+            <AuthGuard>
+              <Routes>
+                <Route path="/me/apps" element={<AppAttestationPage />} />
+                <Route path="*" element={<Navigate to="/me/apps" replace />} />
+              </Routes>
+            </AuthGuard>
+          </TooltipProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </BrowserRouter>

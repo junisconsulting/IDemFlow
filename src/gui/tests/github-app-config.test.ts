@@ -40,7 +40,7 @@ function pem(type: "rsa" | "ec"): string {
 /** The key body without its armour, to find it in a response or file in any line form. */
 const body = (key: string) => key.split("\n")[1];
 
-/** Start server.cjs on a fresh DATA_DIR with these env overrides; resolve once it listens. */
+/** Start server.cjs on a fresh DATA_DIR with these env overrides; resolve once it is ready. */
 async function boot(env: NodeJS.ProcessEnv) {
   const dataDir = mkdtempSync(path.join(tmpdir(), "idemflow-github-app-"));
   const child = spawn(process.execPath, [SERVER], {
@@ -65,8 +65,9 @@ async function boot(env: NodeJS.ProcessEnv) {
   const port = await new Promise<string>((resolve, reject) => {
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
-      const listening = /listening on .*, port (\d+)\n/.exec(stdout);
-      if (listening) resolve(listening[1]);
+      // The "ready" line, not the listening one: the boot wait is over and the boot writes are done (decision 35).
+      const ready = /listening on .*, port (\d+)\n[\s\S]*\[IDemFlow\] ready/.exec(stdout);
+      if (ready) resolve(ready[1]);
     });
     child.on("exit", (code) => reject(new Error(`backend exited with ${code}`)));
   });

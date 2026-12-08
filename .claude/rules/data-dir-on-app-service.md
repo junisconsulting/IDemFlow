@@ -3,6 +3,7 @@ paths:
   - "src/gui/store.cjs"
   - "src/gui/server.cjs"
   - "src/gui/automation-engine.cjs"
+  - "src/gui/instance-guard.cjs"
   - "scripts/Deploy-IdemFlowWebApp.ps1"
   - "docs/setup/azure-app-service.md"
 ---
@@ -14,4 +15,6 @@ paths:
   exclusive create (`wx`) never admitted two winners, but the run had no real contention, so that proves nothing.
 - So no store works across two processes on `/home`: `readJsonOr` turns that ENOENT into its fallback, and a
   store that writes its fallback (`readAutomations` seeds an empty file) overwrites the real data. No file lock and
-  no lockless read on the share; IDemFlow runs as one instance (ADR 0029, backlog B61).
+  no lockless read on the share; IDemFlow runs as one instance (ADR 0029). A second process on the
+  same `DATA_DIR` makes IDemFlow pause jobs and saving (heartbeat files in `DATA_DIR/instances/`,
+  `instance-guard.cjs`), so a store must never be read or written past that pause check.

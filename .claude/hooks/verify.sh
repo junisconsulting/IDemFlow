@@ -134,10 +134,11 @@ if has '^src/gui/[^/]*\.cjs$' && command -v curl >/dev/null 2>&1; then
   PID=$!
   trap 'kill "$PID" 2>/dev/null' EXIT
 
+  # Probe after the "ready" line: until the boot wait ends a store read answers 503 (ADR 0029).
   BOOTPORT=""
   for _ in $(seq 30); do
     BOOTPORT="$(sed -n 's/.*Server listening on .*, port \([0-9][0-9]*\).*/\1/p' "$LOG" | head -n 1)"
-    [ -n "$BOOTPORT" ] && break
+    [ -n "$BOOTPORT" ] && grep -q '^\[IDemFlow\] ready' "$LOG" && break
     kill -0 "$PID" 2>/dev/null || break
     sleep 0.5
   done

@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { AlertCircle, Check, Loader2, X } from "lucide-react";
 
 import { LoginButton } from "@/components/auth/LoginButton";
+import { PauseBanner } from "@/components/layout/PauseBanner";
+import { DisabledReason } from "@/components/shared/DisabledReason";
 import { STATUS_UI, formatDay } from "@/components/automations/AppAttestationCampaignTab";
 import {
   AlertDialog,
@@ -25,8 +27,10 @@ import { CLOUDS } from "@/config/clouds";
 import { PRODUCT } from "@/config/vendor";
 import { homeTenantFallback } from "@/contexts/TenantContext";
 import { useHomeAccount } from "@/hooks/useHomeAccount";
+import { useInstancePause } from "@/hooks/useInstancePause";
 import { postAttestationAnswer, useMyAttestations } from "@/hooks/useMyAttestations";
 import { formatDate } from "@/lib/dateUtils";
+import { SAVE_PAUSED_SENTENCE } from "@/lib/instancePause";
 import { getErrorMessage, isPermissionError } from "@/lib/errors";
 import { executeGraphFetch } from "@/lib/graph/executeGraphFetch";
 import { useRedirectFailureToast } from "@/lib/redirectFailure";
@@ -60,6 +64,8 @@ export function AppAttestationPage() {
   const { instance } = useMsal();
   const account = useHomeAccount();
   const { data, error, refetch } = useMyAttestations();
+  // While the backend is paused it refuses every answer, so both buttons are held (spec decision 26).
+  const pauseReason = useInstancePause().pausedSince ? SAVE_PAUSED_SENTENCE : null;
   // One answer at a time: it also keeps a click from racing the re-read.
   const [pending, setPending] = useState<{ key: string; answer: AttestationAnswerValue } | null>(null);
   // The "Not needed" question: the app, and its live state in Entra read when
@@ -175,6 +181,8 @@ export function AppAttestationPage() {
           </p>
         </div>
 
+        <PauseBanner />
+
         {error && (
           <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-6 dark:border-red-800 dark:bg-red-900/20">
             <p className="flex items-center gap-2 font-semibold text-red-900 dark:text-red-200">
@@ -249,26 +257,30 @@ export function AppAttestationPage() {
                       )}
                     </div>
                     <div className="flex shrink-0 gap-2">
-                      <Button
-                        size="sm"
-                        variant={current === "kept" ? "default" : "outline"}
-                        aria-pressed={current === "kept"}
-                        disabled={pending !== null || current === "kept"}
-                        onClick={() => void submit({ automationId: campaign.automationId, app }, "kept")}
-                      >
-                        {pending?.key === key && pending.answer === "kept" ? <Loader2 className="animate-spin" /> : <Check />}
-                        Still needed
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={current === "not-needed" ? "destructive" : "outline"}
-                        aria-pressed={current === "not-needed"}
-                        disabled={pending !== null || current === "not-needed"}
-                        onClick={() => askNotNeeded({ automationId: campaign.automationId, app })}
-                      >
-                        {pending?.key === key && pending.answer === "not-needed" ? <Loader2 className="animate-spin" /> : <X />}
-                        Not needed
-                      </Button>
+                      <DisabledReason reason={pauseReason}>
+                        <Button
+                          size="sm"
+                          variant={current === "kept" ? "default" : "outline"}
+                          aria-pressed={current === "kept"}
+                          disabled={pending !== null || current === "kept" || pauseReason !== null}
+                          onClick={() => void submit({ automationId: campaign.automationId, app }, "kept")}
+                        >
+                          {pending?.key === key && pending.answer === "kept" ? <Loader2 className="animate-spin" /> : <Check />}
+                          Still needed
+                        </Button>
+                      </DisabledReason>
+                      <DisabledReason reason={pauseReason}>
+                        <Button
+                          size="sm"
+                          variant={current === "not-needed" ? "destructive" : "outline"}
+                          aria-pressed={current === "not-needed"}
+                          disabled={pending !== null || current === "not-needed" || pauseReason !== null}
+                          onClick={() => askNotNeeded({ automationId: campaign.automationId, app })}
+                        >
+                          {pending?.key === key && pending.answer === "not-needed" ? <Loader2 className="animate-spin" /> : <X />}
+                          Not needed
+                        </Button>
+                      </DisabledReason>
                     </div>
                   </CardContent>
                 </Card>

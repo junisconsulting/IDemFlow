@@ -193,7 +193,8 @@ app owner must reach IDemFlow to answer, so the reverse proxy or firewall in fro
 it cannot be limited to your admins. The backend's own sign-in and role checks then
 protect the instance's data:
 
-- **Open, no sign-in:** `GET /api/health` (status and a timestamp, the liveness
+- **Open, no sign-in:** `GET /api/health` (status, the running version, when the
+  process started, a timestamp and since when IDemFlow is paused, if it is; the liveness
   probe), `GET /api/branding` — the logo, team name and colours the sign-in screen
   shows before anyone has signed in, and nothing else — and `GET /api/auth-config`: the
   tenant id and the client ids of IDemFlow and *IDemFlow Self-Service*, which the

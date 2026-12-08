@@ -159,6 +159,10 @@ holds it.
   a second message names its outcome with a link to the history.
 - **A run a restart cut off** gets a failed row in the history, *Interrupted by an
   IDemFlow restart during <step>, started <time>*, and *Last Run* shows the restart.
+- **While IDemFlow runs more than once on its data directory** (for a moment during an
+  update, or on a plan scaled out to several instances) it pauses: no job starts, *Run Now*
+  is refused with a sentence that says why, and a banner on every page says since when. A
+  job that fell due meanwhile runs once afterwards; a run already going finishes.
 
 ## T0 Rights Watch and custom roles
 

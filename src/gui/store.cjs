@@ -9,10 +9,26 @@
 
 const fs = require("fs");
 
+// While another process shares DATA_DIR, a file can read as missing during its rename: then a
+// read must fail instead of handing out defaults a save would write back (ADR 0029, decision 28).
+// The instance guard installs the check when the server listens; it returns the error to throw.
+let readRefusal = () => null;
+
+/** Installs the check every store read consults when its file is missing or unparseable. */
+function setReadRefusal(check) {
+  readRefusal = check;
+}
+
+/** Throws while a missing or unparseable store must not read as empty (a paused process). */
+function refuseMissingStore() {
+  const err = readRefusal();
+  if (err) throw err;
+}
+
 /**
  * Read and parse a JSON state file. Returns `fallback` when the file is
  * missing or unparseable — the caller decides what an empty store looks
- * like (seed defaults, empty shape, null).
+ * like (seed defaults, empty shape, null) — except while paused, when it throws.
  */
 function readJsonOr(filePath, fallback) {
   try {
@@ -22,6 +38,7 @@ function readJsonOr(filePath, fallback) {
   } catch {
     // Corrupted file — the caller's fallback applies.
   }
+  refuseMissingStore();
   return fallback;
 }
 
@@ -47,4 +64,4 @@ function writeJsonAtomic(filePath, data) {
   }
 }
 
-module.exports = { readJsonOr, writeJsonAtomic };
+module.exports = { readJsonOr, writeJsonAtomic, setReadRefusal, refuseMissingStore };

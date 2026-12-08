@@ -156,7 +156,7 @@ is, with a warning: Azure allows no second assignment of that role there.
 | Setting | Value | Why |
 | --- | --- | --- |
 | Image | `ghcr.io/junisconsulting/idemflow:<-Version>` | Default: the version in `src/gui/package.json` of your checkout, so checking out a release and a re-run update both together |
-| One instance | `numberOfWorkers = 1` with per-app scaling | The scheduler runs inside IDemFlow's process and its state is JSON files: on two instances every job runs twice and both write the same files |
+| One instance | `numberOfWorkers = 1` with per-app scaling | The scheduler runs inside IDemFlow's process and its state is JSON files: on two instances IDemFlow pauses its jobs and saving until it runs on one again |
 | `WEBSITES_PORT` | `3030` | The port IDemFlow listens on |
 | `WEBSITES_ENABLE_APP_SERVICE_STORAGE` / `DATA_DIR` | `true` / `/home/idemflow-data` | Without them every setting is gone after a restart. A web app that already has a `DATA_DIR` keeps it; one outside `/home` gets a warning |
 | `ENTRA_*` | the ids you pass | [Environment variables](reference.md#environment-variables). A parameter you leave out keeps the value the web app has |
@@ -195,7 +195,8 @@ It stops before its first write, with nothing changed, when:
   `Invoke-AzRestMethod -Method PATCH -Path "<plan resource id>?api-version=2024-11-01" -Payload '{"properties":{"perSiteScaling":true}}'`,
   and the script limits IDemFlow to one instance. A plan with one instance and no
   per-app scaling works, with a warning: scaling that plan out later, by hand or by an
-  autoscale rule, runs IDemFlow on every instance;
+  autoscale rule, runs IDemFlow on every instance, and it pauses its jobs and saving until
+  it runs on one again;
 - the plan uses **automatic scaling**, which scales the web app itself and can keep a
   prewarmed instance running beside it;
 - a web app of that name exists but runs neither `ghcr.io/junisconsulting/idemflow`
@@ -284,13 +285,14 @@ Then re-run `Initialize-IdemFlowBackendIdentity.ps1` too, as after every update
 ([backend identity](backend-identity.md)).
 
 - **When:** outside the hours your scheduled jobs run (their times are UTC). While the
-  new container starts, the old one keeps running beside it for a moment: a job due
-  in that minute can run in both, sending its mail twice, and a job still running is
-  recorded as *Run interrupted* by the new container, while the old one may still finish it.
-  In that moment a container can also read a settings file as missing and save over it, so
-  export the settings before every update (Settings → Export).
+  new container starts, the old one keeps running beside it for a moment, and IDemFlow
+  pauses jobs and saving for up to about a minute: every page shows a banner, a save is
+  refused with a sentence that says why, and a job that falls due meanwhile runs once
+  afterwards. A job still running in the old container is recorded as *Run interrupted*
+  when App Service stops that container.
 - **Rollback:** with `-Version` the script runs that release instead, an older one
-  included. Export the settings first (Settings → Export), as an older release drops the
+  included. Stop the web app first (*Stop* on its overview; the script starts it again):
+  a release from before the pause does not pause beside the running container. Export the settings first too (Settings → Export), as an older release drops the
   settings it does not know the next time Settings is saved.
 
 ## Not scripted: decide these yourself

@@ -531,6 +531,7 @@ $logsWrite = @(Get-Writes | Where-Object { $_.Path -match '/config/logs$' })
 Assert-True ($logsWrite.Count -eq 1 -and $logsWrite[0].Body.properties.httpLogs.fileSystem.enabled -and $logsWrite[0].Body.properties.httpLogs.fileSystem.retentionInDays -eq 3) 'container logs kept 3 days'
 Assert-True ($logsWrite[0].Body.properties.applicationLogs.fileSystem.level -eq 'Off') 'the rest of the logs configuration is written back unchanged'
 Assert-True ($out -match 'one instance and no per-app scaling') 'warns that a one-instance plan without per-app scaling must not be scaled out'
+Assert-True ($out -match 'pauses its jobs and saving') 'the warning names the pause a second instance causes'
 Assert-True ($global:FixtureHealthUrls -contains 'https://idemflow-test.azurewebsites.net/api/health') 'waits for the health endpoint'
 Assert-True ($out -match '-IdentityId mi-principal-0001' -and $out -match "-TenantId $TENANT") 'prints the backend identity call with the principal id'
 Assert-True ($out -notmatch '\[warn\].*register https') 'no redirect hint for the expected address'

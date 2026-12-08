@@ -6,7 +6,9 @@ const { executeAutomation, buildInactiveAppVariables, buildDeviceVariables, buil
 const { computeNextRunAt } = require("./automation-schedule.cjs");
 const { createAttestationStore, summarizeCampaign, ownerApps, runsLiveOnSchedule, answerAsOwner, STORE_UNREADABLE } = require("./app-attestation.cjs");
 const { createCleanupRecordsStore } = require("./cleanup-records.cjs");
-const { readJsonOr, writeJsonAtomic } = require("./store.cjs");
+const { readJsonOr, writeJsonAtomic, setReadRefusal } = require("./store.cjs");
+const { createInstanceGuard, pausedError, PAUSE_SENTENCE } = require("./instance-guard.cjs");
+const { AsyncLocalStorage } = require("node:async_hooks");
 const { createAdminAppGate, createRoleChecks, createSelfServiceGate, insecureNoAuthActive, GUID_RE } = require("./auth-gate.cjs");
 const {
   validateGroupNamingConvention,
@@ -667,8 +669,37 @@ function writeConfig(config) {
 const APP_VERSION = require("./package.json").version;
 const STARTED_AT = new Date().toISOString();
 
+// Pauses jobs and saving while a second process shares DATA_DIR (ADR 0029). Created here, started
+// when the server listens: until then, and during the boot wait, the process counts as paused.
+const instanceGuard = createInstanceGuard({
+  dataDir: DATA_DIR,
+  onAlone: runBootWorkAlone,
+  // Tests wait for this line (decision 35): the boot wait is over, paused or not.
+  onReady: (paused) => console.log(`[IDemFlow] ready${paused ? ` (paused: ${instanceGuard.cause()})` : ""}`),
+});
+
+/** Answers a refused save or read: 503 with the pause sentence and the `paused` marker (decision 13). */
+function sendPaused(res) {
+  res.status(503).json({ error: PAUSE_SENTENCE, paused: true });
+}
+
+/** Refuses an explicit save while paused or booting; true when it answered (decision 13). */
+function refusePaused(res) {
+  if (!instanceGuard.isPaused()) return false;
+  sendPaused(res);
+  return true;
+}
+
+// `paused` is the ISO time the reported pause began, or null (decision 33); 200 either way, or
+// App Service would never finish a container switch (decision 15).
 app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", version: APP_VERSION, startedAt: STARTED_AT, timestamp: new Date().toISOString() });
+  res.json({
+    status: "ok",
+    version: APP_VERSION,
+    startedAt: STARTED_AT,
+    timestamp: new Date().toISOString(),
+    paused: instanceGuard.pausedSince(),
+  });
 });
 
 // ── Branding — read, before sign-in ───────────────────────────
@@ -743,6 +774,13 @@ app.use("/api/ca-governance", express.json({ limit: "2mb" }));
 // Parse JSON bodies for API endpoints
 app.use(express.json());
 
+// Decision 28 is about what the API answers: a GET past the gates that finds a store missing
+// while paused answers 503. A run already going and a mail send read as when alone (decisions
+// 12, 16): the other process is new or paused and writes nothing. After the gates, so nothing
+// asynchronous sits between this mark and the route.
+const apiRead = new AsyncLocalStorage();
+app.use("/api", (req, _res, next) => (req.method === "GET" ? apiRead.run(true, next) : next()));
+
 // ── Notification config — read ────────────────────────────────
 /** Returns the current notification config to the frontend, for IDemFlow
  *  Operators (the Settings page and the create actions that apply the
@@ -810,6 +848,7 @@ app.get("/api/config", requireIdemflowOperator, (_req, res) => {
  *  contact channels here instead of setting environment variables on
  *  the server. */
 app.put("/api/config", gateConfigWrite, (req, res) => {
+  if (refusePaused(res)) return;
   // Only the fields with dedicated validation/coercion are destructured —
   // the plain string settings flow through the CONFIG_STRING_KEYS loop below.
   const {
@@ -1713,6 +1752,7 @@ function normalizeMailLink(value) {
  * future content update from reaching this tenant.
  */
 app.put("/api/notification-templates/:key", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const { subject, content, documentUrl, faqUrl } = req.body;
   if (typeof subject !== "string") {
     return res.status(400).json({ error: "subject must be a string" });
@@ -1750,6 +1790,7 @@ app.put("/api/notification-templates/:key", requireIdemflowAdmin, (req, res) => 
 
 // ── Notification templates — reset to default ────────────────
 app.post("/api/notification-templates/:key/reset", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   try {
     const tpl = resetNotificationTemplate(req.params.key);
     res.json(tpl);
@@ -2095,6 +2136,8 @@ const AUTOMATIONS_PATH = path.join(DATA_DIR, "automations.json");
 function readAutomations() {
   const data = readJsonOr(AUTOMATIONS_PATH, null);
   if (data) return data;
+  // Never seed while paused: the file may only look missing during the other process's rename (decision 14).
+  if (instanceGuard.isPaused()) throw pausedError();
   // First boot — start empty; the admin creates automations themselves.
   const seed = { automations: [], runs: {} };
   writeAutomations(seed);
@@ -2313,6 +2356,7 @@ function orphanedAppCleanupProblem(templateId, parameters, executionMode) {
  *  the id, timestamps, and computes the initial nextRunAt based on the
  *  schedule. An unknown or missing templateId answers 400 and stores nothing. */
 app.post("/api/automations", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const body = req.body;
   const unknownTemplate = templateProblem(body.templateId);
   if (unknownTemplate) return res.status(400).json({ error: unknownTemplate });
@@ -2360,6 +2404,7 @@ app.post("/api/automations", requireIdemflowAdmin, (req, res) => {
  *  and merges it with the existing record. Recomputes nextRunAt when
  *  the schedule or status changes. */
 app.put("/api/automations/:id", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const { id } = req.params;
   // driftState belongs to the engine: a body rebuilt from the projected GET must
   // never overwrite its snapshot (re-baselining a watch, or alerting on everything).
@@ -2428,6 +2473,7 @@ app.put("/api/automations/:id", requireIdemflowAdmin, (req, res) => {
 // ── Automations API — delete ─────────────────────────────────
 /** Removes an automation and its execution history permanently. */
 app.delete("/api/automations/:id", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const { id } = req.params;
   const data = readAutomations();
 
@@ -2469,6 +2515,7 @@ app.get("/api/automations/:id/campaign", requireIdemflowAdmin, (req, res) => {
     const automation = readAutomations().automations.find((a) => a.id === req.params.id);
     res.json(summarizeCampaign(attestationStore.read(req.params.id), !runsLiveOnSchedule(automation, readConfig())));
   } catch (err) {
+    if (err.paused) return sendPaused(res);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2517,6 +2564,7 @@ app.get("/api/me/app-attestation", (req, res) => {
     const isPaused = (id) => !runsLiveOnSchedule(automations.find((a) => a.id === id), config);
     res.json({ campaigns: ownerApps(attestationStore.readAll(), req.signedInUser.oid, todayUtc(), isOwnApp, isPaused) });
   } catch (err) {
+    if (err.paused) return sendPaused(res);
     console.error(`[app-attestation] ${err.message}`);
     res.status(500).json({ error: STORE_UNREADABLE });
   }
@@ -2529,6 +2577,7 @@ app.get("/api/me/app-attestation", (req, res) => {
  * app the caller is a stored owner of. Never writes to Graph.
  */
 app.post("/api/me/app-attestation/answer", async (req, res) => {
+  if (refusePaused(res)) return;
   const config = readConfig();
   if (attestationIdentityMissing(config)) return res.status(503).json({ error: ATTESTATION_NO_IDENTITY });
   const { status, body } = await answerAsOwner({
@@ -2560,6 +2609,7 @@ app.post("/api/me/app-attestation/answer", async (req, res) => {
  *  with a Graph access token covering the scopes required by the template
  *  (the backend has no credentials of its own when delegated mode is active). */
 app.post("/api/automations/:id/run", requireIdemflowAdmin, async (req, res) => {
+  if (refusePaused(res)) return;
   const { id } = req.params;
   const data = readAutomations();
 
@@ -2962,6 +3012,7 @@ app.get("/api/posture-overrides", requireIdemflowOperator, (_req, res) => {
 // every tenant of the instance — so an ungated write would let anyone who
 // can reach the port choose the values the next admin applies.
 app.put("/api/posture-overrides", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const body = req.body;
   // Two independent writers share this store: the overrides editor PUTs
   // { overrides }, the active-posture selector PUTs { activePostures }.
@@ -3062,6 +3113,7 @@ app.get("/api/ca-governance", requireIdemflowOperator, (_req, res) => {
 // break-glass accounts and the approved snapshot are the desired state the
 // CA checks and the drift report verify against.
 app.put("/api/ca-governance/:tenantId", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const tenantId = req.params.tenantId;
   if (!GUID_RE.test(tenantId)) {
     return res
@@ -3209,6 +3261,7 @@ app.get("/api/pim-activation-history/:tenantId", requireIdemflowOperator, (req, 
 // and make a stale eligibility look recently used. Without the admin role the
 // hook keeps what Graph showed it in the browser and writes nothing here.
 app.post("/api/pim-activation-history/:tenantId/sync", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const tenantId = req.params.tenantId;
   if (!GUID_RE.test(tenantId)) {
     return res.status(400).json({ error: "Tenant id must be a GUID." });
@@ -3415,7 +3468,13 @@ function ensureHomeTenant(homeTenantId, homeClientId, homeDisplayName) {
     return;
   }
 
-  data.tenants.push({
+  data.tenants.push(newHomeTenant(homeTenantId, homeClientId, homeDisplayName));
+  writeTenants(data);
+}
+
+/** The record ensureHomeTenant adds for a home tenant the registry does not hold yet. */
+function newHomeTenant(homeTenantId, homeClientId, homeDisplayName) {
+  return {
     id: homeTenantId,
     displayName: homeDisplayName || "Home tenant",
     cloud: "global",
@@ -3423,8 +3482,17 @@ function ensureHomeTenant(homeTenantId, homeClientId, homeDisplayName) {
     isHomeTenant: true,
     enabled: true,
     createdAt: new Date().toISOString(),
-  });
-  writeTenants(data);
+  };
+}
+
+/**
+ * What ensure-home answers while paused (decision 14): the stored list, with the home tenant
+ * added in memory only when no record holds it; nothing is written and no client id backfilled.
+ */
+function tenantsWithHomeInMemory(homeTenantId, homeClientId, homeDisplayName) {
+  const { tenants } = readTenants();
+  if (tenants.some((t) => t.isHomeTenant || t.id === homeTenantId)) return tenants;
+  return [...tenants, newHomeTenant(homeTenantId, homeClientId, homeDisplayName)];
 }
 
 /**
@@ -3597,14 +3665,16 @@ app.post("/api/tenants/ensure-home", requireIdemflowOperator, (req, res) => {
   if (!id || typeof id !== "string" || !GUID_RE.test(id)) {
     return res.status(400).json({ error: "A valid tenant id (GUID) is required." });
   }
+  const homeClientId = typeof clientId === "string" ? clientId : "";
+  const homeDisplayName = typeof displayName === "string" ? displayName : "";
   try {
-    ensureHomeTenant(
-      id,
-      typeof clientId === "string" ? clientId : "",
-      typeof displayName === "string" ? displayName : "",
-    );
+    if (instanceGuard.isPaused()) {
+      return res.json({ tenants: tenantsWithHomeInMemory(id, homeClientId, homeDisplayName).map(projectTenant) });
+    }
+    ensureHomeTenant(id, homeClientId, homeDisplayName);
     res.json({ tenants: readTenants().tenants.map(projectTenant) });
   } catch (err) {
+    if (err.paused) return sendPaused(res);
     res.status(500).json({
       error: `Could not initialise the tenant registry: ${err.message}`,
     });
@@ -3621,6 +3691,7 @@ app.get("/api/tenants", requireIdemflowOperator, (_req, res) => {
 // all run with the admin's own delegated token — no stored
 // credential is required.
 app.post("/api/tenants", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const error = validateNewTenant(req.body);
   if (error) return res.status(400).json({ error });
 
@@ -3650,6 +3721,7 @@ app.post("/api/tenants", requireIdemflowAdmin, (req, res) => {
 // PUT — update a connected tenant. `id` and `cloud` are immutable; the
 // home tenant cannot be disabled.
 app.put("/api/tenants/:id", requireIdemflowAdmin, (req, res) => {
+  if (refusePaused(res)) return;
   const data = readTenants();
   const tenant = data.tenants.find((t) => t.id === req.params.id);
   if (!tenant) return res.status(404).json({ error: "Tenant not found." });
@@ -3707,6 +3779,7 @@ app.put("/api/tenants/:id", requireIdemflowAdmin, (req, res) => {
 
 // DELETE — remove a connected tenant. The home tenant cannot be removed.
 app.delete("/api/tenants/:id", requireIdemflowAdmin, async (req, res) => {
+  if (refusePaused(res)) return;
   const data = readTenants();
   const tenant = data.tenants.find((t) => t.id === req.params.id);
   if (!tenant) return res.status(404).json({ error: "Tenant not found." });
@@ -3748,7 +3821,17 @@ let schedulerRunning = false;
  * Uses the automation engine for real Graph API execution.
  * Runs sequentially to avoid concurrent token/state issues.
  */
+/** Runs one tick and logs a failure: a rejected tick would otherwise end the process (Node exits on an unhandled rejection). */
+function startSchedulerTick() {
+  runSchedulerTick().catch((err) => console.error("[Scheduler] Tick failed:", err.message));
+}
+
 async function runSchedulerTick() {
+  // Paused: no job starts and nothing is rescheduled, so a job that fell due runs once afterwards (decisions 9, 20).
+  if (instanceGuard.isPaused()) {
+    console.log(`[Scheduler] Paused, no job starts: ${instanceGuard.cause()}.`);
+    return;
+  }
   if (schedulerRunning) return;
   schedulerRunning = true;
 
@@ -3794,6 +3877,11 @@ async function runSchedulerTick() {
     }
 
     for (const automation of dueAutomations) {
+      // A pause that began during an earlier job of this tick stops the rest (decision 9).
+      if (instanceGuard.isPaused()) {
+        console.log(`[Scheduler] Paused, the remaining due jobs wait: ${instanceGuard.cause()}.`);
+        break;
+      }
       // Re-read the record right before running so edits made during a long
       // earlier run in this same tick take effect (a snapshot from tick start
       // could run with an outdated executionMode/parameters, or run one the
@@ -3842,9 +3930,12 @@ async function runSchedulerTick() {
   }
 }
 
-// Under the dev switch every store is open, so only this machine may reach it.
-const HOST = INSECURE_NO_AUTH ? "127.0.0.1" : undefined;
-const server = app.listen(PORT, HOST, () => {
+/**
+ * The boot work that writes, run once the first time this process knows it is alone (decisions
+ * 11, 14): the home-tenant seed, the stuck-run recovery, then the first scheduler tick. Waiting
+ * for that keeps a new container from marking a run as interrupted that the old one still does.
+ */
+function runBootWorkAlone() {
   // Bootstrap the multi-tenant registry from env vars when available
   // (Azure App Service sets ENTRA_TENANT_ID / ENTRA_CLIENT_ID). In local
   // dev these live in the frontend's VITE_ENTRA_* .env, invisible to the
@@ -3855,10 +3946,6 @@ const server = app.listen(PORT, HOST, () => {
   } catch (err) {
     console.error("[Tenants] Home-tenant bootstrap failed:", err.message);
   }
-  // Logged after the home-tenant seed: backend-boot.test.ts reads tenants.json
-  // as soon as it sees this line. The bound port, not PORT: the tests pass
-  // PORT=0 and read the port the OS picked from this line.
-  console.log(`[IDemFlow] Server listening on ${HOST || "all interfaces"}, port ${server.address().port}`);
 
   // Recover any automation left in "running" by a crash mid-run (the process
   // that set the flag never got to restore it). Nothing is actually running
@@ -3894,8 +3981,33 @@ const server = app.listen(PORT, HOST, () => {
     console.error("[Scheduler] Stuck-run recovery failed:", err.message);
   }
 
-  // Start the scheduler — run an initial tick immediately, then every 60 seconds
-  runSchedulerTick();
-  setInterval(runSchedulerTick, SCHEDULER_INTERVAL_MS);
+  startSchedulerTick();
+}
+
+// A paused process's read that finds a store missing answers 503, never defaults (decision 28).
+app.use((err, _req, res, next) => (err && err.paused && !res.headersSent ? sendPaused(res) : next(err)));
+
+// Under the dev switch every store is open, so only this machine may reach it.
+const HOST = INSECURE_NO_AUTH ? "127.0.0.1" : undefined;
+const server = app.listen(PORT, HOST, () => {
+  // The bound port, not PORT: the tests pass PORT=0 and read the port the OS picked from this
+  // line. They wait for the "ready" line before they read a store (decision 35).
+  console.log(`[IDemFlow] Server listening on ${HOST || "all interfaces"}, port ${server.address().port}`);
+
+  // From here on a GET that finds a store missing while paused answers 503 (decision 28).
+  setReadRefusal(() => (apiRead.getStore() && instanceGuard.isPaused() ? pausedError() : null));
+  instanceGuard.start();
+
+  // The tick checks the pause itself; the first one runs with the boot work, once alone.
+  setInterval(startSchedulerTick, SCHEDULER_INTERVAL_MS);
   console.log(`[Scheduler] Started — checking automations every ${SCHEDULER_INTERVAL_MS / 1000}s`);
 });
+
+// SIGTERM (docker stop, App Service) and SIGINT delete this process's heartbeat file, so the
+// other process resumes, and end it at once; a running job is not waited for (decisions 7, 36).
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, () => {
+    instanceGuard.stop();
+    process.exit(0);
+  });
+}

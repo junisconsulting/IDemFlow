@@ -14,7 +14,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { readJsonOr, writeJsonAtomic } = require("./store.cjs");
+const { readJsonOr, writeJsonAtomic, refuseMissingStore } = require("./store.cjs");
 const { addMonthsClamped } = require("./automation-schedule.cjs");
 
 /** Sign-in audiences that reach beyond the home tenant */
@@ -667,7 +667,10 @@ function createAttestationStore(filePath) {
    * campaign, mail every owner again and overwrite the other jobs' campaigns.
    */
   const load = () => {
-    if (!fs.existsSync(filePath)) return { version: 1, automations: {} };
+    if (!fs.existsSync(filePath)) {
+      refuseMissingStore(); // while paused, missing may be another process's rename (ADR 0029)
+      return { version: 1, automations: {} };
+    }
     const data = readJsonOr(filePath, null);
     if (!data || typeof data.automations !== "object" || data.automations === null) {
       throw new Error(

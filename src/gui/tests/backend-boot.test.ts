@@ -17,7 +17,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
@@ -105,7 +105,7 @@ const T0_WATCH = {
   t0WatchHolders: { holders: ["row-key-1", "row-key-3"], rights: ["role:62e90394-69f5-4237-9190-012177145e10"], gaps: [] },
 };
 
-/** Start server.cjs with these env overrides and resolve once it listens, with the port the OS gave it. */
+/** Start server.cjs with these env overrides and resolve once it is ready, with the port the OS gave it. */
 async function boot(env: NodeJS.ProcessEnv) {
   // PORT=0: a random port of our own could collide with another test's server.
   const child = spawn(process.execPath, [SERVER], {
@@ -116,8 +116,9 @@ async function boot(env: NodeJS.ProcessEnv) {
   const port = await new Promise<string>((resolve, reject) => {
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
-      const listening = /listening on .*, port (\d+)\n/.exec(stdout);
-      if (listening) resolve(listening[1]);
+      // The "ready" line, not the listening one: the boot wait is over and the boot writes are done (decision 35).
+      const ready = /listening on .*, port (\d+)\n[\s\S]*\[IDemFlow\] ready/.exec(stdout);
+      if (ready) resolve(ready[1]);
     });
     child.on("exit", (code) => reject(new Error(`backend exited with ${code}`)));
   });
@@ -629,7 +630,9 @@ describe("with ENTRA_TENANT_ID / ENTRA_CLIENT_ID set", () => {
     expect(health.status).toBe(200);
     // Exactly these keys: the deploy script waits for `version` and `startedAt` to name a new process.
     const healthBody = await health.json();
-    expect(Object.keys(healthBody).sort()).toEqual(["startedAt", "status", "timestamp", "version"]);
+    expect(Object.keys(healthBody).sort()).toEqual(["paused", "startedAt", "status", "timestamp", "version"]);
+    // A single backend on its data directory is not paused (spec multi-instance-scheduler 33).
+    expect(healthBody.paused).toBeNull();
     expect(healthBody.version).toBe(JSON.parse(readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf-8")).version);
     expect(Number.isNaN(Date.parse(healthBody.startedAt))).toBe(false);
     const authConfig = await call("/api/auth-config");
@@ -834,10 +837,8 @@ describe("a run a restart cut off (run progress spec 7)", () => {
   });
 
   it("records it as failed, naming its step, and restores the job", async () => {
-    // The recovery runs right after the listening line, in the server process.
-    const read = () => JSON.parse(readFileSync(path.join(cutDir, "automations.json"), "utf8"));
-    for (let i = 0; i < 40 && read().automations[0].status === "running"; i++) await new Promise((r) => setTimeout(r, 50));
-    const { automations, runs } = read();
+    // The recovery runs before the "ready" line boot() waits for (decision 11).
+    const { automations, runs } = JSON.parse(readFileSync(path.join(cutDir, "automations.json"), "utf8"));
     expect(automations[0]).toMatchObject({ status: "disabled", lastRunStatus: "failed" });
     expect(automations[0].currentRun).toBeUndefined();
     expect(automations[0].lastRunAt > "2026-11-29T13:42:10.000Z").toBe(true);
@@ -859,4 +860,70 @@ describe("a run a restart cut off (run progress spec 7)", () => {
     expect(automations[1].currentRun).toBeUndefined();
     expect(runs["auto-1700000000010"][0]).toMatchObject({ runNumber: 1, status: "failed", actions: [{ action: "Run interrupted" }] });
   });
+});
+
+describe("two backends on one data directory (ADR 0029)", () => {
+  const sharedDir = mkdtempSync(path.join(tmpdir(), "idemflow-backend-boot-shared-"));
+  const shared = (name: string) => path.join(sharedDir, name);
+  const env = { DATA_DIR: sharedDir, ENTRA_TENANT_ID: "", ENTRA_CLIENT_ID: "", IDEMFLOW_INSECURE_NO_AUTH: "1", NODE_ENV: "development" };
+  const JOB = { id: "auto-1700000000030", templateId: "app-credential-expiry", name: "Expiry", status: "disabled", executionMode: "live", schedule: { frequency: "manual" }, parameters: {} };
+  const backends: ChildProcessByStdio<null, Readable, null>[] = [];
+
+  afterAll(async () => {
+    // Every spawned backend, also after a failed assertion: a live one would keep its heartbeat.
+    for (const child of backends) await stop(child);
+    rmSync(sharedDir, { recursive: true, force: true });
+  });
+
+  /** One backend's call on the shared data directory. */
+  const on = (port: string) => (route: string, method = "GET", body?: object) =>
+    fetch(`http://127.0.0.1:${port}${route}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+    });
+  const pausedOf = async (call: ReturnType<typeof on>) => (await (await call("/api/health")).json()).paused;
+
+  // Only what needs no heartbeat wait: waiting 15–30 s for real heartbeats would slow every test run;
+  // pausing at the next heartbeat and leaving after two empty listings are pinned in instance-guard.test.ts.
+  it("pauses the second at once, refuses its saves and Run Now, serves its reads without writing, and removes its file on SIGTERM", async () => {
+    writeFileSync(shared("automations.json"), JSON.stringify({ automations: [JOB], runs: {} }));
+    const first = await boot(env);
+    backends.push(first.child);
+    const second = await boot(env);
+    backends.push(second.child);
+    const b = on(second.port);
+
+    // The second sees the first's heartbeat file at boot and reports the pause at once.
+    expect(Date.parse(await pausedOf(b))).not.toBeNaN();
+
+    const files = () => Object.fromEntries(["notification-config.json", "automations.json", "tenants.json"].map((f) => [f, existsSync(shared(f)) ? readFileSync(shared(f), "utf8") : null]));
+    const before = files();
+    const refusal = { error: expect.stringMatching(/^IDemFlow cannot save right now/), paused: true };
+    const save = await b("/api/config", "PUT", { includeM365Groups: true });
+    expect(save.status).toBe(503);
+    expect(await save.json()).toEqual(refusal);
+    const run = await b(`/api/automations/${JOB.id}/run`, "POST");
+    expect(run.status).toBe(503);
+    expect(await run.json()).toEqual(refusal);
+    // ensure-home answers the home tenant from memory, with tenants.json missing, and writes nothing (decisions 14, 40).
+    const home = await b("/api/tenants/ensure-home", "POST", { id: "11111111-2222-3333-4444-555555555555" });
+    expect(home.status).toBe(200);
+    expect((await home.json()).tenants.map((t: { id: string }) => t.id)).toEqual(["11111111-2222-3333-4444-555555555555"]);
+    expect(files()).toEqual(before);
+    expect(before["tenants.json"]).toBeNull();
+
+    // A store read as missing while paused answers 503, never an empty seed it would write (decision 28).
+    rmSync(shared("automations.json"));
+    const list = await b("/api/automations");
+    expect(list.status).toBe(503);
+    expect(await list.json()).toEqual(refusal);
+    expect(existsSync(shared("automations.json"))).toBe(false);
+
+    // SIGTERM deletes the second's heartbeat file, so the first can resume; the first's file stays.
+    const heartbeats = () => readdirSync(shared("instances"));
+    expect(heartbeats()).toHaveLength(2);
+    await stop(second.child);
+    expect(heartbeats()).toHaveLength(1);
+  }, 30_000);
 });

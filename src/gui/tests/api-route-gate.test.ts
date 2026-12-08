@@ -122,9 +122,14 @@ const OTHER_REGISTRATIONS = [
   ADMIN_APP_MOUNT,
   'app.use("/api/ca-governance", express.json({ limit: "2mb" }));',
   "app.use(express.json());",
+  // Marks a GET past the gates, so a store read that finds its file missing while IDemFlow is
+  // paused answers 503 instead of defaults (ADR 0029, spec decisions 40, 41).
+  'app.use("/api", (req, _res, next) => (req.method === "GET" ? apiRead.run(true, next) : next()));',
   'app.use(express.static(path.join(__dirname, "dist")));',
   // The SPA fallback.
   'app.get("/{*path}", (_req, res) => {',
+  // A paused store read that escaped its route answers 503 with the pause marker.
+  "app.use((err, _req, res, next) => (err && err.paused && !res.headersSent ? sendPaused(res) : next(err)));",
 ];
 
 const routes = registeredRoutes();

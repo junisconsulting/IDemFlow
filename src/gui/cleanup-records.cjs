@@ -12,7 +12,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { readJsonOr, writeJsonAtomic } = require("./store.cjs");
+const { readJsonOr, writeJsonAtomic, refuseMissingStore } = require("./store.cjs");
 const { addDays } = require("./app-attestation.cjs");
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,7 +95,10 @@ function deletionVerdict(record, fresh, ctx) {
 function createCleanupRecordsStore(filePath) {
   /** The whole file, or the empty shape when there is none; throws on anything untrustworthy */
   const load = () => {
-    if (!fs.existsSync(filePath)) return { version: 1, automations: {} };
+    if (!fs.existsSync(filePath)) {
+      refuseMissingStore(); // while paused, missing may be another process's rename (ADR 0029)
+      return { version: 1, automations: {} };
+    }
     const data = readJsonOr(filePath, null);
     const valid =
       isPlainObject(data) &&

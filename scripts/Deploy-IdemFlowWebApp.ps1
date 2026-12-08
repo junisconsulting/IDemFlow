@@ -631,7 +631,7 @@ if (-not $perSiteScaling -and $capacity -gt 1) {
 if ($perSiteScaling) {
     Write-Step "Plan '$($plan.name)': per-app scaling on — IDemFlow is limited to one instance" 'info'
 } else {
-    Write-Step "Plan '$($plan.name)' has one instance and no per-app scaling. Scaling it out later, by hand or by an autoscale rule, runs IDemFlow on every instance and every scheduled job several times; turn on per-app scaling first (Standard tier or higher, docs/setup/azure-app-service.md)." 'warn'
+    Write-Step "Plan '$($plan.name)' has one instance and no per-app scaling. Scaling it out later, by hand or by an autoscale rule, runs IDemFlow on every instance, and IDemFlow then pauses its jobs and saving until it runs on one again; turn on per-app scaling first (Standard tier or higher, docs/setup/azure-app-service.md)." 'warn'
 }
 
 # ── 3b. Where the image comes from ───────────────────────────────────────────
