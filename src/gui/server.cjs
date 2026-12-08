@@ -2211,6 +2211,13 @@ const attestationStore = createAttestationStore(path.join(DATA_DIR, "app-attesta
 // per automation. Kept apart from automations.json, which the UI rewrites.
 const cleanupRecords = createCleanupRecordsStore(path.join(DATA_DIR, "cleanup-records.json"));
 
+/**
+ * Runs that finished but could not be recorded yet (a share hiccup), as [id, run]: the next
+ * scheduler tick without a pause records them, up to a minute after the pause ends. A process
+ * that exits first loses them; the next boot then records the run as interrupted (decision 42).
+ */
+const pendingCompletions = [];
+
 /** How many runs a job keeps in its history, newest first (spec drift-signal, decision 15). */
 const RUN_HISTORY_LIMIT = 200;
 
@@ -2244,14 +2251,27 @@ function quarterHourlyProblem(templateId, schedule) {
  * enabled; manual runs leave scheduling untouched. Pass `runNumber` when
  * it was already assigned up front (manual runs respond with it before
  * executing). Returns the recorded run number, or null when the
- * automation no longer exists.
+ * automation no longer exists or the run waits in `pendingCompletions`.
  */
-function recordRunCompletion(id, { trigger, startedAt, engineResult, restoreTo, runNumber }) {
+function recordRunCompletion(id, run) {
+  const completed = { ...run, completedAt: run.completedAt ?? new Date().toISOString() };
+  try {
+    return writeRunCompletion(id, completed);
+  } catch (err) {
+    // The store could not be read or written: keep the result for the next tick, so the job
+    // never stays "running" until a restart (decision 42).
+    pendingCompletions.push([id, completed]);
+    console.warn(`[Engine] The run of ${id} is recorded once IDemFlow can save again: ${err.message}`);
+    return null;
+  }
+}
+
+/** The read-modify-write of `recordRunCompletion`; throws when the store cannot be read or written. */
+function writeRunCompletion(id, { trigger, startedAt, engineResult, restoreTo, runNumber, completedAt }) {
   const freshData = readAutomations();
   const freshIndex = freshData.automations.findIndex((a) => a.id === id);
   if (freshIndex === -1) return null;
 
-  const completedAt = new Date().toISOString();
   if (!freshData.runs) freshData.runs = {};
   if (!freshData.runs[id]) freshData.runs[id] = [];
   const existingRuns = freshData.runs[id];
@@ -2751,11 +2771,16 @@ app.post("/api/automations/:id/run", requireIdemflowAdmin, async (req, res) => {
  * so a late report cannot bring back a finished run's progress.
  */
 function reportRunStep(id, step) {
-  const data = readAutomations();
-  const automation = data.automations.find((a) => a.id === id);
-  if (!automation || automation.status !== "running" || !automation.currentRun) return;
-  automation.currentRun = { ...automation.currentRun, step, stepSince: new Date().toISOString() };
-  writeAutomations(data);
+  try {
+    const data = readAutomations();
+    const automation = data.automations.find((a) => a.id === id);
+    if (!automation || automation.status !== "running" || !automation.currentRun) return;
+    automation.currentRun = { ...automation.currentRun, step, stepSince: new Date().toISOString() };
+    writeAutomations(data);
+  } catch (err) {
+    // The step is only shown, so no failure to read or save it ever stops the run.
+    console.warn(`[Engine] Could not save the step of ${id}: ${err.message}`);
+  }
 }
 
 /**
@@ -3884,6 +3909,16 @@ async function runSchedulerTick() {
   if (instanceGuard.isPaused()) {
     console.log(`[Scheduler] Paused, no job starts: ${instanceGuard.cause()}.`);
     return;
+  }
+  // Runs that could not be recorded come first; one that fails again stays for the next tick.
+  while (pendingCompletions.length > 0 && !instanceGuard.isPaused()) {
+    try {
+      writeRunCompletion(...pendingCompletions[0]);
+    } catch (err) {
+      console.error(`[Scheduler] Could not record the run of ${pendingCompletions[0][0]} yet: ${err.message}`);
+      break;
+    }
+    pendingCompletions.shift();
   }
   if (schedulerRunning) return;
   schedulerRunning = true;
