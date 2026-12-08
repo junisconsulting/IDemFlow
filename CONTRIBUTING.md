@@ -118,6 +118,10 @@ will notice after updating:
   use.
 - **PATCH** — fixes.
 
+Until the first productive instance runs, an update that needs you to act is a
+MINOR, not a MAJOR. Whatever the number, an action you must take is always in
+bold in the first line of the release notes.
+
 A user-visible change appends a line to `docs/release-notes/unreleased.md` in
 the same pull request (create the file if it does not exist yet). Maintainers
 pick the version number when they cut the release.
