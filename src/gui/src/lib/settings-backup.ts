@@ -5,8 +5,8 @@
  * one: mail branding and colours, team name, IT service contacts, naming
  * conventions, App-Registration governance, TAP lifetime, the mail
  * templates they edited, their automations, baseline posture overrides,
- * connected tenants and each tenant's account domains — one JSON file,
- * two buttons.
+ * connected tenants, each tenant's account domains and the customer
+ * logo — one JSON file, two buttons.
  *
  * Everything here is pure: build an envelope from already-fetched API
  * responses, parse and validate a file an admin picked. The HTTP calls
@@ -148,6 +148,14 @@ export interface SettingsBackup {
    * Optional so a file written before this section existed still imports.
    */
   accountDomains?: Record<string, BackupAccountDomains>;
+  /**
+   * The customer logo file, Base64, as GET /api/branding/logo serves it.
+   * Unlike every other section, absent does NOT mean "leave the target
+   * alone": the import removes the instance's logo, so the instance
+   * matches the backup (customer-logo-upload spec, decision 18). A file
+   * written before this section existed therefore removes the logo too.
+   */
+  customerLogo?: string;
 }
 
 /** The ca-governance.json envelope, keyed by tenant id. */
@@ -164,6 +172,8 @@ export interface BackupSources {
   postureOverrides: BackupPostureOverrides;
   caGovernance: BackupCaGovernance;
   tenants: ConnectedTenant[];
+  /** The stored logo as Base64, or null when the instance has none. */
+  customerLogo: string | null;
   appVersion: string;
 }
 
@@ -249,6 +259,7 @@ export function buildBackup(src: BackupSources): SettingsBackup {
     tenants,
     // Omitted when no tenant has one, for the same reason as caGovernance.
     ...(hasEntries(accountDomains) && { accountDomains }),
+    ...(src.customerLogo && { customerLogo: src.customerLogo }),
   };
 }
 
@@ -341,6 +352,17 @@ export function parseBackup(text: string): { backup: SettingsBackup } | { error:
   ) {
     return { error: "The account domains section of this file is damaged." };
   }
+  // Only the Base64 shape is checked here; the upload route checks format
+  // and size, and refuses a file that is not a logo.
+  const customerLogo = obj.customerLogo;
+  if (
+    customerLogo !== undefined &&
+    (typeof customerLogo !== "string" ||
+      customerLogo.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(customerLogo))
+  ) {
+    return { error: "The customer logo section of this file is damaged." };
+  }
 
   const metaObj = meta as Record<string, unknown>;
   return {
@@ -361,6 +383,7 @@ export function parseBackup(text: string): { backup: SettingsBackup } | { error:
       ...(accountDomains !== undefined && {
         accountDomains: accountDomains as Record<string, BackupAccountDomains>,
       }),
+      ...(customerLogo !== undefined && { customerLogo }),
     },
   };
 }

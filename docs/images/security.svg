@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400">
-  <title>Who acts as whom in IDemFlow: in the browser you act with your own sign-in, so Microsoft APIs allow only what your Entra roles allow and the audit log shows your name; scheduled jobs act as the backend identity, limited to the application permissions you grant it. Reading IDemFlow's own data needs IDemFlow Operator, changing it IDemFlow Admin, and app owners see only their own apps. Only jobs, and the owner page's check of who owns an app, use an identity of their own. Configuration stays on your host as JSON files, sign-in tokens stay in the browser session, and beyond Microsoft's services IDemFlow loads only a logo URL you set yourself.</title>
+  <title>Who acts as whom in IDemFlow: in the browser you act with your own sign-in, so Microsoft APIs allow only what your Entra roles allow and the audit log shows your name; scheduled jobs act as the backend identity, limited to the application permissions you grant it. Reading IDemFlow's own data needs IDemFlow Operator, changing it IDemFlow Admin, and app owners see only their own apps. Only jobs, and the owner page's check of who owns an app, use an identity of their own. Configuration stays on your host as JSON files, sign-in tokens stay in the browser session, there is no telemetry, and IDemFlow calls only Microsoft APIs.</title>
   <!-- junis palette (junis readme skill, references/graphics.md), rows copied from docs/images/overview.svg. -->
   <style>
     text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
@@ -71,7 +71,7 @@
   <rect x="498" y="274" width="458" height="76" rx="10" fill="#FFFFFF" stroke="#C9CDD6"/>
   <text x="514" y="296" class="k">BEYOND MICROSOFT</text>
   <text x="514" y="318" class="t">No telemetry, no phone-home</text>
-  <text x="514" y="338" class="t">Only Microsoft APIs, plus a logo URL you set</text>
+  <text x="514" y="338" class="t">Only Microsoft APIs</text>
 
   <text x="490" y="380" class="take" text-anchor="middle">Pages act as you; only jobs and the owner page's ownership check use an identity of their own.</text>
 </svg>

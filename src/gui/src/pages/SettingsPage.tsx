@@ -51,7 +51,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { adminFetch } from "@/lib/adminApi";
+import { adminFetch, refusalMessage } from "@/lib/adminApi";
+import { customerLogoSrc, useBranding } from "@/hooks/useBranding";
 import {
   Collapsible,
   CollapsibleContent,
@@ -75,6 +76,20 @@ import { ALL_PERMISSION_SCOPES, MAIL_SEND_SCOPES } from "@/config/authConfig";
 import { scopeMatches } from "@/lib/scopes";
 import { useConsentedScopes } from "@/hooks/useConsentedScopes";
 import { useDelegatedToken } from "@/hooks/useDelegatedToken";
+
+// The server's logo limit (customer-logo.cjs MAX_LOGO_BYTES, 256 KB), checked
+// in the browser too so an oversized file is refused before it is sent.
+const MAX_LOGO_BYTES = 262_144;
+
+// The preview's logo size: fitted into the mail's 180 × 40 px box
+// (notification-templates.cjs buildLogoHtml), never squashed.
+const MAIL_LOGO_PREVIEW_STYLE = {
+  display: "block",
+  height: 40,
+  width: "auto",
+  maxWidth: 180,
+  objectFit: "contain",
+} as const;
 
 export function SettingsPage() {
   const { settings, saveNotificationConfig, configHold } = useSettings();
@@ -129,19 +144,12 @@ export function SettingsPage() {
   const [isSavingDryRun, setIsSavingDryRun] = useState(false);
   const [isSavingScheduler, setIsSavingScheduler] = useState(false);
 
-  // Customer branding form state — independent from the other blocks
-  // because the logo measurement happens client-side (browser loads the
-  // image to read naturalWidth/Height) before the save can be persisted.
-  const [logoUrl, setLogoUrl] = useState(settings.customerLogoUrl);
+  // Customer branding form state. The logo itself is uploaded and removed
+  // at once by its own buttons (decision: an upload is its own save); only
+  // the alt text goes through the section's Save button.
   const [logoAlt, setLogoAlt] = useState(settings.customerLogoAltText);
-  const [logoNaturalSize, setLogoNaturalSize] = useState<{ width: number; height: number } | null>(
-    settings.customerLogoUrl
-      ? { width: settings.customerLogoWidth, height: settings.customerLogoHeight }
-      : null
-  );
-  const [logoLoadStatus, setLogoLoadStatus] = useState<"idle" | "loading" | "loaded" | "error">(
-    settings.customerLogoUrl ? "loaded" : "idle"
-  );
+  const [logoRequestPending, setLogoRequestPending] = useState(false);
+  const customerLogo = customerLogoSrc(useBranding().customerLogoHash);
   // Each settings section owns its own Save button and its own pending
   // flag. MailBrandingCard and EmailTemplateEditor save themselves; the
   // two flags below belong to the sections whose form state lives on
@@ -149,74 +157,13 @@ export function SettingsPage() {
   const [isSavingLogo, setIsSavingLogo] = useState(false);
   const [isSavingContacts, setIsSavingContacts] = useState(false);
 
-  // Target render height in px for the customer logo in notification
-  // mails. The logo sits in the footer next to the IAM-team signature
-  // and is sized as a restrained signature-adjacent mark — at the
-  // footer's ~13 px line-height, 40 px keeps the logo at ~3 lines of
-  // text, which reads as "corporate attribution" rather than "banner".
-  //
-  // ⚠ Synchronise this with TARGET_LOGO_HEIGHT_PX / MAX_LOGO_WIDTH_PX
-  // and the `max-height` / `max-width` CSS caps in
-  // notification-templates.cjs::buildLogoHtml — otherwise the smaller
-  // limit wins and the logo won't grow past the lower cap.
-  const TARGET_LOGO_HEIGHT_PX = 40;
-
-  // Probe the URL whenever it changes to read the image's natural
-  // dimensions. We use `new Image()` (not fetch) so the browser handles
-  // caching, CORS, and any auth cookies the user already has for the host
-  // (e.g. SharePoint Online). The cancelled flag prevents a stale onload
-  // from overwriting state if the admin types another URL fast enough to
-  // start a second probe before the first finishes.
-  useEffect(() => {
-    if (!logoUrl.trim()) {
-      setLogoNaturalSize(null);
-      setLogoLoadStatus("idle");
-      return;
-    }
-    let cancelled = false;
-    setLogoLoadStatus("loading");
-    const img = new Image();
-    img.onload = () => {
-      if (cancelled) return;
-      setLogoNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
-      setLogoLoadStatus("loaded");
-    };
-    img.onerror = () => {
-      if (cancelled) return;
-      setLogoNaturalSize(null);
-      setLogoLoadStatus("error");
-    };
-    img.src = logoUrl.trim();
-    return () => { cancelled = true; };
-  }, [logoUrl]);
-
-  // Compute the proportional render dimensions for a 40px target height.
-  // Persisted to the backend so the mail HTML can set width/height as
-  // attributes (the only reliable way to size images in Outlook).
-  const logoRenderDimensions = useMemo(() => {
-    if (!logoNaturalSize || logoNaturalSize.height <= 0) return null;
-    const ratio = logoNaturalSize.width / logoNaturalSize.height;
-    return {
-      width: Math.max(1, Math.round(TARGET_LOGO_HEIGHT_PX * ratio)),
-      height: TARGET_LOGO_HEIGHT_PX,
-    };
-  }, [logoNaturalSize]);
-
-  // Sync logo form state when /api/config arrives, mirroring the contact
-  // block pattern. Only runs when the persisted URL changes from outside
+  // Sync the alt text when /api/config arrives, mirroring the contact
+  // block pattern. Only runs when the persisted value changes from outside
   // (initial load or save round-trip), so it never clobbers in-progress
   // edits — those update local state, not settings.*.
   useEffect(() => {
-    setLogoUrl(settings.customerLogoUrl);
     setLogoAlt(settings.customerLogoAltText);
-    if (settings.customerLogoUrl && settings.customerLogoWidth > 0) {
-      setLogoNaturalSize({
-        width: settings.customerLogoWidth,
-        height: settings.customerLogoHeight,
-      });
-      setLogoLoadStatus("loaded");
-    }
-  }, [settings.customerLogoUrl, settings.customerLogoAltText, settings.customerLogoWidth, settings.customerLogoHeight]);
+  }, [settings.customerLogoAltText]);
 
   // Sync local form state from settings whenever the server config
   // arrives or changes (initial /api/config fetch, save round-trip).
@@ -450,40 +397,60 @@ export function SettingsPage() {
   }
 
   /**
-   * Persist the customer branding logo. The URL is the user-provided
-   * value; width/height are the proportional render dimensions computed
-   * client-side so the mail HTML can use HTML width/height attributes
-   * (the only reliable way to size images in Outlook desktop). An
-   * empty URL clears the branding everywhere — GUI falls back to the
-   * bundled product mark and mails ship without a logo block.
+   * Persist the customer logo's alt text. The logo file has its own
+   * upload and remove buttons, which take effect at once.
    */
   async function handleSaveLogo() {
-    const trimmedUrl = logoUrl.trim();
-    if (trimmedUrl && !/^https:\/\//i.test(trimmedUrl)) {
-      toast.error("Logo URL must use https:// — http URLs are blocked by mail clients.");
-      return;
-    }
-    if (trimmedUrl && logoLoadStatus === "error") {
-      toast.error("Cannot reach the logo URL. Verify the link is publicly accessible.");
-      return;
-    }
     setIsSavingLogo(true);
     try {
       await saveNotificationConfig({
         backendAuthMode: settings.backendAuthMode,
         notificationMailbox: settings.notificationMailbox,
-        customerLogoUrl: trimmedUrl,
         customerLogoAltText: logoAlt.trim(),
-        customerLogoWidth: logoRenderDimensions?.width || 0,
-        customerLogoHeight: logoRenderDimensions?.height || 0,
       });
-      toast.success(trimmedUrl ? "Customer logo saved" : "Customer logo cleared");
+      toast.success("Logo alt text saved");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to save logo. Is the server running?";
       toast.error(message);
     } finally {
       setIsSavingLogo(false);
     }
+  }
+
+  /**
+   * Upload or remove the customer logo; either takes effect at once. A
+   * refusal shows the server's reason and leaves the previous logo in
+   * place. The branding read is invalidated so the sidebar, the splash and
+   * this card show the new logo without a reload.
+   */
+  async function sendLogoRequest(init: RequestInit, successMessage: string) {
+    setLogoRequestPending(true);
+    try {
+      const res = await adminFetch("/api/branding/logo", init);
+      if (!res.ok) {
+        toast.error(await refusalMessage(res));
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: ["branding"] });
+      toast.success(successMessage);
+    } catch {
+      toast.error("Failed to reach the server. Is it running?");
+    } finally {
+      setLogoRequestPending(false);
+    }
+  }
+
+  /** Upload the picked file as the new logo, after the browser's own size check. */
+  function handleLogoPicked(file: File | undefined) {
+    if (!file) return;
+    if (file.size > MAX_LOGO_BYTES) {
+      toast.error("The file is larger than 256 KB.");
+      return;
+    }
+    void sendLogoRequest(
+      { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file },
+      "Customer logo uploaded",
+    );
   }
 
   /**
@@ -542,9 +509,7 @@ export function SettingsPage() {
 
   // Dirty-state for the two sections whose form state lives on this
   // page. Mail Branding and Email Templates track their own.
-  const logoDirty =
-    logoUrl !== settings.customerLogoUrl ||
-    logoAlt !== settings.customerLogoAltText;
+  const logoDirty = logoAlt !== settings.customerLogoAltText;
   const signatureDirty = teamName !== settings.teamName || idemflowUrl !== settings.idemflowUrl;
   const contactsDirty =
     itsmIncident !== settings.itsmIncidentUrl ||
@@ -1040,25 +1005,40 @@ export function SettingsPage() {
               </p>
               <p className="text-sm text-muted-foreground">
                 <strong>Tip:</strong> Logos with minimal padding around the mark work best. The
-                footer is sized at {TARGET_LOGO_HEIGHT_PX}px tall, so any built-in whitespace in
+                footer is sized at 40px tall, so any built-in whitespace in
                 the file shrinks the visible mark proportionally &mdash; crop transparent or white
                 margins out of the source before uploading.
               </p>
             </div>
               <div className="grid gap-2 sm:max-w-lg">
-                <Label htmlFor="branding-logo-url">Logo URL</Label>
-                <Input
-                  id="branding-logo-url"
-                  type="url"
-                  placeholder="https://contoso.sharepoint.com/SiteAssets/logo.png"
-                  value={logoUrl}
-                  onChange={(e) => setLogoUrl(e.target.value)}
-                />
+                <Label htmlFor="branding-logo-file">Logo file</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    id="branding-logo-file"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    disabled={logoRequestPending}
+                    onChange={(e) => {
+                      handleLogoPicked(e.target.files?.[0]);
+                      // Clear the picker so picking the same file again uploads it again.
+                      e.target.value = "";
+                    }}
+                    className="sm:max-w-xs"
+                  />
+                  {customerLogo && (
+                    <Button
+                      variant="outline"
+                      disabled={logoRequestPending}
+                      onClick={() => void sendLogoRequest({ method: "DELETE" }, "Customer logo removed")}
+                    >
+                      Remove logo
+                    </Button>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
-                  Direct HTTPS URL to a transparent PNG. SharePoint Online&apos;s SiteAssets
-                  library works without any extra setup &mdash; right-click the file in SharePoint
-                  and choose &quot;Copy link&quot;. <code>http://</code> URLs are blocked by mail
-                  clients and rejected here. Leave empty to disable branding.
+                  PNG or JPEG, at most 256 KB and 4 megapixels; save an SVG logo as PNG first.
+                  A new file takes effect at once and replaces
+                  the current logo; mails carry it as an embedded image.
                 </p>
               </div>
 
@@ -1072,191 +1052,148 @@ export function SettingsPage() {
                   onChange={(e) => setLogoAlt(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Shown by screen readers and when the recipient&apos;s mail client blocks remote
-                  images. Defaults to &quot;Customer logo&quot; if left empty.
+                  Read by screen readers, and shown in place of the logo by mail clients that
+                  do not display images. Defaults to &quot;Customer logo&quot; if left empty.
                 </p>
               </div>
 
-              {/* Live status & preview — only renders once the user has entered a URL */}
-              {logoUrl.trim() && (
+              {/* Preview — only renders when a logo is stored */}
+              {customerLogo && (
                 <div className="space-y-3">
-                  {logoLoadStatus === "loading" && (
-                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      Loading image to measure dimensions…
-                    </p>
-                  )}
-
-                  {logoLoadStatus === "error" && (
-                    <Alert variant="destructive">
-                      <AlertTriangle className="h-4 w-4" />
-                      <AlertTitle>Logo URL unreachable</AlertTitle>
-                      <AlertDescription>
-                        The browser could not load the image. Check that the URL is correct and
-                        publicly accessible without a sign-in. If the file is on SharePoint, make
-                        sure the link is set to &quot;Anyone with the link&quot; or the recipients
-                        are inside the same tenant.
-                      </AlertDescription>
-                    </Alert>
-                  )}
-
-                  {logoLoadStatus === "loaded" && logoNaturalSize && logoRenderDimensions && (
-                    <>
-                      <p className="text-xs text-muted-foreground">
-                        Original size:{" "}
-                        <code>{logoNaturalSize.width} × {logoNaturalSize.height}px</code>{" "}
-                        &mdash; will be rendered at{" "}
-                        <code>{logoRenderDimensions.width} × {logoRenderDimensions.height}px</code>{" "}
-                        (proportionally scaled to {TARGET_LOGO_HEIGHT_PX}px height).
+                  {/* Side-by-side preview on light + dark backgrounds so the
+                      admin can spot a logo whose colors fail on either */}
+                  <div className="grid gap-3 sm:grid-cols-2 sm:max-w-lg">
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Light background
                       </p>
+                      <div className="flex items-center justify-center rounded-md border bg-white p-4">
+                        <img
+                          src={customerLogo}
+                          alt={logoAlt.trim() || "Customer logo preview"}
+                          style={MAIL_LOGO_PREVIEW_STYLE}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Dark background
+                      </p>
+                      <div className="flex items-center justify-center rounded-md border bg-zinc-900 p-4">
+                        <img
+                          src={customerLogo}
+                          alt={logoAlt.trim() || "Customer logo preview"}
+                          style={MAIL_LOGO_PREVIEW_STYLE}
+                        />
+                      </div>
+                    </div>
+                  </div>
 
-                      {/* Side-by-side preview on light + dark backgrounds so the
-                          admin can spot a logo whose colors fail on either */}
-                      <div className="grid gap-3 sm:grid-cols-2 sm:max-w-lg">
-                        <div className="space-y-2">
-                          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                            Light background
-                          </p>
-                          <div className="flex items-center justify-center rounded-md border bg-white p-4">
-                            <img
-                              src={logoUrl.trim()}
-                              alt={logoAlt.trim() || "Customer logo preview"}
-                              width={logoRenderDimensions.width}
-                              height={logoRenderDimensions.height}
-                              style={{ display: "block" }}
-                            />
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                            Dark background
-                          </p>
-                          <div className="flex items-center justify-center rounded-md border bg-zinc-900 p-4">
-                            <img
-                              src={logoUrl.trim()}
-                              alt={logoAlt.trim() || "Customer logo preview"}
-                              width={logoRenderDimensions.width}
-                              height={logoRenderDimensions.height}
-                              style={{ display: "block" }}
-                            />
+                  {/* Footer placement preview — mimics the actual mail footer
+                      layout (signature on the left, logo on the right) at the
+                      real desktop and mobile proportions. Lets the admin see
+                      how prominent the logo will actually be in context,
+                      especially with built-in whitespace, before saving. */}
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Footer placement (as it appears in the mail)
+                    </p>
+                    <div className="grid gap-3 lg:grid-cols-2">
+                      {/* Desktop mockup: signature left, logo right-aligned in
+                          a ~200 px cell, all inside a 680 px card. */}
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] text-muted-foreground">Desktop</p>
+                        <div className="rounded-md border bg-white p-4">
+                          <div className="border-t pt-3" style={{ borderColor: "#e5e7eb" }}>
+                            <p className="m-0 text-[11px]" style={{ color: "#888" }}>
+                              If you have any questions or need help, feel free to contact us.
+                            </p>
+                            <div className="mt-3 flex items-end justify-between gap-3">
+                              <div
+                                className="text-[11px] leading-relaxed"
+                                style={{ color: "#888" }}
+                              >
+                                Thank you for your cooperation,
+                                <br />
+                                <b>IAM Team</b>
+                                <br />
+                                <br />
+                                Sent on 2026-05-27 from noreply@yourdomain.com
+                              </div>
+                              <img
+                                src={customerLogo}
+                                alt={logoAlt.trim() || "Customer logo preview"}
+                                style={{ ...MAIL_LOGO_PREVIEW_STYLE, flexShrink: 0 }}
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
 
-                      {/* Footer placement preview — mimics the actual mail footer
-                          layout (signature on the left, logo on the right) at the
-                          real desktop and mobile proportions. Lets the admin see
-                          how prominent the logo will actually be in context,
-                          especially with built-in whitespace, before saving. */}
-                      <div className="space-y-2">
-                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                          Footer placement (as it appears in the mail)
-                        </p>
-                        <div className="grid gap-3 lg:grid-cols-2">
-                          {/* Desktop mockup: signature left, logo right-aligned in
-                              a ~200 px cell, all inside a 680 px card. */}
-                          <div className="space-y-1.5">
-                            <p className="text-[11px] text-muted-foreground">Desktop</p>
-                            <div className="rounded-md border bg-white p-4">
-                              <div className="border-t pt-3" style={{ borderColor: "#e5e7eb" }}>
-                                <p className="m-0 text-[11px]" style={{ color: "#888" }}>
-                                  If you have any questions or need help, feel free to contact us.
-                                </p>
-                                <div className="mt-3 flex items-end justify-between gap-3">
-                                  <div
-                                    className="text-[11px] leading-relaxed"
-                                    style={{ color: "#888" }}
-                                  >
-                                    Thank you for your cooperation,
-                                    <br />
-                                    <b>IAM Team</b>
-                                    <br />
-                                    <br />
-                                    Sent on 2026-05-27 from noreply@yourdomain.com
-                                  </div>
-                                  <img
-                                    src={logoUrl.trim()}
-                                    alt={logoAlt.trim() || "Customer logo preview"}
-                                    width={logoRenderDimensions.width}
-                                    height={logoRenderDimensions.height}
-                                    style={{ display: "block", flexShrink: 0 }}
-                                  />
-                                </div>
+                      {/* Mobile mockup: stacked layout — signature full width,
+                          logo on its own row below, capped at 28 px tall.
+                          Mirrors the production mail rendering on phones
+                          (Outlook Mobile / Gmail with text-scaling), where
+                          side-by-side at this viewport width forces the
+                          "Sent on …" line to wrap mid-string. Frame width
+                          ~320 px so the admin sees the actual proportions
+                          on a phone-class viewport. */}
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] text-muted-foreground">Mobile</p>
+                        <div
+                          className="rounded-md border bg-white p-3"
+                          style={{ maxWidth: "320px" }}
+                        >
+                          <div className="border-t pt-3" style={{ borderColor: "#e5e7eb" }}>
+                            <p className="m-0 text-[11px]" style={{ color: "#888" }}>
+                              If you have any questions or need help, feel free to contact us.
+                            </p>
+                            <div className="mt-3 space-y-2">
+                              <div
+                                className="text-[11px] leading-relaxed"
+                                style={{ color: "#888" }}
+                              >
+                                Thank you for your cooperation,
+                                <br />
+                                <b>IAM Team</b>
+                                <br />
+                                <br />
+                                Sent on 2026-05-27 from noreply@yourdomain.com
                               </div>
-                            </div>
-                          </div>
-
-                          {/* Mobile mockup: stacked layout — signature full width,
-                              logo on its own row below, capped at 28 px tall.
-                              Mirrors the production mail rendering on phones
-                              (Outlook Mobile / Gmail with text-scaling), where
-                              side-by-side at this viewport width forces the
-                              "Sent on …" line to wrap mid-string. Frame width
-                              ~320 px so the admin sees the actual proportions
-                              on a phone-class viewport. */}
-                          <div className="space-y-1.5">
-                            <p className="text-[11px] text-muted-foreground">Mobile</p>
-                            <div
-                              className="rounded-md border bg-white p-3"
-                              style={{ maxWidth: "320px" }}
-                            >
-                              <div className="border-t pt-3" style={{ borderColor: "#e5e7eb" }}>
-                                <p className="m-0 text-[11px]" style={{ color: "#888" }}>
-                                  If you have any questions or need help, feel free to contact us.
-                                </p>
-                                <div className="mt-3 space-y-2">
-                                  <div
-                                    className="text-[11px] leading-relaxed"
-                                    style={{ color: "#888" }}
-                                  >
-                                    Thank you for your cooperation,
-                                    <br />
-                                    <b>IAM Team</b>
-                                    <br />
-                                    <br />
-                                    Sent on 2026-05-27 from noreply@yourdomain.com
-                                  </div>
-                                  <div className="text-right">
-                                    <img
-                                      src={logoUrl.trim()}
-                                      alt={logoAlt.trim() || "Customer logo preview"}
-                                      style={{
-                                        display: "inline-block",
-                                        maxHeight: "28px",
-                                        width: "auto",
-                                        height: "auto",
-                                      }}
-                                    />
-                                  </div>
-                                </div>
+                              <div className="text-right">
+                                <img
+                                  src={customerLogo}
+                                  alt={logoAlt.trim() || "Customer logo preview"}
+                                  style={{
+                                    display: "inline-block",
+                                    maxHeight: "28px",
+                                    width: "auto",
+                                    height: "auto",
+                                  }}
+                                />
                               </div>
                             </div>
                           </div>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          If the logo looks oversized here relative to the signature, the source
-                          file probably has built-in padding &mdash; crop it and re-upload.
-                        </p>
                       </div>
-                    </>
-                  )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      If the logo looks oversized here relative to the signature, the source
+                      file probably has built-in padding &mdash; crop it and re-upload.
+                    </p>
+                  </div>
                 </div>
               )}
 
               <p className="text-xs text-muted-foreground">
                 The logo is rendered in the footer of every notification mail next to the IAM-team
-                signature, via the <code>{`{{logoBlock}}`}</code> template variable. If you have
-                customized a notification template before adding branding, add{" "}
-                <code>{`{{logoBlock}}`}</code> manually where you want it to appear, or reset the
-                template to the default to pick up the new placeholder.
+                signature. The mail layout places it there, so templates need no change.
               </p>
-            {/* Save bar for the logo section. Blocked while the URL is
-                still being probed — the render dimensions it persists
-                are not known until the image has loaded. */}
+            {/* Save bar for the logo section: saves the alt text only. */}
             <div className="save-bar">
               <Button
                 onClick={handleSaveLogo}
-                disabled={!logoDirty || isSavingLogo || logoLoadStatus === "loading"}
+                disabled={!logoDirty || isSavingLogo}
               >
                 {isSavingLogo ? "Saving..." : "Save changes"}
               </Button>

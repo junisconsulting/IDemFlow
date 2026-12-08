@@ -1300,7 +1300,7 @@ function commonMailVars(senderMailbox, contactBlock, contacts, logoBlock, brandV
  * which case the {{contactBlock}} placeholder collapses to nothing.
  *
  * `logoBlock` is the pre-rendered customer logo HTML — empty when no
- * logo is configured in Settings → Branding. The placeholder
+ * logo is uploaded in Settings → Notifications & Communication → Appearance. The placeholder
  * {{logoBlock}} sits at the top of every default template so the brand
  * appears above the colored severity header.
  */
@@ -2672,9 +2672,17 @@ async function documentTenant({ parameters, token, mode, context, tenantId, tena
     step("Drawing diagrams");
     const diags = await require("./tenant-docs-diagrams.cjs").drawDiagrams({ model, engine, folder, pictures });
 
-    // The customer logo, fetched in every run; a failure keeps the one the folder holds (start page spec 16–19).
-    const logoFile = ["logo.png", "logo.jpg"].map((name) => ({ name, bytes: readCloneFile(dir, `${folder}/.attachments/${name}`) })).find((f) => f.bytes);
-    const logo = await require("./tenant-docs-logo.cjs").loadLogo({ url: context.customerLogo?.url, previous: logoFile ?? null });
+    // The uploaded customer logo, read in every run: absent means none, an unreadable
+    // file keeps the one the folder holds and warns (customer logo spec 17, 26).
+    const storedLogo = context.customerLogo?.read?.() ?? { status: "absent" };
+    const logo = { file: null, warning: null };
+    if (storedLogo.status === "ok") logo.file = { name: `logo.${storedLogo.kind}`, bytes: storedLogo.bytes };
+    else if (storedLogo.status === "unreadable") {
+      const logoFile = ["logo.png", "logo.jpg"].map((name) => ({ name, bytes: readCloneFile(dir, `${folder}/.attachments/${name}`) })).find((f) => f.bytes);
+      logo.file = logoFile ?? null;
+      const kept = logoFile ? "the logo committed earlier stays" : "the pages show no logo";
+      logo.warning = `The customer logo could not be read: ${storedLogo.reason}; ${kept}.`;
+    }
     // One badge per distinct status of the start page; one that cannot be drawn shows its emoji and word (spec 21–23).
     const badges = await require("./tenant-docs-diagrams.cjs").drawBadges({
       engine,
@@ -2735,7 +2743,7 @@ async function documentTenant({ parameters, token, mode, context, tenantId, tena
     let changed = bump ? await write(files) : contentChanged;
 
     const rows = [...pics.rows, ...diags.rows];
-    if (logo.warning) rows.push(docsFailedRow("Customer logo", "Settings → Branding", "Load the customer logo", logo.warning));
+    if (logo.warning) rows.push(docsFailedRow("Customer logo", "Settings → Notifications & Communication → Appearance", "Read the customer logo", logo.warning));
     if (pdfDue && mode === "live") {
       // Loaded only when a PDF is due, inside the run's error handling.
       step("Building the PDF");

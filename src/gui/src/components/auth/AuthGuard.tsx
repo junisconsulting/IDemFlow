@@ -2,7 +2,7 @@ import { useMsal } from "@azure/msal-react";
 import { InteractionStatus } from "@azure/msal-browser";
 import { LoginButton } from "@/components/auth/LoginButton";
 import { PRODUCT, VENDOR, copyrightLine } from "@/config/vendor";
-import { useBranding } from "@/hooks/useBranding";
+import { customerLogoSrc, useBranding } from "@/hooks/useBranding";
 import { signedInAccount } from "@/lib/adminApi";
 
 /**
@@ -21,10 +21,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { instance, inProgress } = useMsal();
   // Optional customer logo — rendered above the product mark on the
   // pre-auth splash so the deployment's customer is visible before login.
-  // Falls back gracefully when no logo is configured (URL is empty until
+  // Falls back gracefully when no logo is stored (no hash until
   // /api/branding returns, which keeps the splash flicker-free).
   const branding = useBranding();
-  const customerLogo = branding.customerLogoUrl;
+  const customerLogo = customerLogoSrc(branding.customerLogoHash);
   const customerLogoAlt = branding.customerLogoAltText || "Customer logo";
 
   if (inProgress === InteractionStatus.Startup) return null;

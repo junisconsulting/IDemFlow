@@ -118,15 +118,13 @@ A new job has it on. An Azure DevOps project wiki (repository name ending in `.w
 gets no root `README.md`, and the switch is not shown for it: there the home page
 `Tenant-Documentation.md` already is the landing page.
 
-**The customer logo** is the one of Settings → Branding (*Customer logo URL*, with its
-alt text), fetched in every run, Dry Run too, within 10 seconds and up to 1 MB. A PNG or
-JPEG is committed unchanged, recognised by its content, not its file name; an SVG is
-converted to a PNG 160 pixels high, after the same safety check as the pictures (no
-script, no external reference, no DOCTYPE). Anything else is refused, and so is a PNG of
-more than 4 million pixels and a redirect to an address without HTTPS. When the fetch
-fails or the file is refused, the logo committed earlier stays and the run history
-shows a failed *Customer logo* row with the reason; the run still succeeds. An empty
-URL means no logo: one committed earlier goes with the next commit.
+**The customer logo** is the one uploaded under Settings → Notifications & Communication →
+Appearance, with its alt text, read from IDemFlow's data folder in every run, Dry Run too,
+and committed unchanged. No
+logo uploaded means no logo: one committed earlier goes with the next commit. When the
+stored file cannot be read, or is no PNG or JPEG, the logo committed earlier stays and
+the run history shows a failed *Customer logo* row with the reason; the run still
+succeeds.
 
 ### Version and As of
 
@@ -303,7 +301,7 @@ in a policy or tenant name, are left out of the PDF and stay on the Markdown pag
 - **While it runs**, the Scheduled Jobs list and the job's page show its step, *Drawing
   illustration 3 of 7: Conditional Access* while pictures are drawn; each picture can
   take minutes ([scheduled jobs](scheduled-jobs.md#schedules-and-run-history)).
-- **Dry Run** clones, fetches the logo, renders and draws the diagrams and badges,
+- **Dry Run** clones, reads the logo, renders and draws the diagrams and badges,
   compares, and reports *Would commit version V, changing N pages: …*, plus *Would draw N illustrations: …* and *Would build the PDF* where Live
   would. It pushes nothing, calls no model and builds no PDF.
 - **No mail on a change**: the commit is the notification, and wiki pages can be
@@ -421,8 +419,6 @@ let the job write to a branch of its own. The job opens no pull request.
   repository has one; the job does not touch that file.
 - **A root `readme.md` in other letter case is not replaced:** the job writes
   `README.md` beside it, and which one a host shows is up to the host.
-- **The logo is read from a public HTTPS URL** without sign-in; one behind SharePoint
-  sign-in cannot be fetched and gives the warning row on every run.
 - **A Foundry or Anthropic setup that stays broken leaves every run Partial and mails
   nobody**, since Partial counts as working. Watch the run history.
 - **Only Claude draws the pictures**, on Foundry or at Anthropic; not Foundry with an API

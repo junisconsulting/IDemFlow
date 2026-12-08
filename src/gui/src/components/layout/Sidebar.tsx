@@ -34,6 +34,7 @@ import { Separator } from "@/components/ui/separator";
 import { useState } from "react";
 import { PRODUCT, VENDOR, copyrightLine } from "@/config/vendor";
 import { useSettings } from "@/contexts/SettingsContext";
+import { customerLogoSrc, useBranding } from "@/hooks/useBranding";
 import { useIsIdemflowAdmin } from "@/hooks/useIsIdemflowAdmin";
 
 /** A single navigation link */
@@ -123,7 +124,9 @@ export function Sidebar() {
   // Instance-settings entries are for IDemFlow admins only — the domain
   // pages above stay open to every admin, Entra authorizes those.
   const isIdemflowAdmin = useIsIdemflowAdmin();
-  const customerLogo = settings.customerLogoUrl;
+  // The hash comes from the public branding read, which upload and removal
+  // invalidate, so a new logo shows without a reload.
+  const customerLogo = customerLogoSrc(useBranding().customerLogoHash);
   const customerLogoAlt = settings.customerLogoAltText || "Customer logo";
 
   /** The link the current page belongs to: the longest target that matches the

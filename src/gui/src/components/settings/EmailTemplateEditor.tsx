@@ -23,12 +23,51 @@ import { useDelegatedToken } from "@/hooks/useDelegatedToken";
 import { useSettings } from "@/contexts/SettingsContext";
 import { MAIL_SEND_SCOPES } from "@/config/authConfig";
 import { getErrorMessage } from "@/lib/errors";
+import { bytesToBase64 } from "@/lib/base64";
+import { customerLogoSrc, useBranding } from "@/hooks/useBranding";
 import { ContentTemplateEditor } from "@/components/settings/ContentTemplateEditor";
 import { EmailTemplateList } from "@/components/settings/EmailTemplateList";
 import type { NotificationTemplate } from "@/types/notificationTemplate";
 import type { NotificationContent } from "@/types/notificationContent";
 
 const PREVIEW_DEBOUNCE_MS = 500;
+
+/** How a rendered mail body references the customer logo (an inline attachment). */
+const LOGO_CID = "cid:customer-logo";
+/** The logo's <img> tag, removed when the logo cannot be attached. */
+const LOGO_IMG = /<img\b[^>]*\bsrc\s*=\s*["']cid:customer-logo["'][^>]*>/gi;
+
+/**
+ * Attach the customer logo to a browser-sent test mail the way the backend's
+ * send function does: an inline attachment the body's `cid:customer-logo`
+ * points at. When the logo cannot be read (none stored, or the read fails)
+ * the logo <img> is taken out, so the mail shows no broken image.
+ */
+async function withInlineLogo(body: string): Promise<{ body: string; attachments: object[] }> {
+  if (!body.includes(LOGO_CID)) return { body, attachments: [] };
+  try {
+    const res = await fetch("/api/branding/logo");
+    if (res.ok) {
+      const contentType = res.headers.get("Content-Type")?.startsWith("image/jpeg") ? "image/jpeg" : "image/png";
+      return {
+        body,
+        attachments: [
+          {
+            "@odata.type": "#microsoft.graph.fileAttachment",
+            name: contentType === "image/jpeg" ? "logo.jpg" : "logo.png",
+            contentType,
+            contentBytes: bytesToBase64(await res.arrayBuffer()),
+            isInline: true,
+            contentId: "customer-logo",
+          },
+        ],
+      };
+    }
+  } catch {
+    // Fall through: the test mail goes out without the logo.
+  }
+  return { body: body.replace(LOGO_IMG, ""), attachments: [] };
+}
 
 /**
  * Editor for the standardized notification templates.
@@ -56,6 +95,8 @@ export function EmailTemplateEditor() {
     const acquireDelegatedToken = useDelegatedToken();
     const { settings } = useSettings();
     const backendConfigured = settings.notificationsEnabled;
+    // The preview iframe cannot resolve cid:, so it loads the logo from its route.
+    const logoSrc = customerLogoSrc(useBranding().customerLogoHash);
 
     const [selectedKey, setSelectedKey] = useState<string>("inactive-apps-disabled");
     const currentTemplate: NotificationTemplate | undefined = templates[selectedKey];
@@ -126,7 +167,7 @@ export function EmailTemplateEditor() {
             documentUrl: link,
             faqUrl: faqLink,
           });
-          setPreviewHtml(rendered.body);
+          setPreviewHtml(logoSrc ? rendered.body.split(LOGO_CID).join(logoSrc) : rendered.body);
           setPreviewSubject(rendered.subject);
         } catch (err) {
           console.error("Preview render failed:", err);
@@ -136,7 +177,7 @@ export function EmailTemplateEditor() {
       }, PREVIEW_DEBOUNCE_MS);
 
       return () => clearTimeout(timer);
-    }, [subject, content, link, faqLink, selectedKey, currentTemplate, renderTemplate]);
+    }, [subject, content, link, faqLink, selectedKey, currentTemplate, renderTemplate, logoSrc]);
 
     // Subject validation
     const subjectError = !subject.trim() ? "Subject line is required." : null;
@@ -190,6 +231,7 @@ export function EmailTemplateEditor() {
           selectedKey,
           { subject, content: content ?? undefined, documentUrl: link, faqUrl: faqLink }
         );
+        const { body: mailBody, attachments } = await withInlineLogo(renderedBody);
 
         await graphFetch("/me/sendMail", {
           method: "POST",
@@ -197,8 +239,9 @@ export function EmailTemplateEditor() {
           body: JSON.stringify({
             message: {
               subject: renderedSubject,
-              body: { contentType: "HTML", content: renderedBody },
+              body: { contentType: "HTML", content: mailBody },
               toRecipients: [{ emailAddress: { address: currentAdminEmail } }],
+              ...(attachments.length > 0 && { attachments }),
             },
             saveToSentItems: true,
           }),

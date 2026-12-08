@@ -403,7 +403,7 @@ Assert-True ($global:Writes.Count -eq 0) 'sends no write request, -RequireAssign
 Assert-True (Test-Printed "What if: set 'Assignment required' to Yes") 'previews the Assignment-required switch'
 Assert-True ((Test-Printed "ENTRA_SELF_SERVICE_CLIENT_ID=$SS_APP_ID") -and (Test-Printed "ENTRA_ADMIN_GROUP_ID=$ADMIN_GROUP") -and (Test-Printed "ENTRA_OPERATOR_GROUP_ID=$OPERATOR_GROUP")) `
     'prints the ids of the existing Self-Service registration and both groups'
-Assert-True (Test-Printed 'except /api/health, /api/branding and /api/auth-config \(503\)\.') 'names the three public routes in the 503 line'
+Assert-True (Test-Printed 'except /api/health, /api/branding, /api/branding/logo and /api/auth-config \(503\)\.') 'names the four public routes in the 503 line'
 
 # ── 5. Contradictory switches ────────────────────────────────────────────────
 

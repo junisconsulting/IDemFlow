@@ -7,7 +7,8 @@
  * that the Exchange relay serves connected tenants only, that a tenant's account
  * domains are validated on PUT and survive ensure-home, and that the engine's
  * driftState neither leaves through GET /api/automations nor comes in through
- * POST or PUT, and that the switch never opens /api/me. A second backend boots
+ * POST or PUT, that the switch never opens /api/me, and how the customer logo
+ * is uploaded, refused, served and removed. A second backend boots
  * with the env pair, a Self-Service client id AND the switch set, to prove the
  * switch is then ignored, the sign-in gates really gate, and each gated request
  * writes its audit line with the full route. A third boots
@@ -604,6 +605,84 @@ it("serves a running job's progress and keeps it out of a write (run progress sp
   writeFileSync(automationsFile, JSON.stringify(rest));
 });
 
+/** A 1×1 PNG: the smallest real logo. */
+const PNG_1X1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const logoUrl = (query = "") => `http://127.0.0.1:${port}/api/branding/logo${query}`;
+/** Upload as the browser does: the raw file, a Content-Type the server does not trust. */
+const putLogo = (body: Buffer | string) =>
+  fetch(logoUrl(), { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body });
+const brandingHash = async () => (await (await api("/api/branding")).json()).customerLogoHash;
+
+describe("the customer logo (ADR 0030)", () => {
+  it("stores an uploaded PNG, serves it as image/png, and caches it for good only under its own hash", async () => {
+    expect(await brandingHash()).toBe("");
+    const upload = await putLogo(PNG_1X1);
+    expect(upload.status).toBe(200);
+    const { customerLogoHash } = await upload.json();
+    expect(customerLogoHash).toMatch(/^[0-9a-f]{12}$/);
+    expect(await brandingHash()).toBe(customerLogoHash);
+
+    const logo = await fetch(logoUrl(`?v=${customerLogoHash}`));
+    expect(logo.status).toBe(200);
+    expect(logo.headers.get("content-type")).toBe("image/png");
+    expect(logo.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(logo.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(Buffer.from(await logo.arrayBuffer()).equals(PNG_1X1)).toBe(true);
+    // No v, or a stale one, must never pin a logo in the browser cache.
+    for (const query of ["", "?v=000000000000"]) {
+      expect((await fetch(logoUrl(query))).headers.get("cache-control"), query).toBe("no-cache");
+    }
+  });
+
+  it("renders the mail preview with the cid reference, fitted into 180 × 40", async () => {
+    const { body } = await (await api("/api/notification-templates/app-attestation-start/render", "POST", {})).json();
+    expect(body).toMatch(/<img src="cid:customer-logo" alt="Customer logo" class="idf-logo" width="40" height="40" /);
+  });
+
+  it("refuses a text file, an SVG, a file over 256 KB, an empty one and one over the parser limit, keeping the previous logo", async () => {
+    const before = await brandingHash();
+    const cases: [Buffer | string, string][] = [
+      ["just text", "Only PNG or JPEG files can be used as the logo. Save an SVG logo as PNG first."],
+      [`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>`, "Only PNG or JPEG files can be used as the logo. Save an SVG logo as PNG first."],
+      [Buffer.concat([PNG_1X1, Buffer.alloc(262_145 - PNG_1X1.length)]), "The file is larger than 256 KB."],
+      ["", "The file is empty."],
+      [Buffer.alloc(2 * 1024 * 1024), "The file is larger than 256 KB."],
+    ];
+    for (const [body, error] of cases) {
+      const response = await putLogo(body);
+      expect(response.status, error).toBe(400);
+      expect(await response.json()).toEqual({ error });
+      expect(await brandingHash()).toBe(before);
+    }
+  });
+
+  it("answers 500, not 404, for a stored file that is no PNG or JPEG, so an export never reads it as no logo", async () => {
+    writeFileSync(path.join(dataDir, "customer-logo"), "not an image");
+    const logo = await fetch(logoUrl());
+    expect(logo.status).toBe(500);
+    expect(await logo.json()).toEqual({ error: "The stored customer logo cannot be used: the file is not a readable PNG or JPEG image." });
+    expect(await brandingHash()).toBe("");
+  });
+
+  it("refuses a test mail whose body is no text before it looks for the logo reference", async () => {
+    const send = await api("/api/send-notification", "POST", { to: "a@example.org", subject: "s", body: { html: "x" } });
+    expect(send.status).toBe(400);
+    expect(await send.json()).toEqual({ error: "The body must be HTML text." });
+  });
+
+  it("removes the logo, and a second removal succeeds too", async () => {
+    for (let i = 0; i < 2; i++) {
+      const removal = await api("/api/branding/logo", "DELETE");
+      expect(removal.status).toBe(200);
+      expect(await removal.json()).toEqual({ customerLogoHash: "" });
+    }
+    const logo = await fetch(logoUrl());
+    expect(logo.status).toBe(404);
+    expect(await logo.json()).toEqual({ error: expect.any(String) });
+    expect(await brandingHash()).toBe("");
+  });
+});
+
 describe("with ENTRA_TENANT_ID / ENTRA_CLIENT_ID set", () => {
   const gatedDir = mkdtempSync(path.join(tmpdir(), "idemflow-backend-boot-gated-"));
   let gatedPort: string;
@@ -645,7 +724,7 @@ describe("with ENTRA_TENANT_ID / ENTRA_CLIENT_ID set", () => {
     expect(seeded).not.toMatch(/ABCDEF12|AAAAAAAA/);
   });
 
-  it("keeps the three pre-sign-in routes open, the branding to its allowlist", async () => {
+  it("keeps the four pre-sign-in routes open, the branding to its allowlist", async () => {
     const health = await call("/api/health");
     expect(health.status).toBe(200);
     // Exactly these keys: the deploy script waits for `version` and `startedAt` to name a new process.
@@ -667,10 +746,8 @@ describe("with ENTRA_TENANT_ID / ENTRA_CLIENT_ID set", () => {
     expect(branding.status).toBe(200);
     expect(Object.keys(await branding.json()).sort()).toEqual(
       [
-        "customerLogoUrl",
         "customerLogoAltText",
-        "customerLogoWidth",
-        "customerLogoHeight",
+        "customerLogoHash",
         "teamName",
         "brandPrimary",
         "brandPrimarySoftBg",
@@ -683,6 +760,11 @@ describe("with ENTRA_TENANT_ID / ENTRA_CLIENT_ID set", () => {
         "brandBorderColor",
       ].sort(),
     );
+    // No logo stored: an empty hash, and the logo route answers 404 itself, never the gate's 401.
+    expect((await (await call("/api/branding")).json()).customerLogoHash).toBe("");
+    const logo = await call("/api/branding/logo");
+    expect(logo.status).toBe(404);
+    expect(await logo.json()).not.toHaveProperty("gate");
   });
 
   it("refuses /api/me before any body is parsed", async () => {
@@ -732,6 +814,8 @@ describe("with ENTRA_TENANT_ID / ENTRA_CLIENT_ID set", () => {
     ["GET", "/api/notification-templates"],
     ["PUT", "/api/posture-overrides"],
     ["POST", "/api/automations/auto-1/run"],
+    ["PUT", "/api/branding/logo"],
+    ["DELETE", "/api/branding/logo"],
     // Self-service routes
     ["GET", "/api/me/app-attestation"],
     ["POST", "/api/me/app-attestation/answer"],
@@ -786,22 +870,24 @@ describe("without ENTRA_TENANT_ID / ENTRA_CLIENT_ID, switch set, under NODE_ENV=
       body: body && JSON.stringify(body),
     });
 
-  it("keeps the three pre-sign-in routes open, the sign-in ids empty — a malformed one too", async () => {
+  it("keeps the four pre-sign-in routes open, the sign-in ids empty — a malformed one too", async () => {
     expect((await call("/api/health")).status).toBe(200);
     expect((await call("/api/branding")).status).toBe(200);
+    // No logo stored: the route's own 404, not the fail-closed 503.
+    expect((await call("/api/branding/logo")).status).toBe(404);
     const authConfig = await call("/api/auth-config");
     expect(authConfig.status).toBe(200);
     expect(await authConfig.json()).toEqual({ clientId: "", tenantId: "", selfServiceClientId: "" });
   });
 
   /**
-   * Every /api route server.cjs registers but the three public ones, read from
+   * Every /api route server.cjs registers but the four public ones, read from
    * its source with the path parameters filled in, so a route added later is
    * probed without being listed here (api-route-gate.test.ts classifies it).
    */
   const gatedRoutes = [...readFileSync(SERVER, "utf8").matchAll(/app\.(get|post|put|delete)\(\s*"(\/api[^"]*)"/g)]
     .map((m): [string, string] => [m[1].toUpperCase(), m[2].replace(/:\w+/g, "x")])
-    .filter(([method, route]) => !["GET /api/health", "GET /api/branding", "GET /api/auth-config"].includes(`${method} ${route}`));
+    .filter(([method, route]) => !["GET /api/health", "GET /api/branding", "GET /api/branding/logo", "GET /api/auth-config"].includes(`${method} ${route}`));
 
   it("finds the gated routes in server.cjs", () => {
     // An empty scan would let the it.each below pass on nothing.
@@ -939,6 +1025,15 @@ describe("two backends on one data directory (ADR 0029)", () => {
     expect(list.status).toBe(503);
     expect(await list.json()).toEqual(refusal);
     expect(existsSync(shared("automations.json"))).toBe(false);
+
+    // The customer logo follows the same rules (logo spec 35): no upload or removal, and a logo
+    // file read as missing answers 503, so a settings export never records "no logo".
+    for (const [method, body] of [["PUT", "x"], ["DELETE", undefined]] as const) {
+      const logo = await fetch(`http://127.0.0.1:${second.port}/api/branding/logo`, { method, body, headers: { "Content-Type": "application/octet-stream" } });
+      expect(logo.status, method).toBe(503);
+      expect(await logo.json()).toEqual(refusal);
+    }
+    expect((await b("/api/branding/logo")).status).toBe(503);
 
     // SIGTERM deletes the second's heartbeat file, so the first can resume; the first's file stays.
     const heartbeats = () => readdirSync(shared("instances"));

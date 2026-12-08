@@ -39,7 +39,7 @@ A new template needs three entries:
 
 `notification-templates.json` (the persisted store) holds only what an admin set: subject or content where they differ from the default, plus the Document and FAQ links (`adminFields`). A change to a shipped template therefore reaches every instance whose admin did not edit that field, with no migration. A template an admin did edit keeps the admin's whole content object, so a changed variable name (e.g. a button's `href`) does not reach it: say so in the release notes.
 
-Variables come from the engine's `build*Variables` helpers (`buildUserVariables`, `buildDeviceVariables`, `buildInactiveAppVariables`, `buildDriftReportVariables`), all ending in `commonMailVars` — extend those rather than inventing per-template variable plumbing. The run context (brand vars, contact block, logo, sender mailbox) comes from `buildMailContext` in `server.cjs`; extend it there, never re-inline the pipeline.
+Variables come from the engine's `build*Variables` helpers (`buildUserVariables`, `buildDeviceVariables`, `buildInactiveAppVariables`, `buildDriftReportVariables`), all ending in `commonMailVars` — extend those rather than inventing per-template variable plumbing. The run context (brand vars, contact block, logo, sender mailbox) comes from `buildMailContext` in `server.cjs`; extend it there, never re-inline the pipeline. A template writes `{{logoBlock}}`; the logo's inline attachment is added centrally by `sendNotificationEmail`, never by the template.
 
 ## 4. Verify (all of it, every time)
 

@@ -45,10 +45,13 @@ src/gui/cleanup-records.json
 # Holds approved CA policy snapshots — full policy bodies with the
 # tenant's group, user and location object ids.
 src/gui/ca-governance.json
+# The uploaded customer logo (binary)
+src/gui/customer-logo
 # Temp files of the atomic store write (left behind only by a crash mid-write)
 src/gui/*.json.tmp
 # Heartbeat files of running backends (ADR 0029), here when DATA_DIR is the source folder
 src/gui/instances/
+src/gui/customer-logo.tmp
 
 # Local working material — never committed
 /_*/

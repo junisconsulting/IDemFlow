@@ -5,7 +5,7 @@ import { getAuthConfig } from "@/config/runtimeConfig";
  * Backend calls to this instance's gated `/api` routes.
  *
  * The Express backend checks the home-tenant ID token on every `/api` route
- * but the three public ones (see auth-gate.cjs), and on the admin app's
+ * but the public ones (see auth-gate.cjs), and on the admin app's
  * routes also the role the route needs (IDemFlow Operator for the stores,
  * IDemFlow Admin for the instance settings). This module attaches that token; hiding the Settings navigation
  * is cosmetic, this is the part that carries the proof. A role refusal is not

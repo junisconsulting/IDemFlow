@@ -9,6 +9,7 @@ const { createCleanupRecordsStore } = require("./cleanup-records.cjs");
 const { readJsonOr, writeJsonAtomic, setReadRefusal } = require("./store.cjs");
 const { createInstanceGuard, pausedError, PAUSE_SENTENCE } = require("./instance-guard.cjs");
 const { AsyncLocalStorage } = require("node:async_hooks");
+const { LogoRefusal, prepareLogoUpload, logoHash, readStoredLogo, writeStoredLogo, removeStoredLogo, buildMailMessage } = require("./customer-logo.cjs");
 const { createAdminAppGate, createRoleChecks, createSelfServiceGate, insecureNoAuthActive, GUID_RE } = require("./auth-gate.cjs");
 const {
   validateGroupNamingConvention,
@@ -123,7 +124,7 @@ if (INSECURE_NO_AUTH) {
   // every gate answers 503, so say why at boot instead of 503s alone.
   console.error(
     "[auth] ENTRA_TENANT_ID / ENTRA_CLIENT_ID are not set, or not GUIDs — every /api route except " +
-      "/api/health, /api/branding and /api/auth-config answers 503. Set them to the app registration's directory (tenant) id " +
+      "/api/health, /api/branding, /api/branding/logo and /api/auth-config answers 503. Set them to the app registration's directory (tenant) id " +
       "and application (client) id. For local development without sign-in, leave both unset and set " +
       "IDEMFLOW_INSECURE_NO_AUTH=1.",
   );
@@ -258,18 +259,12 @@ const DEFAULT_CONFIG = {
   // keeps the page fast for admins who only govern security groups.
   includeM365Groups: false,
   // ── Customer Branding ─────────────────────────────────────
-  // White-label logo shown in the GUI sidebar/login splash and embedded
-  // at the top of every notification mail. Empty values disable the
-  // feature globally — the GUI falls back to the bundled product mark
-  // and mails render without a logo block. The frontend measures the
-  // image's natural dimensions on save and persists the proportional
-  // render width for a 40px target height, so Outlook (which honors
-  // HTML width/height attributes but ignores CSS sizing on images)
-  // displays the logo at the intended aspect ratio.
-  customerLogoUrl: "",       // HTTPS URL to a transparent PNG (no upload — admin hosts on SharePoint, CDN, ...)
+  // The white-label logo itself is no setting: it is the uploaded file
+  // `customer-logo` in DATA_DIR (customer-logo.cjs, ADR 0030), shown in
+  // the GUI sidebar/login splash and embedded in every notification mail.
+  // No file — the GUI falls back to the bundled product mark and mails
+  // render without a logo block.
   customerLogoAltText: "",   // Accessibility text — defaults to "Customer logo" at render time when empty
-  customerLogoWidth: 0,      // Render width in px (computed client-side from naturalWidth ÷ aspect ratio)
-  customerLogoHeight: 0,     // Render height in px (always 40 for current MVP — kept as a field for future flexibility)
   // ── Mail Branding Tokens ──────────────────────────────────
   // Visual tokens admins set in Settings → Mail Branding so notification
   // mails follow corporate identity. Empty strings (or invalid values for
@@ -438,7 +433,6 @@ const CONFIG_STRING_KEYS = [
   "serviceDeskPhone",
   "dryRunPreviewRecipients",
   "idemflowUrl",
-  "customerLogoUrl",
   "customerLogoAltText",
   "brandPrimary",
   "brandPrimarySoftBg",
@@ -481,8 +475,6 @@ function readConfig() {
     // Same strict check: absent = false (default data scope stays cloud-only).
     includeOnPremSyncedGroups: fileConfig.includeOnPremSyncedGroups === true,
     includeM365Groups: fileConfig.includeM365Groups === true,
-    customerLogoWidth: Number(fileConfig.customerLogoWidth) || 0,
-    customerLogoHeight: Number(fileConfig.customerLogoHeight) || 0,
     brandCardRadius: Number(fileConfig.brandCardRadius) || 0,
     // || 480, not || 0 — zero is not a valid TAP lifetime, so a missing or
     // corrupted value falls back to the shipped default.
@@ -696,6 +688,17 @@ function refusePaused(res) {
   return true;
 }
 
+/**
+ * The stored customer logo for mails, the branding hash and Tenant Documentation: a file read as
+ * missing while paused may only be the other process's rename, so it counts as unreadable, never
+ * as "no logo" (logo spec 35, ADR 0029).
+ */
+function readLogo() {
+  const logo = readStoredLogo(DATA_DIR);
+  if (logo.status !== "absent" || !instanceGuard.isPaused()) return logo;
+  return { status: "unreadable", reason: "IDemFlow is paused, and the file may be another process's write in progress" };
+}
+
 // `paused` is the ISO time the reported pause began, or null (decision 33); 200 either way, or
 // App Service would never finish a container switch (decision 15).
 app.get("/api/health", (_req, res) => {
@@ -717,10 +720,7 @@ app.get("/api/health", (_req, res) => {
 app.get("/api/branding", (_req, res) => {
   const config = readConfig();
   const keys = [
-    "customerLogoUrl",
     "customerLogoAltText",
-    "customerLogoWidth",
-    "customerLogoHeight",
     "teamName",
     "brandPrimary",
     "brandPrimarySoftBg",
@@ -732,7 +732,33 @@ app.get("/api/branding", (_req, res) => {
     "brandTableBg",
     "brandBorderColor",
   ];
-  res.json(Object.fromEntries(keys.map((key) => [key, config[key]])));
+  // The logo's short hash, "" when none is stored: the browser loads
+  // /api/branding/logo?v=<hash>, so a new upload changes the URL.
+  const logo = readLogo();
+  res.json({ ...Object.fromEntries(keys.map((key) => [key, config[key]])), customerLogoHash: logo.status === "ok" ? logoHash(logo.bytes) : "" });
+});
+
+/**
+ * The uploaded customer logo, for anyone (the splash shows it before sign-in):
+ * only ever a PNG or JPEG with its own Content-Type, never an SVG (ADR 0030).
+ * Cached for good only when ?v names the current file's hash, so a stale or
+ * missing v cannot pin an old logo in the browser cache. Absent → 404,
+ * unreadable → 500 with the reason, so the settings export never mistakes a
+ * broken file for "no logo" (decision 38); missing while paused → 503, like
+ * every store (decision 35). Answered here: the request must never fall
+ * through to the gates.
+ */
+app.get("/api/branding/logo", (req, res) => {
+  const logo = readStoredLogo(DATA_DIR);
+  if (logo.status === "absent" && instanceGuard.isPaused()) return sendPaused(res);
+  if (logo.status === "absent") return res.status(404).json({ error: "No customer logo is stored." });
+  if (logo.status !== "ok") return res.status(500).json({ error: `The stored customer logo cannot be used: ${logo.reason}.` });
+  res.set({
+    "Content-Type": logo.contentType,
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": req.query.v === logoHash(logo.bytes) ? "public, max-age=31536000, immutable" : "no-cache",
+  });
+  res.send(logo.bytes);
 });
 
 // ── Sign-in configuration — read, before sign-in ──────────────
@@ -768,6 +794,47 @@ app.use("/api/me", selfServiceGate);
 // marker, never by a path test here. Also before the body parsers.
 app.use("/api", adminAppGate);
 
+// ── Customer logo — upload and removal ──────────────────────
+// Registered after the mount gates and BEFORE the JSON parsers, so the upload
+// is read as raw bytes whatever Content-Type it claims (ADR 0030); its own
+// parser runs only after the role check. The 1 MB parser limit lets a
+// slightly oversize file reach prepareLogoUpload's own 256 KB sentence.
+/**
+ * Store an uploaded customer logo (PNG or JPEG) in place
+ * of the previous one, for IDemFlow Admins. A refused file answers 400 with
+ * the reason in one sentence and leaves the previous logo as it was.
+ */
+app.put(
+  "/api/branding/logo",
+  requireIdemflowAdmin,
+  express.raw({ type: () => true, limit: "1mb" }),
+  (req, res) => {
+    if (refusePaused(res)) return;
+    let logo;
+    try {
+      // No body at all leaves req.body undefined: that is an empty file too.
+      logo = prepareLogoUpload(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+    } catch (err) {
+      if (err instanceof LogoRefusal) return res.status(400).json({ error: err.message });
+      throw err;
+    }
+    writeStoredLogo(DATA_DIR, logo.bytes);
+    res.json({ customerLogoHash: logoHash(logo.bytes) });
+  },
+  // A body over the parser limit: the same plain sentence as any oversize file.
+  (err, _req, res, next) => {
+    if (err && err.type === "entity.too.large") return res.status(400).json({ error: "The file is larger than 256 KB." });
+    next(err);
+  },
+);
+
+/** Remove the customer logo, for IDemFlow Admins; no logo stored counts as done. */
+app.delete("/api/branding/logo", requireIdemflowAdmin, (_req, res) => {
+  if (refusePaused(res)) return;
+  removeStoredLogo(DATA_DIR);
+  res.json({ customerLogoHash: "" });
+});
+
 // An approved Conditional Access snapshot is a set of whole policy
 // bodies: ~1.8 kB each, so a tenant near the 195-policy ceiling sends
 // well over 300 kB and the default 100 kB limit answers 413. Raised
@@ -793,7 +860,7 @@ app.use("/api", (req, _res, next) => (req.method === "GET" ? apiRead.run(true, n
  *  instance's governance). Sensitive fields (client secret) are masked. */
 app.get("/api/config", requireIdemflowOperator, (_req, res) => {
   const config = readConfig();
-  // String settings (contacts, branding tokens, logo URL, …) are surfaced
+  // String settings (contacts, branding tokens, logo alt text, …) are surfaced
   // verbatim via CONFIG_STRING_KEYS so the Settings UI can pre-fill every
   // input with the currently effective value.
   const payload = {
@@ -823,8 +890,6 @@ app.get("/api/config", requireIdemflowOperator, (_req, res) => {
     // system-assigned MI" which is what Azure picks when no client_id is
     // forwarded to the IDENTITY_ENDPOINT.
     managedIdentityClientId: config.managedIdentityClientId,
-    customerLogoWidth: config.customerLogoWidth,
-    customerLogoHeight: config.customerLogoHeight,
     brandCardRadius: config.brandCardRadius,
     tapLifetimeMinutes: config.tapLifetimeMinutes,
     // Effective brand tokens (config value or shipped default).
@@ -870,10 +935,7 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
     schedulerEnabled,
     includeOnPremSyncedGroups,
     includeM365Groups,
-    customerLogoUrl,
     idemflowUrl,
-    customerLogoWidth,
-    customerLogoHeight,
     brandPrimary,
     brandPrimarySoftBg,
     brandPageBg,
@@ -983,19 +1045,6 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
     }
   }
 
-  // Reject non-HTTPS logo URLs so external mail clients don't refuse to
-  // load mixed content and SharePoint/CDN-hosted assets stay encrypted
-  // in transit. An empty string is allowed and clears the logo.
-  if (
-    typeof customerLogoUrl === "string" &&
-    customerLogoUrl.length > 0 &&
-    !/^https:\/\//i.test(customerLogoUrl)
-  ) {
-    return res.status(400).json({
-      error: "Customer logo URL must use https:// — http URLs are blocked by mail clients.",
-    });
-  }
-
   // IDemFlow URL: the mail's rule (idemflowBaseUrl), stored normalised by
   // the string loop below; empty clears it. http stays allowed for a
   // plain-HTTP host.
@@ -1057,12 +1106,6 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
     // Numeric fields are coerced so a missing or invalid payload value
     // falls back to the current persisted value rather than NaN-poisoning
     // the JSON file.
-    customerLogoWidth: customerLogoWidth !== undefined
-      ? (Number(customerLogoWidth) || 0)
-      : current.customerLogoWidth,
-    customerLogoHeight: customerLogoHeight !== undefined
-      ? (Number(customerLogoHeight) || 0)
-      : current.customerLogoHeight,
     brandCardRadius: brandCardRadius !== undefined
       ? (Number.isFinite(Number(brandCardRadius)) && Number(brandCardRadius) >= 0
           ? Math.round(Number(brandCardRadius))
@@ -1157,22 +1200,22 @@ async function sendNotificationEmail({ to, subject, body, senderMailbox, token }
     activeToken = token || (await acquireBackendToken(config));
   }
 
+  // The customer logo travels as an inline attachment, read at send time
+  // (ADR 0030); a body that references it while none can be read loses its
+  // <img> and goes out without the logo instead of failing.
+  const stored = body.includes("cid:customer-logo") ? readLogo() : null;
+  if (stored && stored.status !== "ok") {
+    console.warn(`[Notification] Mail sent without the customer logo: ${stored.status === "absent" ? "no logo is stored" : stored.reason}.`);
+  }
+  const message = buildMailMessage({ to, subject, body }, stored);
+
   const graphResponse = await fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${activeToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      message: {
-        subject,
-        body: { contentType: "HTML", content: body },
-        toRecipients: (Array.isArray(to) ? to : [to]).map((addr) => ({
-          emailAddress: { address: addr },
-        })),
-      },
-      saveToSentItems: false,
-    }),
+    body: JSON.stringify({ message, saveToSentItems: false }),
   });
 
   if (!graphResponse.ok) {
@@ -1218,6 +1261,7 @@ function buildMailContext(config, token) {
   // Brand tokens resolved once per request so contact-block link colours
   // and the {{brand*}} placeholders in the template body stay in sync.
   const brandVars = buildBrandVariables(config);
+  const logo = readLogo();
   return {
     brandVars,
     // Pre-rendered IT Service Contacts block — empty string when nothing
@@ -1231,14 +1275,9 @@ function buildMailContext(config, token) {
       brandTableBg: brandVars.brandTableBg,
       brandBorderColor: brandVars.brandBorderColor,
     }),
-    // Pre-rendered customer logo block — empty when no logo is configured
-    // so the colored severity header stays the topmost element.
-    logoBlock: buildLogoHtml({
-      url: config.customerLogoUrl,
-      altText: config.customerLogoAltText,
-      width: config.customerLogoWidth,
-      height: config.customerLogoHeight,
-    }),
+    // Pre-rendered customer logo block, sized from the stored file's header —
+    // empty when no readable logo is stored; sendNotificationEmail attaches it.
+    logoBlock: buildLogoHtml({ width: logo.width, height: logo.height, altText: config.customerLogoAltText }),
     // Raw contact fields, surfaced verbatim for per-field template use.
     contacts: {
       itsmIncidentUrl: config.itsmIncidentUrl,
@@ -1308,6 +1347,8 @@ app.post("/api/send-notification", requireIdemflowAdmin, async (req, res) => {
       .status(400)
       .json({ error: "Missing required fields: to, subject, body" });
   }
+  // The send function searches the body for the logo reference, so it must be text.
+  if (typeof body !== "string") return res.status(400).json({ error: "The body must be HTML text." });
 
   const config = readConfig();
   const auth = resolveSendToken(req, config, res);
@@ -2925,8 +2966,8 @@ async function runAutomationWithEngine(automation, delegatedToken = null) {
     // A long job names its current step for the jobs pages (run progress spec 2, 3).
     reportStep: (step) => reportRunStep(automation.id, step),
     appVersion: APP_VERSION,
-    // ... and the customer logo of Settings → Branding for its start page (start page spec 16, 20).
-    customerLogo: { url: config.customerLogoUrl || "", altText: config.customerLogoAltText || "" },
+    // ... and the uploaded customer logo for its start page (start page spec 16, 20; logo spec 17).
+    customerLogo: { read: readLogo, altText: config.customerLogoAltText || "" },
   };
 
   return executeAutomation(template, automation.parameters, token, mode, context);

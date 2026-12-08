@@ -1015,7 +1015,7 @@ Write-Host "   ENTRA_ADMIN_GROUP_ID=$adminGroupOut" -ForegroundColor Green
 Write-Host "   ENTRA_OPERATOR_GROUP_ID=$operatorGroupOut" -ForegroundColor Green
 Write-Host ""
 Write-Host "   Without ENTRA_CLIENT_ID and ENTRA_TENANT_ID the backend refuses every /api route" -ForegroundColor DarkGray
-Write-Host "   except /api/health, /api/branding and /api/auth-config (503)." -ForegroundColor DarkGray
+Write-Host "   except /api/health, /api/branding, /api/branding/logo and /api/auth-config (503)." -ForegroundColor DarkGray
 Write-Host ""
 # docker-compose.yml fills ENTRA_* from them; Vite reads them at build time. An App Service web app gets the ids from ENTRA_*.
 Write-Host "   For Docker Compose (root .env, which fills ENTRA_* from them) and a local src/gui/.env;" -ForegroundColor DarkGray

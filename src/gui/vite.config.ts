@@ -68,6 +68,8 @@ export default defineConfig({
         "**/pim-activation-history.json",
         "**/tenants.json",
         "**/cleanup-records.json",
+        "**/customer-logo",
+        "**/customer-logo.tmp",
       ],
     },
     // Proxy API calls to the Express backend during development.

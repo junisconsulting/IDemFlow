@@ -41,6 +41,11 @@ const ROUTES: Record<string, Gate> = {
   "GET /api/health": "public",
   // The splash screen reads the branding before any token exists: a literal allowlist.
   "GET /api/branding": "public",
+  // The uploaded logo the splash shows: a PNG or JPEG, never an SVG (ADR 0030).
+  "GET /api/branding/logo": "public",
+  // Changing the logo of every mail, the sidebar and the Tenant Documentation.
+  "PUT /api/branding/logo": "requireIdemflowAdmin",
+  "DELETE /api/branding/logo": "requireIdemflowAdmin",
   // The ids the SPA signs in with, which its bundle carries anyway.
   "GET /api/auth-config": "public",
   // Mailbox, backend identity ids and the naming pattern: not for outsiders (B45).
@@ -160,10 +165,10 @@ describe("/api route gates", () => {
     expect(others).toEqual(OTHER_REGISTRATIONS);
   });
 
-  it("holds decision 23's classes: 3 public, 2 self-service, 9 operator, 1 gateConfigWrite, 25 admin", () => {
+  it("holds decision 23's classes: 4 public, 2 self-service, 9 operator, 1 gateConfigWrite, 27 admin", () => {
     const count = (gate: Gate) => Object.values(ROUTES).filter((g) => g === gate).length;
     const classes: Gate[] = ["public", "self-service", "requireIdemflowOperator", "gateConfigWrite", "requireIdemflowAdmin"];
-    expect(classes.map(count)).toEqual([3, 2, 9, 1, 25]);
+    expect(classes.map(count)).toEqual([4, 2, 9, 1, 27]);
   });
 
   it.each(Object.entries(ROUTES))("%s carries %s", (route, gate) => {

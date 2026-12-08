@@ -279,11 +279,11 @@ yourself when moving an instance.
 
 The unprefixed pair is the trust anchor of the backend's sign-in checks. **Without it,
 or with either value not a GUID, the backend fails closed:** every `/api` route except
-`GET /api/health`, `GET /api/branding` and `GET /api/auth-config` answers 503, and the
-boot log says so:
+`GET /api/health`, `GET /api/branding`, `GET /api/branding/logo` and `GET /api/auth-config`
+answers 503, and the boot log says so:
 
 ```
-[auth] ENTRA_TENANT_ID / ENTRA_CLIENT_ID are not set, or not GUIDs — every /api route except /api/health, /api/branding and /api/auth-config answers 503.
+[auth] ENTRA_TENANT_ID / ENTRA_CLIENT_ID are not set, or not GUIDs — every /api route except /api/health, /api/branding, /api/branding/logo and /api/auth-config answers 503.
 ```
 
 `ENTRA_SELF_SERVICE_CLIENT_ID` is checked on its own. Missing, not a GUID, or equal to
@@ -308,7 +308,7 @@ all five ids.
 
 ## Backup and moving an instance
 
-All admin-mutable state is JSON files in `DATA_DIR`. Stop the backend and copy:
+All admin-mutable state is files in `DATA_DIR`, JSON except the logo. Stop the backend and copy:
 
 | File | Contents |
 | --- | --- |
@@ -321,13 +321,16 @@ All admin-mutable state is JSON files in `DATA_DIR`. Stop the backend and copy:
 | `pim-activation-history.json` | PIM activation history, per tenant |
 | `app-attestations.json` | The running App Owner Attestation campaign of each job: its apps, their owners, which mails went out, the owners' answers |
 | `cleanup-records.json` | What Inactive Guest Cleanup and the two app cleanup jobs disabled, and the deletion date their mail named. Without it nothing disabled so far is deleted automatically |
+| `customer-logo` | The uploaded customer logo, a PNG or JPEG (no file extension) |
 
 A missing file falls back to defaults, so a partial copy is safe.
 
 For a lighter path there is **Settings → Export / Import**, which covers the same
 stores except `.env`, the PIM activation history, the App Owner Attestation campaigns and the cleanup records, runs over the normal APIs (so an import cannot bypass a
 validation the UI is subject to), and imports automations **disabled** so a fresh
-instance never starts firing tenant-changing jobs on arrival.
+instance never starts firing tenant-changing jobs on arrival. The customer logo travels
+inside the export file; importing a backup without a logo removes the instance's logo,
+so the instance matches the backup.
 
 ### The data directory is T0 data
 

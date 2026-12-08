@@ -330,7 +330,7 @@ Server deployment, more tenants, unattended jobs and troubleshooting:
 ## Security and permissions
 
 <p align="center">
-  <img src="docs/images/security.svg" alt="Who acts as whom: in the browser you act with your own sign-in, so Microsoft's APIs allow only what your Entra roles allow and changes show your name in the audit log. A scheduled job acts as the backend identity, a managed identity or an app registration, limited to what you grant it. Reading IDemFlow's own data needs IDemFlow Operator, changing it IDemFlow Admin, and app owners see only their own apps. Only jobs, and the owner page's check of who owns an app, use an identity of their own. Configuration stays with you as JSON files, sign-in tokens stay in the browser session, there is no telemetry, and beyond Microsoft's services IDemFlow loads only a logo URL you set yourself." width="100%">
+  <img src="docs/images/security.svg" alt="Who acts as whom: in the browser you act with your own sign-in, so Microsoft's APIs allow only what your Entra roles allow and changes show your name in the audit log. A scheduled job acts as the backend identity, a managed identity or an app registration, limited to what you grant it. Reading IDemFlow's own data needs IDemFlow Operator, changing it IDemFlow Admin, and app owners see only their own apps. Only jobs, and the owner page's check of who owns an app, use an identity of their own. Configuration stays with you as JSON files, sign-in tokens stay in the browser session, and there is no telemetry." width="100%">
 </p>
 
 - **Nothing changes unseen.** Drift is listed before anything is written, a fix sends

@@ -20,10 +20,11 @@ UI.
 | **Governance** | App-registration governance switches (purpose, owner, description, service management reference, required tags) | No governance is enforced on new app registrations |
 | **Notifications & Communication → Dry Run** | **Scheduler master switch** — off by default | Automations run only when someone clicks Run Now. Configuring backend credentials never arms the scheduler by itself. |
 
-Notification mails name IDemFlow in text only ("Powered by IDemFlow"), so opening one
-loads nothing from `junis.de`. The only remote image in a mail is the logo you set under
-*Settings → Notifications & Communication → Appearance*, which the recipient's mail
-client loads from your URL when a mail is opened.
+Notification mails name IDemFlow in text only ("Powered by IDemFlow") and load no remote
+image, so opening one loads nothing from `junis.de` or anywhere else. The logo you upload
+under *Settings → Notifications & Communication → Appearance* travels inside each mail as
+an embedded image, so it shows without the reader allowing images to download. Some mail
+clients may additionally show a paperclip or an attachment entry for it.
 
 ## Check the setup end to end
 

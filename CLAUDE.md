@@ -140,7 +140,7 @@ When generating or validating group names, always enforce these rules. Never sug
 ## Quality Standards
 
 - Technical correctness over completeness — flag gaps rather than introduce errors
-- Until the first release nothing runs in production: change stored formats and remove features outright — no migration, no fallback for old data, no upgrade steps in the release notes
+- Until the first productive instance runs, nothing runs in production: change stored formats and remove features outright — no migration, no fallback for old data, no upgrade steps in the release notes
 - When reviewing documents, look for errors, gaps, and weaknesses — not confirmation
 - Challenge tier classifications against known attack paths — as a change to a rule, a curated list or an exception with its reason, never as a local override
 - Flag Microsoft platform limits that may be overlooked

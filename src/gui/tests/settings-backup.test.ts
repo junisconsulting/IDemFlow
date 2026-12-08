@@ -14,6 +14,7 @@ import {
   BACKUP_VERSION,
   type BackupSources,
 } from "../src/lib/settings-backup";
+import { base64ToBytes, bytesToBase64 } from "../src/lib/base64";
 import type { Automation } from "../src/types/automation";
 import type { NotificationTemplate } from "../src/types/notificationTemplate";
 import type { ConnectedTenant } from "../src/types/tenant";
@@ -44,6 +45,7 @@ function sources(overrides: Partial<BackupSources> = {}): BackupSources {
     postureOverrides: { version: 1, overrides: {}, activePostures: {} },
     caGovernance: { version: 1, tenants: {} },
     tenants: [],
+    customerLogo: null,
     appVersion: "1.2.3",
     ...overrides,
   };
@@ -412,6 +414,38 @@ describe("Account domains", () => {
       const parsed = parseBackup(JSON.stringify({ idemflow: { version: BACKUP_VERSION }, accountDomains }));
       expect(parsed, JSON.stringify(accountDomains)).toEqual({
         error: "The account domains section of this file is damaged.",
+      });
+    }
+  });
+});
+
+describe("Customer logo", () => {
+  // A PNG signature plus bytes above 127, so the Base64 round trip is binary-safe.
+  const logoBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0x80]);
+
+  it("round-trips the file's bytes through parseBackup, outside the config section", () => {
+    const backup = buildBackup(sources({ customerLogo: bytesToBase64(logoBytes.buffer) }));
+    expect(backup.config).not.toHaveProperty("customerLogo");
+    const parsed = parseBackup(JSON.stringify(backup));
+    expect("error" in parsed).toBe(false);
+    if ("error" in parsed) return;
+    expect(base64ToBytes(parsed.backup.customerLogo ?? "")).toEqual(logoBytes);
+  });
+
+  it("leaves the section out when the instance has no logo, and parses that as none", () => {
+    const backup = buildBackup(sources());
+    expect(backup).not.toHaveProperty("customerLogo");
+    const parsed = parseBackup(JSON.stringify(backup));
+    expect("error" in parsed).toBe(false);
+    if ("error" in parsed) return;
+    expect(parsed.backup.customerLogo).toBeUndefined();
+  });
+
+  it("rejects a damaged section before anything is written", () => {
+    for (const customerLogo of ["", "not base64!", "abc", 42, null, ["iVBORw=="]]) {
+      const parsed = parseBackup(JSON.stringify({ idemflow: { version: BACKUP_VERSION }, customerLogo }));
+      expect(parsed, JSON.stringify(customerLogo)).toEqual({
+        error: "The customer logo section of this file is damaged.",
       });
     }
   });

@@ -72,6 +72,9 @@ or changed?"* → MINOR. Neither → PATCH. Edge rules:
 - **The highest bump wins.** One MAJOR hunk among twenty fixes makes the release MAJOR.
 - **Any required action goes bold in the first line, whatever the bump** — a MINOR whose new
   feature needs consent names it there too, with "in every connected tenant".
+- **Until the first productive instance runs**, a `DATA_DIR` file or the settings-export format
+  changed without migration needs no migration and no operator step, so it alone makes no MAJOR
+  (root `CLAUDE.md`, "Quality Standards").
 - **A security fix is a PATCH** and ships promptly; MAJOR only when the fix itself demands action.
 - **1.0.0 was a declaration, not a count** — an action-required change is MAJOR from here on, with
   no 0.x escape hatch. **No prereleases** (`-rc`, `-beta`, `-local`).

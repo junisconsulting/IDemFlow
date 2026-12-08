@@ -17,7 +17,7 @@
  * deleted), badges with their emoji fallback, and the logo with its warning
  * row and kept file.
  */
-import { describe, it, expect, afterAll, afterEach, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -925,7 +925,6 @@ const LATER = new Date("2026-12-02T03:00:00Z");
 
 describe("runTenantDocumentation — start page (start page spec)", () => {
   beforeEach(() => freshRepository());
-  afterEach(() => vi.unstubAllGlobals());
 
   it("stamps version 1 on the first commit, keeps version and date on an unchanged run, bumps both on a change", async () => {
     await runAgainstRepo({ m: model(), pdf: true });
@@ -1013,13 +1012,12 @@ describe("runTenantDocumentation — start page (start page spec)", () => {
     expect(show("Tenant-Documentation.md")?.toString()).toContain("| ✅ In sync |");
   });
 
-  const LOGO_URL = "https://cdn.contoso.example/logo.png?sig=secret";
-  const LOGO_CONTEXT = { customerLogo: { url: LOGO_URL, altText: "Contoso" } };
-  /** A PNG the loader keeps byte for byte */
+  /** A PNG as the uploaded logo, and the context seam that hands it to the run as readStoredLogo would */
   const PNG = realPictures.svgToPng('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="#1e40af"/></svg>', { width: 20 });
+  const logoContext = (stored: Record<string, unknown>) => ({ customerLogo: { read: () => stored, altText: "Contoso" } });
+  const LOGO_CONTEXT = logoContext({ status: "ok", bytes: PNG, kind: "png", contentType: "image/png", width: 20, height: 10 });
 
-  it("commits the logo, shows it on the start page and builds it into the PDF", async () => {
-    vi.stubGlobal("fetch", async () => new Response(new Uint8Array(PNG), { status: 200 }));
+  it("commits the stored logo, shows it on the start page and builds it into the PDF", async () => {
     const run = await runAgainstRepo({ m: model(), pdf: true, context: LOGO_CONTEXT, params: { startPage: true } });
     expect(run.run.status).toBe("success");
     expect(show("Tenant-Documentation/.attachments/logo.png")?.equals(PNG)).toBe(true);
@@ -1031,32 +1029,25 @@ describe("runTenantDocumentation — start page (start page spec)", () => {
     });
   });
 
-  it.each([
-    ["a 404", () => new Response("gone", { status: 404 }), "the server answered 404"],
-    ["a file that is too large", () => new Response(new Uint8Array(PNG), { status: 200, headers: { "content-length": String(2 * 1024 * 1024) } }), "larger than"],
-    ["a file of the wrong type", () => new Response("GIF89a....", { status: 200 }), "not a PNG, JPEG or SVG image"],
-  ])("keeps the committed logo and adds a warning row on %s", async (_name, answer, reason) => {
-    vi.stubGlobal("fetch", async () => new Response(new Uint8Array(PNG), { status: 200 }));
+  it("keeps the committed logo and adds a warning row when the stored file is unreadable", async () => {
     await runAgainstRepo({ m: model(), context: LOGO_CONTEXT });
     const before = commits().length;
 
-    vi.stubGlobal("fetch", async () => answer());
-    const run = await runAgainstRepo({ m: model(), context: LOGO_CONTEXT, now: LATER });
+    const run = await runAgainstRepo({ m: model(), context: logoContext({ status: "unreadable", reason: "the file could not be read (EIO)" }), now: LATER });
     expect(run.run.status).toBe("success");
-    const warning = run.run.actions.find((r) => r.resourceName === "Customer logo");
-    expect(warning).toMatchObject({ result: "failed" });
-    expect(warning?.error).toContain(reason);
-    expect(warning?.error).toContain("the logo committed earlier stays");
-    expect(warning?.error).not.toContain("secret");
+    expect(run.run.actions.find((r) => r.resourceName === "Customer logo")).toMatchObject({
+      resourceIdentifier: "Settings → Notifications & Communication → Appearance",
+      result: "failed",
+      error: "The customer logo could not be read: the file could not be read (EIO); the logo committed earlier stays.",
+    });
     expect(run.run.actions.map((r) => r.action)).toContain("No change since the last run");
     expect(commits()).toHaveLength(before);
     expect(show("Tenant-Documentation/.attachments/logo.png")?.equals(PNG)).toBe(true);
   });
 
-  it("drops the logo when the setting is emptied, without a warning", async () => {
-    vi.stubGlobal("fetch", async () => new Response(new Uint8Array(PNG), { status: 200 }));
+  it("drops the committed logo when none is stored, without a warning", async () => {
     await runAgainstRepo({ m: model(), context: LOGO_CONTEXT });
-    const run = await runAgainstRepo({ m: model(), context: { customerLogo: { url: "", altText: "" } } });
+    const run = await runAgainstRepo({ m: model(), context: logoContext({ status: "absent" }) });
     expect(run.run.actions.some((r) => r.resourceName === "Customer logo")).toBe(false);
     expect(show("Tenant-Documentation/.attachments/logo.png")).toBeNull();
     expect(commits()[0]).toBe("Tenant documentation: 1 page changed (Tenant Documentation)");

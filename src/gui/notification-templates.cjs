@@ -25,13 +25,10 @@ const TEMPLATES_PATH = path.join(
 
 // ── Customer logo size ──────────────────────────────────────
 //
-// Target render height in px for the customer logo block. The frontend
-// measures the natural image dimensions and computes the persisted
-// `customerLogoWidth` / `customerLogoHeight` proportional to this
-// target; buildLogoHtml renders the persisted values verbatim, with
-// the CSS max-height/max-width caps below as the back-stop for
-// hand-edited oversize configs. The caps MUST stay synchronised with
-// this constant.
+// The box the customer logo block is fitted into lives in
+// customer-logo.cjs (mailLogoSize), because the send function sizes the
+// attached logo with the same rule; the CSS max-height/max-width caps
+// below repeat the box for clients that honour CSS.
 //
 // Sized as a restrained signature-adjacent mark, NOT a banner:
 // the logo competes for visual weight with a ~13 px footer text, so
@@ -39,8 +36,11 @@ const TEMPLATES_PATH = path.join(
 // whitespace effectively render smaller than the cap; the Mail
 // Branding preview in Settings shows the final size so admins can
 // trim padded assets before saving.
-const TARGET_LOGO_HEIGHT_PX = 40;
-const MAX_LOGO_WIDTH_PX = 180;
+const {
+  MAIL_LOGO_HEIGHT_PX: TARGET_LOGO_HEIGHT_PX,
+  MAIL_LOGO_MAX_WIDTH_PX: MAX_LOGO_WIDTH_PX,
+  mailLogoSize,
+} = require("./customer-logo.cjs");
 
 // ── Mail branding tokens ────────────────────────────────────
 //
@@ -171,10 +171,9 @@ function resolveTeamName(config = {}) {
 // ── Vendor attribution ──────────────────────────────────────
 //
 // The "Powered by" footer names the product in text only. A product mark
-// would have to be a remote image (Outlook desktop strips data: URIs,
-// CID attachments would need plumbing at every dispatch site), and the
-// recipient's mail client would then request it from the vendor's host
-// on every opened mail of every instance.
+// would add an inline attachment to every mail of every instance (Outlook
+// desktop strips data: URIs, and a remote image would be requested from
+// the vendor's host on every opened mail).
 const PRODUCT_NAME = "IDemFlow";
 
 // ── Built-in default templates ──────────────────────────────
@@ -1124,9 +1123,9 @@ function buildContactBlockHtml({
  * marketing. Recognised pattern in ServiceNow / SAP / GitHub
  * lifecycle mails.
  *
- * Returns an empty string when no customer logo URL is configured —
- * the right cell of the footer table then renders as empty
- * whitespace; the signature on the left stays unchanged.
+ * Returns an empty string when no readable logo is stored (the caller
+ * then passes no size) — the right cell of the footer table then renders
+ * as empty whitespace; the signature on the left stays unchanged.
  *
  * Output is a bare <img> tag (no wrapping div) so the template body
  * controls layout via the surrounding `<td align="right" valign="bottom">`.
@@ -1135,29 +1134,20 @@ function buildContactBlockHtml({
  * unlike CSS `text-align`/`margin-left:auto` on a wrapping div which
  * Outlook desktop ignores for block-level children.
  *
- * The width/height HTML attributes (not CSS) are required because
- * Outlook for Windows ignores CSS sizing on images. The frontend
- * measures the natural image dimensions via the browser
- * (new Image(); naturalWidth/Height) and computes the render width
- * proportional to a 40px target height, so the logo never gets
- * letter-boxed or stretched. Legacy configs without measured
- * dimensions fall back to CSS max-height sizing only.
+ * The image is the inline attachment `cid:customer-logo` that
+ * sendNotificationEmail adds (ADR 0030). The width/height HTML
+ * attributes (not CSS) are required because Outlook for Windows ignores
+ * CSS sizing on images: the logo's natural size is fitted into the
+ * TARGET_LOGO_HEIGHT_PX × MAX_LOGO_WIDTH_PX box with one scale for both
+ * sides (mailLogoSize), so it is never squashed.
  */
-function buildLogoHtml({ url = "", altText = "", width = 0, height = 0 } = {}) {
-  if (!url || typeof url !== "string") return "";
+function buildLogoHtml({ width = 0, height = 0, altText = "" } = {}) {
+  const naturalW = Number(width);
+  const naturalH = Number(height);
+  if (!(naturalW > 0) || !(naturalH > 0)) return "";
 
-  const safeUrl = escapeHtml(url);
+  const { width: renderW, height: renderH } = mailLogoSize(naturalW, naturalH);
   const safeAlt = escapeHtml(altText || "Customer logo");
-
-  // Apply HTML width/height attributes only when both were measured.
-  // Falling back to CSS-only sizing keeps legacy configs working
-  // (e.g. a fresh install whose admin manually edited the JSON). The
-  // CSS max caps below back-stop hand-edited oversize values.
-  const persistedW = Number(width);
-  const persistedH = Number(height);
-  const sizeAttrs = persistedW > 0 && persistedH > 0
-    ? ` width="${Math.round(persistedW)}" height="${Math.round(persistedH)}"`
-    : "";
 
   // border:0 + outline:none disable the default linked-image blue
   // border some legacy Outlook versions still draw.
@@ -1165,13 +1155,8 @@ function buildLogoHtml({ url = "", altText = "", width = 0, height = 0 } = {}) {
   // push the img to the right edge — display:block would force the
   // img to its own line and ignore align. vertical-align:bottom
   // anchors it to the signature baseline in the left cell.
-  //
-  // ⚠ The max-height / max-width CSS caps must match
-  // TARGET_LOGO_HEIGHT_PX / MAX_LOGO_WIDTH_PX above — they back-stop
-  // any HTML attribute that exceeds the cap (e.g. a config that was
-  // hand-edited to oversize values).
   return (
-    `<img src="${safeUrl}" alt="${safeAlt}" class="idf-logo"${sizeAttrs} ` +
+    `<img src="cid:customer-logo" alt="${safeAlt}" class="idf-logo" width="${renderW}" height="${renderH}" ` +
     `style="max-height:${TARGET_LOGO_HEIGHT_PX}px;max-width:${MAX_LOGO_WIDTH_PX}px;display:inline-block;border:0;outline:none;text-decoration:none;vertical-align:bottom;">`
   );
 }

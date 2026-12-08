@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Download, Upload, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -20,6 +21,7 @@ import {
   parseBackup,
   type SettingsBackup,
 } from "@/lib/settings-backup";
+import { base64ToBytes, bytesToBase64 } from "@/lib/base64";
 import type { Automation } from "@/types/automation";
 import type { NotificationTemplate } from "@/types/notificationTemplate";
 import type { ConnectedTenant } from "@/types/tenant";
@@ -117,7 +119,39 @@ function importOne(section: string, outcome: "applied" | "skipped" | string): Se
   };
 }
 
+/**
+ * Read the stored customer logo as Base64; null when none is stored (404).
+ * Any other failure throws and fails the export: writing "no logo" by
+ * mistake would remove the target instance's logo on import.
+ */
+async function readCustomerLogo(): Promise<string | null> {
+  const res = await adminFetch("/api/branding/logo");
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/branding/logo: ${await refusalMessage(res)}`);
+  return bytesToBase64(await res.arrayBuffer());
+}
+
+/**
+ * Make the instance's logo match the backup: upload the file's logo through
+ * the same route as Settings, or remove the current one when the file has
+ * none (decision 18). Both requests are idempotent.
+ */
+async function importCustomerLogo(logo: string | undefined): Promise<"applied" | string> {
+  try {
+    const res = await adminFetch(
+      "/api/branding/logo",
+      logo
+        ? { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: base64ToBytes(logo) }
+        : { method: "DELETE" },
+    );
+    return res.ok ? "applied" : await refusalMessage(res);
+  } catch (err) {
+    return err instanceof Error ? err.message : "Request failed";
+  }
+}
+
 export function SettingsBackupButtons() {
+  const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [exporting, setExporting] = useState(false);
   const [phase, setPhase] = useState<Phase>("confirm");
@@ -136,6 +170,7 @@ export function SettingsBackupButtons() {
         postureOverrides,
         caGovernance,
         tenants,
+        customerLogo,
       ] = await Promise.all([
         getJson<Record<string, unknown>>("/api/config"),
         getJson<Record<string, NotificationTemplate>>("/api/notification-templates"),
@@ -145,6 +180,7 @@ export function SettingsBackupButtons() {
           "/api/ca-governance",
         ),
         getJson<{ tenants: ConnectedTenant[] }>("/api/tenants"),
+        readCustomerLogo(),
       ]);
 
       const backup = buildBackup({
@@ -154,6 +190,7 @@ export function SettingsBackupButtons() {
         postureOverrides,
         caGovernance,
         tenants: tenants.tenants ?? [],
+        customerLogo,
         appVersion: __APP_VERSION__,
       });
 
@@ -225,6 +262,12 @@ export function SettingsBackupButtons() {
     if (Object.keys(pending.config).length > 0) {
       collected.push(importOne("Settings", await putJson("/api/config", "PUT", pending.config)));
     }
+
+    // 1b — Customer logo, with the rest of the branding. Always runs: a file
+    // without a logo removes this instance's logo. The branding read is
+    // refreshed so the sidebar shows the result before the page reloads.
+    collected.push(importOne("Customer logo", await importCustomerLogo(pending.customerLogo)));
+    void queryClient.invalidateQueries({ queryKey: ["branding"] });
 
     // 2 — Mail templates. A key this build no longer ships is skipped, not failed.
     if (pending.notificationTemplates.length > 0) {
@@ -396,6 +439,10 @@ export function SettingsBackupButtons() {
                   }
                 />
                 <SummaryRow label="Connected tenants" value={pending.tenants.length} />
+                <SummaryRow
+                  label="Customer logo"
+                  value={pending.customerLogo ? "included" : "none, the current logo will be removed"}
+                />
               </dl>
               <Alert>
                 <AlertTriangle className="h-4 w-4" />
@@ -473,8 +520,8 @@ export function SettingsBackupButtons() {
   );
 }
 
-/** One label/count line in the pre-import summary. */
-function SummaryRow({ label, value }: { label: string; value: number }) {
+/** One label/value line in the pre-import summary. */
+function SummaryRow({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="flex justify-between">
       <dt className="text-muted-foreground">{label}</dt>

@@ -157,18 +157,11 @@ export interface AppSettings {
   idemflowUrl: string;
 
   // ── Customer Branding ──────────────────────────────────────
-  // Optional white-label assets used by the GUI sidebar/login splash
-  // and the notification mail header. Empty values disable branding —
-  // the bundled product mark renders instead and mails ship without a
-  // logo block.
-  /** HTTPS URL to the customer's logo (transparent PNG recommended) */
-  customerLogoUrl: string;
+  // The customer logo itself is an uploaded file served by
+  // /api/branding/logo (see useBranding), not a setting; only its alt text
+  // lives in the config.
   /** Accessible alt text for screen readers and image-blocked mails */
   customerLogoAltText: string;
-  /** Render width in px, computed client-side from the image's natural aspect ratio */
-  customerLogoWidth: number;
-  /** Render height in px, fixed at 40 in the current MVP */
-  customerLogoHeight: number;
 
   // ── Mail Branding ──────────────────────────────────────────
   // Visual tokens admins set in Settings → Mail Branding so notification
@@ -277,10 +270,7 @@ export interface NotificationConfigInput {
   serviceDeskPhone?: string;
   dryRunPreviewRecipients?: string;
   idemflowUrl?: string;
-  customerLogoUrl?: string;
   customerLogoAltText?: string;
-  customerLogoWidth?: number;
-  customerLogoHeight?: number;
   brandPrimary?: string;
   brandPrimarySoftBg?: string;
   brandPageBg?: string;
@@ -320,10 +310,7 @@ const defaultSettings: AppSettings = {
   serviceDeskPhone: "",
   dryRunPreviewRecipients: "",
   idemflowUrl: "",
-  customerLogoUrl: "",
   customerLogoAltText: "",
-  customerLogoWidth: 0,
-  customerLogoHeight: 0,
   // Mail branding — empty strings mean "use shipped default"; the
   // brandResolved snapshot below is overwritten by the server response
   // on first /api/config load with the actually effective values.
@@ -403,10 +390,7 @@ interface ServerConfigResponse {
   serviceDeskPhone?: string;
   dryRunPreviewRecipients?: string;
   idemflowUrl?: string;
-  customerLogoUrl?: string;
   customerLogoAltText?: string;
-  customerLogoWidth?: number;
-  customerLogoHeight?: number;
   brandPrimary?: string;
   brandPrimarySoftBg?: string;
   brandPageBg?: string;
@@ -440,7 +424,6 @@ const SERVER_STRING_KEYS = [
   "serviceDeskPhone",
   "dryRunPreviewRecipients",
   "idemflowUrl",
-  "customerLogoUrl",
   "customerLogoAltText",
   "brandPrimary",
   "brandPrimarySoftBg",
@@ -467,8 +450,6 @@ function applyServerConfig(config: ServerConfigResponse): Partial<AppSettings> {
     githubAppPrivateKeyFromEnv: config.githubAppPrivateKeyFromEnv === true,
     hasAnthropicApiKey: config.hasAnthropicApiKey === true,
     anthropicApiKeyFromEnv: config.anthropicApiKeyFromEnv === true,
-    customerLogoWidth: Number(config.customerLogoWidth) || 0,
-    customerLogoHeight: Number(config.customerLogoHeight) || 0,
     brandCardRadius: Number(config.brandCardRadius) || 0,
     // || 480 (not || 0): zero is no valid TAP lifetime.
     tapLifetimeMinutes: Number(config.tapLifetimeMinutes) || 480,
@@ -545,7 +526,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify(config),
     });
     if (!res.ok) {
-      // Surface server-side validation errors (e.g. non-https logo URL)
+      // Surface server-side validation errors
       let message = "Failed to save notification config";
       try {
         const data = await res.json();

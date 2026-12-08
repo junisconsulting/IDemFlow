@@ -26,6 +26,8 @@ src/gui/ca-governance.json
 src/gui/app-attestations.json
 src/gui/cleanup-records.json
 src/gui/instances
+src/gui/customer-logo
+src/gui/customer-logo.tmp
 # Integration-test session (contains refresh tokens) and test sources —
 # must never enter any image layer or the build context
 src/gui/.integration-token-cache.json
