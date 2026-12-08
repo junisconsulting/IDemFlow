@@ -133,8 +133,8 @@ const OTHER_REGISTRATIONS = [
   'app.use(express.static(path.join(__dirname, "dist")));',
   // The SPA fallback.
   'app.get("/{*path}", (_req, res) => {',
-  // A paused store read that escaped its route answers 503 with the pause marker.
-  "app.use((err, _req, res, next) => (err && err.paused && !res.headersSent ? sendPaused(res) : next(err)));",
+  // A store error that escaped its route: a pause answers 503, an unreadable file 500.
+  "app.use(answerStoreError);",
 ];
 
 const routes = registeredRoutes();

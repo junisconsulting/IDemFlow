@@ -446,7 +446,7 @@ const CONFIG_STRING_KEYS = [
 
 /** Read notification config — env vars take precedence over the file */
 function readConfig() {
-  // Layer 1: file over defaults (missing/corrupted file → defaults)
+  // Layer 1: file over defaults (missing file → defaults; an unreadable one throws, see store.cjs)
   const fileConfig = { ...DEFAULT_CONFIG, ...readJsonOr(CONFIG_PATH, {}) };
 
   // Layer 2: the app is the single source of truth for notification config.
@@ -718,7 +718,13 @@ app.get("/api/health", (_req, res) => {
  * GET /api/config.
  */
 app.get("/api/branding", (_req, res) => {
-  const config = readConfig();
+  let config;
+  try {
+    config = readConfig();
+  } catch {
+    // Public route: no file name or error code before sign-in; the splash shows without branding.
+    return res.status(500).json({ error: "The branding cannot be read right now." });
+  }
   const keys = [
     "customerLogoAltText",
     "teamName",
@@ -1837,6 +1843,7 @@ app.put("/api/notification-templates/:key", requireIdemflowAdmin, (req, res) => 
     });
     res.json(updated);
   } catch (err) {
+    if (err.unreadableStore) throw err; // a broken store answers 500 (answerStoreError), not "unknown template"
     res.status(404).json({ error: err.message });
   }
 });
@@ -1848,6 +1855,7 @@ app.post("/api/notification-templates/:key/reset", requireIdemflowAdmin, (req, r
     const tpl = resetNotificationTemplate(req.params.key);
     res.json(tpl);
   } catch (err) {
+    if (err.unreadableStore) throw err; // a broken store answers 500 (answerStoreError), not "unknown template"
     res.status(404).json({ error: err.message });
   }
 });
@@ -3061,7 +3069,7 @@ function readBaselineInputs(tenantId, config) {
 // defaults (no data loss beyond the customisations themselves).
 const POSTURE_OVERRIDES_PATH = path.join(DATA_DIR, "posture-overrides.json");
 
-/** Read overrides from disk. Returns the empty shape on first start or corruption. */
+/** Read overrides from disk. Returns the empty shape on first start or a file of another shape; an unreadable file throws. */
 function readPostureOverrides() {
   const parsed = readJsonOr(POSTURE_OVERRIDES_PATH, null);
   if (parsed && typeof parsed === "object" && parsed.overrides) return parsed;
@@ -3157,7 +3165,7 @@ app.put("/api/posture-overrides", requireIdemflowAdmin, (req, res) => {
 // because nothing here is ever written to Microsoft Graph.
 const CA_GOVERNANCE_PATH = path.join(DATA_DIR, "ca-governance.json");
 
-/** Read CA governance config. Returns the empty shape on first start or corruption. */
+/** Read CA governance config. Returns the empty shape on first start or a file of another shape; an unreadable file throws. */
 function readCaGovernance() {
   const parsed = readJsonOr(CA_GOVERNANCE_PATH, null);
   if (
@@ -3289,10 +3297,8 @@ const PIM_ACTIVATION_HISTORY_PATH = path.join(
 );
 
 /** Read the activation history of every tenant. Returns the empty shape on
- *  first start, corruption or a file of another shape.
- *  (Corruption is recoverable: the next Graph sync rebuilds the last ~30
- *  days; only history older than that window would be lost — which is
- *  exactly why the write below must be atomic.) */
+ *  first start or a file of another shape; an unreadable file throws, so
+ *  the next sync never writes over history older than Graph's ~30 days. */
 function readPimActivationHistory() {
   const parsed = readJsonOr(PIM_ACTIVATION_HISTORY_PATH, null);
   if (
@@ -3454,7 +3460,7 @@ const DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z
 /** The per-tenant account domains PUT accepts, with the words its refusal uses. */
 const ACCOUNT_DOMAIN_FIELDS = { adminAccountDomain: "admin accounts", cloudUserDomain: "cloud-only users" };
 
-/** Read the tenant registry. Returns the empty shape on first start or corruption. */
+/** Read the tenant registry. Returns the empty shape on first start or a file of another shape; an unreadable file throws. */
 function readTenants() {
   const parsed = readJsonOr(TENANTS_PATH, null);
   if (parsed && typeof parsed === "object" && Array.isArray(parsed.tenants)) {
@@ -4073,7 +4079,13 @@ function runBootWorkAlone() {
 }
 
 // A paused process's read that finds a store missing answers 503, never defaults (decision 28).
-app.use((err, _req, res, next) => (err && err.paused && !res.headersSent ? sendPaused(res) : next(err)));
+/** A store error that escaped its route: a pause answers 503 with its marker, an unreadable file 500 with its sentence. */
+function answerStoreError(err, _req, res, next) {
+  if (!err || res.headersSent || !(err.paused || err.unreadableStore)) return next(err);
+  if (err.paused) return sendPaused(res);
+  res.status(500).json({ error: err.message });
+}
+app.use(answerStoreError);
 
 // Under the dev switch every store is open, so only this machine may reach it.
 const HOST = INSECURE_NO_AUTH ? "127.0.0.1" : undefined;

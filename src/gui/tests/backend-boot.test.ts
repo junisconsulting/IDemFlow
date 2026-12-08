@@ -968,6 +968,44 @@ describe("a run a restart cut off (run progress spec 7)", () => {
   });
 });
 
+describe("a store file that exists but cannot be parsed", () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), "idemflow-backend-boot-broken-"));
+  const env = { DATA_DIR: dataDir, ENTRA_TENANT_ID: "", ENTRA_CLIENT_ID: "", IDEMFLOW_INSECURE_NO_AUTH: "1", NODE_ENV: "development" };
+  let backend: Awaited<ReturnType<typeof boot>> | undefined;
+
+  afterAll(async () => {
+    if (backend) await stop(backend.child);
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  it("boots, answers 500 naming the file, and never writes defaults over it", async () => {
+    const broken = { "automations.json": '{"automations": [', "notification-config.json": '{"schedulerEnabled": tru', "notification-templates.json": '{"permission-watch": {' };
+    for (const [name, content] of Object.entries(broken)) writeFileSync(path.join(dataDir, name), content);
+    backend = await boot(env);
+    const call = (route: string, method = "GET", body?: object) =>
+      fetch(`http://127.0.0.1:${backend!.port}${route}`, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+
+    const list = await call("/api/automations");
+    expect(list.status).toBe(500);
+    expect((await list.json()).error).toMatch(/^IDemFlow cannot read automations\.json \(it is not valid JSON\)/);
+    const create = await call("/api/automations", "POST", { templateId: "app-credential-expiry", name: "New", executionMode: "dry-run", schedule: { frequency: "manual" }, parameters: {} });
+    expect(create.status).toBe(500);
+    const save = await call("/api/config", "PUT", { includeM365Groups: true });
+    expect(save.status).toBe(500);
+    expect((await save.json()).error).toMatch(/^IDemFlow cannot read notification-config\.json/);
+    // A broken template store is a store problem (500), never "unknown template" (404).
+    const reset = await call("/api/notification-templates/permission-watch/reset", "POST");
+    expect(reset.status).toBe(500);
+    expect((await reset.json()).error).toMatch(/^IDemFlow cannot read notification-templates\.json/);
+    // The public branding route names no file before sign-in.
+    const branding = await call("/api/branding");
+    expect(branding.status).toBe(500);
+    expect(await branding.json()).toEqual({ error: "The branding cannot be read right now." });
+
+    for (const [name, content] of Object.entries(broken)) expect(readFileSync(path.join(dataDir, name), "utf8"), name).toBe(content);
+  });
+});
+
 describe("two backends on one data directory (ADR 0029)", () => {
   const sharedDir = mkdtempSync(path.join(tmpdir(), "idemflow-backend-boot-shared-"));
   const shared = (name: string) => path.join(sharedDir, name);

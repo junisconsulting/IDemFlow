@@ -10,9 +10,8 @@
  * and writes. No I/O happens at require time.
  */
 
-const fs = require("fs");
 const path = require("path");
-const { readJsonOr, writeJsonAtomic, refuseMissingStore } = require("./store.cjs");
+const { readJsonOr, writeJsonAtomic } = require("./store.cjs");
 const { addDays } = require("./app-attestation.cjs");
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,11 +94,13 @@ function deletionVerdict(record, fresh, ctx) {
 function createCleanupRecordsStore(filePath) {
   /** The whole file, or the empty shape when there is none; throws on anything untrustworthy */
   const load = () => {
-    if (!fs.existsSync(filePath)) {
-      refuseMissingStore(); // while paused, missing may be another process's rename (ADR 0029)
-      return { version: 1, automations: {} };
+    let data = null;
+    try {
+      // A missing file is the empty shape; while paused, the pause's error instead (ADR 0029).
+      data = readJsonOr(filePath, { version: 1, automations: {} });
+    } catch (err) {
+      if (!err.unreadableStore) throw err; // the pause's error; an unreadable file gets this store's own sentence below
     }
-    const data = readJsonOr(filePath, null);
     const valid =
       isPlainObject(data) &&
       isPlainObject(data.automations) &&

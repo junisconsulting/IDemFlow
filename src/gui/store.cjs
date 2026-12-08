@@ -4,10 +4,13 @@
 //
 // All admin-mutable state lives in JSON files under DATA_DIR. These two
 // helpers give every store the same guarantees:
-//   - a corrupted or missing file never crashes the server (readJsonOr)
+//   - a missing file reads as the caller's defaults, while a file that exists
+//     but cannot be read or parsed throws instead of reading as defaults a
+//     save would write back over it (readJsonOr)
 //   - a crash mid-write never truncates a store (writeJsonAtomic)
 
 const fs = require("fs");
+const path = require("path");
 
 // While another process shares DATA_DIR, a file can read as missing during its rename: then a
 // read must fail instead of handing out defaults a save would write back (ADR 0029, decision 28).
@@ -26,20 +29,37 @@ function refuseMissingStore() {
 }
 
 /**
- * Read and parse a JSON state file. Returns `fallback` when the file is
- * missing or unparseable — the caller decides what an empty store looks
- * like (seed defaults, empty shape, null) — except while paused, when it throws.
+ * Read and parse a JSON state file. Returns `fallback` when the file does not
+ * exist — the caller decides what an empty store looks like (seed defaults,
+ * empty shape, null) — except while paused, when it throws. A file that exists
+ * but cannot be read (a share error) or parsed throws an error marked
+ * `unreadableStore`: read as defaults, the next save would overwrite it.
  */
 function readJsonOr(filePath, fallback) {
+  let text;
   try {
-    if (fs.existsSync(filePath)) {
-      return JSON.parse(fs.readFileSync(filePath, "utf-8"));
-    }
-  } catch {
-    // Corrupted file — the caller's fallback applies.
+    text = fs.readFileSync(filePath, "utf-8");
+  } catch (err) {
+    if (err.code !== "ENOENT") throw unreadableStore(filePath, err.code || err.message);
+    refuseMissingStore();
+    return fallback;
   }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw unreadableStore(filePath, "it is not valid JSON");
+  }
+}
+
+/** The error for a store file that exists but cannot be used; while paused, the pause's error instead. */
+function unreadableStore(filePath, reason) {
   refuseMissingStore();
-  return fallback;
+  const err = new Error(
+    `IDemFlow cannot read ${path.basename(filePath)} (${reason}) and does not replace it with defaults. ` +
+      "Try again in a minute; if it persists, restore the file from a backup, or remove it to start over with the defaults.",
+  );
+  err.unreadableStore = true;
+  return err;
 }
 
 /**
@@ -64,4 +84,4 @@ function writeJsonAtomic(filePath, data) {
   }
 }
 
-module.exports = { readJsonOr, writeJsonAtomic, setReadRefusal, refuseMissingStore };
+module.exports = { readJsonOr, writeJsonAtomic, setReadRefusal };
