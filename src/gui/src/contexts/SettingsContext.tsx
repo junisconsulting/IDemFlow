@@ -218,6 +218,8 @@ export interface AppSettings {
   appRegRequireOwner: boolean;
   /** Whether the Description field is required when creating an App Registration */
   appRegRequireDescription: boolean;
+  /** Whether the service management reference (CMDB) is required on an App Registration */
+  appRegRequireServiceManagementReference: boolean;
   /** Tags that must be filled in during App Registration creation */
   appRegRequiredTags: RequiredTag[];
   /** IDemFlow's own apps (lower-cased appIds, server-derived): the lists block disabling and deleting them.
@@ -292,6 +294,7 @@ export interface NotificationConfigInput {
   appRegRequirePurpose?: boolean;
   appRegRequireOwner?: boolean;
   appRegRequireDescription?: boolean;
+  appRegRequireServiceManagementReference?: boolean;
   appRegRequiredTags?: RequiredTag[];
 }
 
@@ -347,6 +350,7 @@ const defaultSettings: AppSettings = {
   appRegRequirePurpose: true,
   appRegRequireOwner: true,
   appRegRequireDescription: true,
+  appRegRequireServiceManagementReference: false,
   appRegRequiredTags: [],
   ownAppIds: null,
   // Onboarding TAP lifetime — 480 min (8 h) matches the Entra default
@@ -418,6 +422,7 @@ interface ServerConfigResponse {
   appRegRequirePurpose?: boolean;
   appRegRequireOwner?: boolean;
   appRegRequireDescription?: boolean;
+  appRegRequireServiceManagementReference?: boolean;
   appRegRequiredTags: RequiredTag[];
   ownAppIds?: string[];
 }
@@ -473,6 +478,8 @@ function applyServerConfig(config: ServerConfigResponse): Partial<AppSettings> {
     appRegRequirePurpose: config.appRegRequirePurpose !== false,
     appRegRequireOwner: config.appRegRequireOwner !== false,
     appRegRequireDescription: config.appRegRequireDescription !== false,
+    // Off unless stored on: a tenant without a CMDB must still be able to create apps.
+    appRegRequireServiceManagementReference: config.appRegRequireServiceManagementReference === true,
     appRegRequiredTags: config.appRegRequiredTags,
     ownAppIds: config.ownAppIds ?? null,
   };

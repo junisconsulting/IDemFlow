@@ -25,6 +25,7 @@ import { useSettings } from "@/contexts/SettingsContext";
 import { DisabledReason } from "@/components/shared/DisabledReason";
 import type { OwnerCandidate } from "@/hooks/useOwnerSearch";
 import type { CreateAppRegistrationInput } from "@/hooks/useCreateAppRegistration";
+import { SERVICE_MANAGEMENT_REFERENCE_MAX_LENGTH } from "@/types/appRegistration";
 
 interface CreateAppRegistrationDialogProps {
   open: boolean;
@@ -53,6 +54,7 @@ export function CreateAppRegistrationDialog({
 
   const [purpose, setPurpose] = useState("");
   const [description, setDescription] = useState("");
+  const [serviceManagementReference, setServiceManagementReference] = useState("");
   const [selectedOwners, setSelectedOwners] = useState<OwnerCandidate[]>([]);
 
   // Tags: required tags from settings (pre-populated, not removable) + optional user tags
@@ -100,6 +102,11 @@ export function CreateAppRegistrationDialog({
       valid = false;
     if (settings.appRegRequireDescription && description.trim().length === 0)
       valid = false;
+    if (
+      settings.appRegRequireServiceManagementReference &&
+      serviceManagementReference.trim().length === 0
+    )
+      valid = false;
     if (!requiredTagsFilled) valid = false;
     // Even if fields are not required, purpose must have at least some value
     if (purpose.trim().length === 0) valid = false;
@@ -107,11 +114,13 @@ export function CreateAppRegistrationDialog({
   }, [
     purpose,
     description,
+    serviceManagementReference,
     selectedOwners,
     requiredTagsFilled,
     settings.appRegRequirePurpose,
     settings.appRegRequireOwner,
     settings.appRegRequireDescription,
+    settings.appRegRequireServiceManagementReference,
   ]);
 
   const handleSelectOwner = (owner: OwnerCandidate) => {
@@ -160,6 +169,7 @@ export function CreateAppRegistrationDialog({
       description: description.trim(),
       owners: selectedOwners,
       tags: allTags,
+      serviceManagementReference: serviceManagementReference.trim(),
     });
   };
 
@@ -167,6 +177,7 @@ export function CreateAppRegistrationDialog({
     if (!isOpen) {
       setPurpose("");
       setDescription("");
+      setServiceManagementReference("");
       setSelectedOwners([]);
       setOptionalTags([]);
       setRequiredTagValues({});
@@ -306,6 +317,27 @@ export function CreateAppRegistrationDialog({
               placeholder="What does this application do? Which systems does it integrate with? What data does it access?"
               rows={3}
             />
+          </div>
+
+          {/* Service management reference (CMDB) */}
+          <div className="space-y-1.5">
+            <Label htmlFor="create-app-smr">
+              Service Management Reference{" "}
+              {settings.appRegRequireServiceManagementReference && (
+                <span className="text-red-500">*</span>
+              )}
+            </Label>
+            <Input
+              id="create-app-smr"
+              value={serviceManagementReference}
+              onChange={(e) => setServiceManagementReference(e.target.value)}
+              maxLength={SERVICE_MANAGEMENT_REFERENCE_MAX_LENGTH}
+              placeholder="CMDB ID or https:// link"
+            />
+            <p className="text-xs text-muted-foreground">
+              The application's entry in your service or asset management
+              database, so it keeps a team contact when owners leave.
+            </p>
           </div>
 
           {/* Required tags (from governance settings — not removable) */}

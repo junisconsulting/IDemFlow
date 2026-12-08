@@ -1546,6 +1546,9 @@ function AppRegistrationGovernanceCard() {
   const [requireDescription, setRequireDescription] = useState(
     settings.appRegRequireDescription,
   );
+  const [requireReference, setRequireReference] = useState(
+    settings.appRegRequireServiceManagementReference,
+  );
   const [requiredTags, setRequiredTags] = useState<RequiredTag[]>(
     settings.appRegRequiredTags,
   );
@@ -1557,11 +1560,13 @@ function AppRegistrationGovernanceCard() {
     setRequireOwner(settings.appRegRequireOwner);
     setRequirePurpose(settings.appRegRequirePurpose);
     setRequireDescription(settings.appRegRequireDescription);
+    setRequireReference(settings.appRegRequireServiceManagementReference);
     setRequiredTags(settings.appRegRequiredTags);
   }, [
     settings.appRegRequireOwner,
     settings.appRegRequirePurpose,
     settings.appRegRequireDescription,
+    settings.appRegRequireServiceManagementReference,
     settings.appRegRequiredTags,
   ]);
 
@@ -1569,6 +1574,7 @@ function AppRegistrationGovernanceCard() {
     requireOwner !== settings.appRegRequireOwner ||
     requirePurpose !== settings.appRegRequirePurpose ||
     requireDescription !== settings.appRegRequireDescription ||
+    requireReference !== settings.appRegRequireServiceManagementReference ||
     JSON.stringify(requiredTags) !== JSON.stringify(settings.appRegRequiredTags);
 
   const handleAddRequiredTag = () =>
@@ -1600,6 +1606,7 @@ function AppRegistrationGovernanceCard() {
         appRegRequirePurpose: requirePurpose,
         appRegRequireOwner: requireOwner,
         appRegRequireDescription: requireDescription,
+        appRegRequireServiceManagementReference: requireReference,
         appRegRequiredTags: tags,
       });
       toast.success("App Registration governance saved");
@@ -1670,6 +1677,26 @@ function AppRegistrationGovernanceCard() {
               <Switch
                 checked={requireDescription}
                 onCheckedChange={setRequireDescription}
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium">Service Management Reference (CMDB)</p>
+                  <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-400">
+                    Recommended
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  The app&apos;s entry in your service or asset management database, so it keeps a
+                  team contact when owners leave. While required, it can no longer be cleared in
+                  the App Registrations list.
+                </p>
+              </div>
+              <Switch
+                checked={requireReference}
+                onCheckedChange={setRequireReference}
+                aria-label="Require a service management reference"
               />
             </div>
           </div>

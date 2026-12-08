@@ -77,6 +77,12 @@ export interface AppRegistration {
   tags: string[];
   /** Description / notes */
   notes: string | null;
+  /**
+   * `serviceManagementReference`: the app's entry in the service or asset
+   * management database (CMDB), so it keeps a team contact when owners leave.
+   * Free text, 1–1024 characters; null = not set.
+   */
+  serviceManagementReference: string | null;
   /** Home page URL from web config */
   homepage: string | null;
   /** All credentials attached to this app registration */
@@ -236,3 +242,6 @@ export function formatPermissionNames(
     .map((p) => p.name)
     .join("; ");
 }
+
+/** Longest `serviceManagementReference` Graph accepts (400 InvalidLength above; DEV 2026-12-08). */
+export const SERVICE_MANAGEMENT_REFERENCE_MAX_LENGTH = 1024;

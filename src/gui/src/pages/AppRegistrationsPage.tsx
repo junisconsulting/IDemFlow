@@ -47,6 +47,7 @@ export function AppRegistrationsPage() {
     refetch,
     addAppById,
     updateAppOwners,
+    updateAppServiceManagementReference,
     updateAppStatus,
     reloadGrants,
   } = useAppRegistrations();
@@ -345,6 +346,7 @@ export function AppRegistrationsPage() {
         error={error}
         onRetry={refetch}
         onOwnersUpdated={updateAppOwners}
+        onServiceManagementReferenceUpdated={updateAppServiceManagementReference}
         onFilteredCountChange={handleFilteredCountChange}
         activityDiagnostics={diagnostics}
         actions={actions}

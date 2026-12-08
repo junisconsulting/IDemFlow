@@ -16,6 +16,8 @@ export interface CreateAppRegistrationInput {
   owners: OwnerCandidate[];
   /** Optional key-value tags */
   tags: { key: string; value: string }[];
+  /** CMDB reference, trimmed; empty = not sent */
+  serviceManagementReference: string;
 }
 
 /** Result of a successful App Registration creation */
@@ -65,6 +67,10 @@ export function useCreateAppRegistration() {
           notes: input.description,
           tags: tagStrings,
           signInAudience: "AzureADMyOrg",
+          // Graph's rule is 1–1024 characters, so an empty field is left out.
+          ...(input.serviceManagementReference
+            ? { serviceManagementReference: input.serviceManagementReference }
+            : {}),
         }),
       });
       const app = await createResponse.json();

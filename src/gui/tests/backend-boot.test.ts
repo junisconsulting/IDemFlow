@@ -215,6 +215,26 @@ it("stores the IDemFlow URL without a trailing slash, refuses anything but absol
   expect(stored().idemflowUrl).toBe("");
 });
 
+it("keeps the service management reference switch off unless it is stored as true", async () => {
+  const flag = async () => (await (await api("/api/config")).json()).appRegRequireServiceManagementReference;
+  expect(await flag()).toBe(false);
+
+  expect((await putConfig({ appRegRequireServiceManagementReference: true })).status).toBe(200);
+  expect(stored().appRegRequireServiceManagementReference).toBe(true);
+  expect(await flag()).toBe(true);
+
+  // A non-boolean in the body leaves the stored value alone.
+  expect((await putConfig({ appRegRequireServiceManagementReference: "no" })).status).toBe(200);
+  expect(await flag()).toBe(true);
+
+  // A hand-edited value that is not true reads as off.
+  writeFileSync(configFile, JSON.stringify({ ...stored(), appRegRequireServiceManagementReference: "true" }));
+  expect(await flag()).toBe(false);
+
+  expect((await putConfig({ appRegRequireServiceManagementReference: false })).status).toBe(200);
+  expect(stored().appRegRequireServiceManagementReference).toBe(false);
+});
+
 it("previews the Permission Watch template as the sample New-holder mail over the edited frame", async () => {
   const response = await api("/api/notification-templates/permission-watch/render", "POST", {
     subject: "Overridden subject",

@@ -27,6 +27,7 @@ function app(overrides: Partial<AppRegistration> = {}): AppRegistration {
     signInAudience: "AzureADMyOrg",
     tags: [],
     notes: null,
+    serviceManagementReference: null,
     homepage: null,
     credentials: [],
     owners: [{ id: "o", displayName: "Owner", userPrincipalName: "owner@contoso.com" }],

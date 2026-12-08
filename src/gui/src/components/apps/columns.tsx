@@ -48,6 +48,10 @@ import {
 import { PermissionBadge } from "@/components/apps/PermissionBadge";
 import { LifecycleStatusBadge } from "@/components/shared/LifecycleStatusBadge";
 import { OwnerManagerPopover } from "@/components/apps/OwnerManagerPopover";
+import {
+  ServiceManagementReferencePopover,
+  ServiceManagementReferenceValue,
+} from "@/components/apps/ServiceManagementReferencePopover";
 import { formatDate, daysSince } from "@/lib/dateUtils";
 import { LastUsageValue } from "@/components/apps/LastUsageValue";
 import { APP_TIER_OPTIONS, appTierRank, appTierText, requestedNotGranted } from "@/types/appRegistration";
@@ -64,6 +68,7 @@ import {
   dateRangeFilterFn,
   knownOnly,
   textContainsFilterFn,
+  textWithEmptyFilterFn,
   createSelectColumn,
 } from "@/components/data-table";
 import type { CredentialFilterValue, OwnerSearchFilterValue } from "@/components/data-table";
@@ -125,6 +130,8 @@ export interface AppActionCallbacks {
 export function getAppRegistrationColumns(
   activityDiagnostics: ActivitySourceDiagnostic[],
   onOwnersUpdated: (appObjectId: string, newOwners: AppRegistration["owners"]) => void,
+  /** Patches the cached service management reference after the cell popover wrote it */
+  onServiceManagementReferenceUpdated: (appObjectId: string, value: string | null) => void,
   actions?: AppActionCallbacks,
   /**
    * Set of app object IDs whose lifecycle action is currently in flight.
@@ -304,6 +311,32 @@ export function getAppRegistrationColumns(
         filterMeta: { filterVariant: "owner-search" as const },
         getOwnerNames: (row: unknown) =>
           (row as AppRegistration).owners.map((o) => o.displayName),
+      },
+    }),
+
+    // ── Service management reference (CMDB), editable in the cell ──────
+    columnHelper.accessor((row) => row.serviceManagementReference ?? "", {
+      id: "serviceManagementReference",
+      header: "Service Mgmt Ref",
+      cell: ({ row }) => {
+        const app = row.original;
+        // A deleted app cannot be written, as in the owners column
+        if (app.registrationStatus === "deleted") {
+          return <span className="text-xs text-muted-foreground italic">(deleted)</span>;
+        }
+        return (
+          <ServiceManagementReferencePopover
+            appObjectId={app.id}
+            appName={app.displayName}
+            value={app.serviceManagementReference}
+            onUpdated={(value) => onServiceManagementReferenceUpdated(app.id, value)}
+          />
+        );
+      },
+      filterFn: textWithEmptyFilterFn,
+      meta: {
+        displayName: "Service Mgmt Ref",
+        filterMeta: { filterVariant: "text-with-empty" as const, emptyLabel: "No reference" },
       },
     }),
 
@@ -942,6 +975,18 @@ export function renderExpandedAppRow(row: Row<AppRegistration>) {
             )}
           </div>
 
+          {/* Service management reference (CMDB) — edited in its column */}
+          <div className="col-span-2 md:col-span-3">
+            <span className="font-semibold uppercase block mb-0.5">Service Management Reference</span>
+            {app.serviceManagementReference ? (
+              <span className="font-medium text-foreground">
+                <ServiceManagementReferenceValue value={app.serviceManagementReference} />
+              </span>
+            ) : (
+              <span className="text-muted-foreground">No reference</span>
+            )}
+          </div>
+
           {/* Notes — full width, scrollable if long */}
           <div className="col-span-2 md:col-span-3">
             <span className="font-semibold uppercase block mb-0.5">Notes</span>
@@ -962,7 +1007,7 @@ export function renderExpandedAppRow(row: Row<AppRegistration>) {
 // ── Global filter function ───────────────────────────────────────────────
 
 /**
- * Global filter that searches across displayName, appId, notes,
+ * Global filter that searches across displayName, appId, notes, service management reference,
  * owner names/UPNs, and permission names. Used for the top-level
  * search box that covers all text fields simultaneously.
  */
@@ -979,6 +1024,7 @@ export function appRegistrationGlobalFilterFn(
     app.displayName,
     app.appId,
     app.notes ?? "",
+    app.serviceManagementReference ?? "",
     app.registrationStatus, // allow searching "disabled", "deleted", "enabled"
     ...app.owners.map((o) => o.displayName),
     ...app.owners.map((o) => o.userPrincipalName),

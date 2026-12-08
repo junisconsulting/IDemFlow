@@ -320,11 +320,14 @@ const DEFAULT_CONFIG = {
   // ── App Registration Governance ─────────────────────────────
   // Creation-form requirements for new App Registrations (Settings →
   // Governance). The three switches default to ON — a fresh install
-  // starts strict, the admin relaxes deliberately. Required tags:
+  // starts strict, the admin relaxes deliberately. The service management
+  // reference (CMDB) defaults to OFF: a tenant without a CMDB must still be
+  // able to create apps. Required tags:
   // [{ key, allowedValues: [] }] — empty allowedValues = free text.
   appRegRequirePurpose: true,
   appRegRequireOwner: true,
   appRegRequireDescription: true,
+  appRegRequireServiceManagementReference: false,
   appRegRequiredTags: [],
 };
 
@@ -494,6 +497,9 @@ function readConfig() {
     appRegRequirePurpose: fileConfig.appRegRequirePurpose !== false,
     appRegRequireOwner: fileConfig.appRegRequireOwner !== false,
     appRegRequireDescription: fileConfig.appRegRequireDescription !== false,
+    // Off unless explicitly on (see DEFAULT_CONFIG).
+    appRegRequireServiceManagementReference:
+      fileConfig.appRegRequireServiceManagementReference === true,
     appRegRequiredTags: sanitizeAppRegTags(fileConfig.appRegRequiredTags),
   };
   for (const key of CONFIG_STRING_KEYS) {
@@ -831,6 +837,7 @@ app.get("/api/config", requireIdemflowOperator, (_req, res) => {
     appRegRequirePurpose: config.appRegRequirePurpose,
     appRegRequireOwner: config.appRegRequireOwner,
     appRegRequireDescription: config.appRegRequireDescription,
+    appRegRequireServiceManagementReference: config.appRegRequireServiceManagementReference,
     appRegRequiredTags: config.appRegRequiredTags,
     // IDemFlow's own app registrations (appIds only), whose disable and delete the lists block.
     // Lower-cased once here, so every list matches the same form as the jobs' matcher.
@@ -879,6 +886,7 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
     appRegRequirePurpose,
     appRegRequireOwner,
     appRegRequireDescription,
+    appRegRequireServiceManagementReference,
     appRegRequiredTags,
   } = req.body;
   const current = readConfig();
@@ -1085,6 +1093,10 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
       typeof appRegRequireDescription === "boolean"
         ? appRegRequireDescription
         : current.appRegRequireDescription,
+    appRegRequireServiceManagementReference:
+      typeof appRegRequireServiceManagementReference === "boolean"
+        ? appRegRequireServiceManagementReference
+        : current.appRegRequireServiceManagementReference,
     appRegRequiredTags:
       appRegRequiredTags !== undefined
         ? sanitizeAppRegTags(appRegRequiredTags)

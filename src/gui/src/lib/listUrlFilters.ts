@@ -30,6 +30,9 @@ const TYPE_PARAM = new Map<string, string[]>([
 /** Owners filter "No owner", as the owner-search popover sets it */
 const NO_OWNER = { names: [], noOwner: true };
 
+/** Text filter "No reference" etc., as the text-with-empty popover sets it */
+const EMPTY_ONLY = { text: "", showEmptyOnly: true };
+
 /** Date filter "Only never", as the date-range popover sets it */
 const NEVER_ONLY = { from: null, to: null, includeNever: false, neverOnly: true };
 
@@ -91,7 +94,7 @@ export function withDefaultFilters(
 /**
  * App Registrations: `owners=none`, `tier=t0`, `credentials=expired|expiring|expiring:<days>`
  * (plain `expiring` keeps 30 days), `usage=never|inactive:<days>` (no usage for more than
- * N days, or never).
+ * N days, or never), `reference=none` (no service management reference).
  */
 export function appRegistrationUrlFilters(
   params: URLSearchParams,
@@ -112,6 +115,7 @@ export function appRegistrationUrlFilters(
           : undefined,
     lastUsage:
       usage === "never" ? NEVER_ONLY : days !== null ? olderThan(days, now, true) : undefined,
+    serviceManagementReference: params.get("reference") === "none" ? EMPTY_ONLY : undefined,
   });
 }
 

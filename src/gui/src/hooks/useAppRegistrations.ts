@@ -48,6 +48,8 @@ interface GraphApplicationObject {
   signInAudience: string | null;
   tags: string[];
   notes: string | null;
+  /** CMDB reference (team contact in the service or asset management database) */
+  serviceManagementReference?: string | null;
   /** Beta-only: true if the app registration has been disabled via PATCH */
   isDisabled?: boolean;
   web?: { homePageUrl?: string | null };
@@ -66,6 +68,7 @@ interface GraphDeletedApplication {
   signInAudience: string | null;
   tags?: string[];
   notes?: string | null;
+  serviceManagementReference?: string | null;
   deletedDateTime: string | null;
 }
 
@@ -283,6 +286,7 @@ function assembleAppRegistration(
     signInAudience: app.signInAudience,
     tags: app.tags ?? [],
     notes: app.notes,
+    serviceManagementReference: app.serviceManagementReference ?? null,
     homepage: app.web?.homePageUrl ?? null,
     credentials,
     owners,
@@ -306,7 +310,7 @@ async function fetchOneAppRegistration(
   appObjectId: string
 ): Promise<AppRegistration> {
   const selectFields =
-    "id,appId,displayName,createdDateTime,signInAudience,tags,notes,isDisabled," +
+    "id,appId,displayName,createdDateTime,signInAudience,tags,notes,serviceManagementReference,isDisabled," +
     "web,keyCredentials,passwordCredentials,requiredResourceAccess";
 
   const resp = await graphFetch(
@@ -331,7 +335,7 @@ async function fetchAppRegistrations(graphFetch: GraphFetchFn): Promise<FetchRes
   //    the `isDisabled` property — it's not exposed on v1.0 /applications.
   //    (expand federatedIdentityCredentials)
   const selectFields =
-    "id,appId,displayName,createdDateTime,signInAudience,tags,notes,isDisabled," +
+    "id,appId,displayName,createdDateTime,signInAudience,tags,notes,serviceManagementReference,isDisabled," +
     "web,keyCredentials,passwordCredentials,requiredResourceAccess";
 
   const applicationsRead = fetchAllPages<GraphApplicationObject>(
@@ -351,7 +355,7 @@ async function fetchAppRegistrations(graphFetch: GraphFetchFn): Promise<FetchRes
     applicationsRead,
     fetchAllPages<GraphDeletedApplication>(
       graphFetch,
-      "https://graph.microsoft.com/beta/directory/deletedItems/microsoft.graph.application?$select=id,appId,displayName,createdDateTime,signInAudience,tags,notes,deletedDateTime&$top=999",
+      "https://graph.microsoft.com/beta/directory/deletedItems/microsoft.graph.application?$select=id,appId,displayName,createdDateTime,signInAudience,tags,notes,serviceManagementReference,deletedDateTime&$top=999",
       APP_READ_SCOPES
     ).catch((err): GraphDeletedApplication[] => {
       console.warn("[App Registrations] Could not fetch deleted apps:", err);
@@ -392,6 +396,7 @@ async function fetchAppRegistrations(graphFetch: GraphFetchFn): Promise<FetchRes
       signInAudience: del.signInAudience,
       tags: del.tags ?? [],
       notes: del.notes ?? null,
+      serviceManagementReference: del.serviceManagementReference ?? null,
       homepage: null,
       credentials: [],
       owners: [],
@@ -575,6 +580,24 @@ export function useAppRegistrations() {
   );
 
   /**
+   * Patch the cached service management reference of one app registration
+   * after the cell popover wrote it, so the row follows without a refetch.
+   */
+  const updateAppServiceManagementReference = useCallback(
+    (appObjectId: string, serviceManagementReference: string | null) => {
+      queryClient.setQueryData<FetchResult>(queryKey, (prev) =>
+        prev && {
+          ...prev,
+          apps: prev.apps.map((app) =>
+            app.id === appObjectId ? { ...app, serviceManagementReference } : app
+          ),
+        }
+      );
+    },
+    [queryClient, queryKey]
+  );
+
+  /**
    * Optimistically flip the lifecycle status of a single app registration.
    *
    * Used by the App Registrations page's disable/enable/delete/restore
@@ -647,6 +670,7 @@ export function useAppRegistrations() {
     refetch,
     addAppById,
     updateAppOwners,
+    updateAppServiceManagementReference,
     updateAppStatus,
     /** Reload the grants after a delete or restore, so the Tier cell follows. */
     reloadGrants,

@@ -47,10 +47,16 @@ describe("appRegistrationUrlFilters", () => {
     ]);
   });
 
+  it("maps reference=none to the column's 'No reference'", () => {
+    expect(appRegistrationUrlFilters(p("reference=none"), NOW)).toEqual([
+      { id: "serviceManagementReference", value: { text: "", showEmptyOnly: true } },
+    ]);
+  });
+
   it("ignores unknown parameters and values", () => {
     expect(
       appRegistrationUrlFilters(
-        p("foo=bar&owners=some&tier=t1&credentials=active&usage=inactive:abc"),
+        p("foo=bar&owners=some&tier=t1&credentials=active&usage=inactive:abc&reference=some"),
         NOW
       )
     ).toEqual([]);

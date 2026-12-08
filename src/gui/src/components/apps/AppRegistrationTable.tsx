@@ -82,6 +82,7 @@ const csvColumns: CsvColumn<AppRegistration>[] = [
             : "Disabled",
   },
   { header: "Notes", accessor: (a) => a.notes },
+  { header: "Service Management Reference", accessor: (a) => a.serviceManagementReference },
 ];
 
 interface AppRegistrationTableProps {
@@ -94,6 +95,8 @@ interface AppRegistrationTableProps {
    * popover after a successful add/remove so we avoid a full table refetch.
    */
   onOwnersUpdated: (appObjectId: string, newOwners: AppRegistration["owners"]) => void;
+  /** Patches the cached service management reference of one app after the cell popover wrote it */
+  onServiceManagementReferenceUpdated: (appObjectId: string, value: string | null) => void;
   onFilteredCountChange?: (count: number) => void;
   activityDiagnostics?: ActivitySourceDiagnostic[];
   /** Row-level action callbacks (disable, enable, delete) */
@@ -113,6 +116,7 @@ export function AppRegistrationTable({
   error,
   onRetry,
   onOwnersUpdated,
+  onServiceManagementReferenceUpdated,
   onFilteredCountChange,
   activityDiagnostics = [],
   actions,
@@ -124,8 +128,15 @@ export function AppRegistrationTable({
   // plus all owners, permission lookups and sign-in activity sources —
   // every time an owner is added or removed in the popover.
   const columns = useMemo(
-    () => getAppRegistrationColumns(activityDiagnostics, onOwnersUpdated, actions, pendingAppIds),
-    [activityDiagnostics, onOwnersUpdated, actions, pendingAppIds]
+    () =>
+      getAppRegistrationColumns(
+        activityDiagnostics,
+        onOwnersUpdated,
+        onServiceManagementReferenceUpdated,
+        actions,
+        pendingAppIds
+      ),
+    [activityDiagnostics, onOwnersUpdated, onServiceManagementReferenceUpdated, actions, pendingAppIds]
   );
 
   // Dim rows whose action is currently in flight so admins get immediate
@@ -148,7 +159,7 @@ export function AppRegistrationTable({
       columns,
       getRowId: (row) => row.id,
       storageName: "app-registrations",
-      visibilityDefaults: { signInAudience: false },
+      visibilityDefaults: { signInAudience: false, serviceManagementReference: false },
       initialSorting: [{ id: "displayName", desc: false }],
       // Read once: useEntityTable takes its initial filters only on mount
       initialColumnFilters: withDefaultFilters(
