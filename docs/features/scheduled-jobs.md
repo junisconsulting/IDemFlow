@@ -21,7 +21,7 @@ the table says otherwise, a new job runs daily at 03:00 UTC.
 | --- | --- | --- | --- |
 | **Inactive Guest Cleanup** (T2) | enabled guests with no sign-in for 90 days, counted from the later of the last sign-in and the last change of the invitation state (the acceptance), because Microsoft records a sign-in up to a day late; a guest with neither counts from the day of invitation | disables the account, and deletes it once the date its mail named has passed ([see below](#deleting-what-a-job-disabled)) | the guest's first sponsor, else your fallback recipients; the mail names the deletion date (90 days' grace) |
 | **Pending Guest Cleanup** (T2) | guests who have not accepted their invitation after 28 days, counted from the last change of the invitation state (a re-sent invitation does not restart the count, seen live) | deletes the account | the first sponsor, else your fallback recipients |
-| **App Credential Expiry Notifications** (T1) | client secrets and certificates of enabled app registrations that reached a reminder day (30, 14, 7 and 1 day before they expire) or expired since the previous run ([see below](#app-credential-expiry-notifications)) | nothing: read-only | each owner who can be reached by mail, one mail with all their credentials; apps without one go to your fallback recipients |
+| **App Credential Expiry Notifications** (T1) | client secrets and certificates of enabled app registrations that reached a reminder day (30, 14, 7 and 1 day before they expire) or expired since the previous run ([see below](#app-credential-expiry-notifications)) | nothing: read-only | one mail per app, to all its owners who can be reached by mail together; apps without one go to all your fallback recipients together |
 | **Inactive App Lifecycle Notifications** (T1) | app registrations with an owner, older than 90 days, with no sign-in for 90 days, including apps that never signed in | disables the app, and deletes it once the date its mail named has passed | each enabled owner with a mail address, else your fallback recipients; with neither, the app stays enabled; the mail names the deletion date (90 days' grace) |
 | **Orphaned App Cleanup** (T1) | app registrations without any owner (a service principal owner counts as one), older than 30 days, last used more than 180 days ago, optionally created before a date, minus an exclusion list | disables the app, and deletes it once the date its mail named has passed | your fallback recipients (a Live job cannot be saved without one); the mail names the deletion date (90 days' grace) |
 | **App Owner Attestation** (T1) | every app registration and its owners, minus an exclusion list and apps younger than 30 days; a new campaign every 6 months | asks the owners whether each app is still needed; an owner who answers *Not needed* deactivates the app with their own account, and the day after the deadline the job deactivates the apps nobody answered for (never deletes them) ([see below](#app-owner-attestation)) | each owner who can be reached by mail: one mail with all their apps, reminders and a last call for those not answered, and a mail when the job deactivated one; your identity team: the apps nobody can be asked about, and a report after the deadline |
@@ -216,9 +216,19 @@ it once per reminder day and once when it has expired.
 - **IDemFlow's own app registrations are included.** Once the client secret of the
   backend identity itself has expired, the job can no longer sign in, so only the
   reminders before it arrive.
+- **One mail per app, to all its owners together.** The owners see each other in "To",
+  the subject names the app, and the mail asks them to agree by Reply all who replaces
+  the credential, so nobody renews it twice and nobody assumes another one does. An owner
+  of three due apps gets three mails. Owners who could not be mailed (a disabled
+  account, a service principal, no address) are named below the table.
 - Owners are found as for [App Owner Attestation](#app-owner-attestation): an enabled user
   with a mailbox, else the first alternate email (`otherMails`), which reaches admin
-  accounts without a mailbox. Owners who share an address get one mail.
+  accounts without a mailbox. An address shared by two owner accounts stands once.
+- **Apps without a reachable owner** go to all fallback recipients together, in one mail
+  that lists those apps with their owners.
+- **A Dry Run with previews** sends one sample per mail, preferably an app with several
+  owners, plus the fallback mail; the run history lists the other apps with the owners
+  each mail would go to.
 
 ## App Owner Attestation
 

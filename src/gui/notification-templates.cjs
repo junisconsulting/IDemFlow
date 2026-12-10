@@ -472,7 +472,7 @@ const VARIABLE_REGISTRY = {
   credentialListBlock: {
     sample: "<p>(the credentials, as a table — the preview builds it like the mail)</p>",
     description:
-      "The client secrets and certificates of the mail, pre-rendered as a table: per credential its app registration with the appId, Secret or Certificate with its description, the expiry (UTC; in the reminder mail also the days left), a link to the app's Certificates & secrets page and, in the mail to the fallback recipients, the app's owners and why they cannot be reached",
+      "The client secrets and certificates of the mail, pre-rendered as a table: per credential its app registration with the appId, Secret or Certificate with its description, the expiry (UTC; in the reminder mail also the days left), a link to the app's Certificates & secrets page and, in the mail to the fallback recipients, the app's owners and why they cannot be reached. Below the table, in an app's mail, the owners who could not be mailed and why",
   },
   // ── Per-template document link ─────────────────────────────
   documentUrl: {
@@ -746,8 +746,8 @@ const DEFAULT_TEMPLATES = {
     name: "App Credential Expiry — Expire Soon",
     category: "App Registrations",
     description:
-      "Sent by the 'App Credential Expiry Notifications' job when client secrets or certificates of app registrations reach one of the job's reminder days (by default 30, 14, 7 and 1 day before they expire): one mail per owner address, listing all their credentials. Apps without an owner who can be reached by mail go to the job's fallback recipients in one mail with an Owners column.",
-    subject: "Action required: app credentials expire soon",
+      "Sent by the 'App Credential Expiry Notifications' job when client secrets or certificates of app registrations reach one of the job's reminder days (by default 30, 14, 7 and 1 day before they expire): one mail per app, to all its owners who can be reached by mail together, listing the app's credentials and naming the owners who could not be mailed. Apps without an owner who can be reached by mail go to all the job's fallback recipients together in one mail with an Owners column.",
+    subject: "Action required: credentials of {{appName}} expire soon",
     content: STANDARD_CONTENT["app-credentials-expiring"],
     body: renderStandardLayout(STANDARD_CONTENT["app-credentials-expiring"]),
   },
@@ -756,8 +756,8 @@ const DEFAULT_TEMPLATES = {
     name: "App Credential Expiry — Expired",
     category: "App Registrations",
     description:
-      "Sent once by the 'App Credential Expiry Notifications' job when client secrets or certificates of app registrations expired since its previous run: one mail per owner address, listing all their credentials. Apps without an owner who can be reached by mail go to the job's fallback recipients in one mail with an Owners column.",
-    subject: "App credentials expired",
+      "Sent once by the 'App Credential Expiry Notifications' job when client secrets or certificates of app registrations expired since its previous run: one mail per app, to all its owners who can be reached by mail together, listing the app's credentials and naming the owners who could not be mailed. Apps without an owner who can be reached by mail go to all the job's fallback recipients together in one mail with an Owners column.",
+    subject: "Credentials of {{appName}} expired",
     content: STANDARD_CONTENT["app-credentials-expired"],
     body: renderStandardLayout(STANDARD_CONTENT["app-credentials-expired"]),
   },

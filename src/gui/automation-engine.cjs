@@ -54,6 +54,7 @@ const {
   formatExpiry,
   selectCredentials,
   recipientsFor,
+  appLabel,
 } = require("./app-credential-expiry.cjs");
 const { deleteOnFor, deletionVerdict } = require("./cleanup-records.cjs");
 
@@ -651,7 +652,7 @@ function wrapMailAsDryRunPreview(subject, body, originalRecipient) {
  *
  * @param {object} params
  * @param {string}           params.ownerLabel  Display name of the original target (owner/sponsor)
- * @param {string}           params.originalRecipient  The address the mail would go to in live mode
+ * @param {string|string[]}  params.originalRecipient  The address the mail would go to in live mode, or several together in "To"
  * @param {string}           params.subject     Rendered subject
  * @param {string}           params.body        Rendered HTML body
  * @param {"live"|"dry-run"} params.mode        Current execution mode
@@ -669,13 +670,15 @@ async function dispatchNotificationMail({
 }) {
   const testRecipient = context.testRecipient || null;
   const children = [];
+  // Several recipients share one mail and are named together everywhere it is logged.
+  const shown = Array.isArray(originalRecipient) ? originalRecipient.join(", ") : originalRecipient;
 
   // ── Live mode: unchanged historical path ─────────────────
   if (mode === "live") {
     const actualRecipient = testRecipient || originalRecipient;
     const recipientLabel = testRecipient
-      ? `${originalRecipient} → ${testRecipient} (test mode)`
-      : originalRecipient;
+      ? `${shown} → ${testRecipient} (test mode)`
+      : shown;
     const child = {
       resourceName: ownerLabel,
       resourceIdentifier: recipientLabel,
@@ -704,8 +707,8 @@ async function dispatchNotificationMail({
       : "no Dry-Run preview recipients in Settings";
     children.push({
       resourceName: ownerLabel,
-      resourceIdentifier: originalRecipient,
-      action: `[DRY RUN] ${verb} ${originalRecipient} — not sent: ${missing}`,
+      resourceIdentifier: shown,
+      action: `[DRY RUN] ${verb} ${shown} — not sent: ${missing}`,
       result: "success",
     });
     return children;
@@ -718,14 +721,14 @@ async function dispatchNotificationMail({
   const { subject: previewSubject, body: previewBody } = wrapMailAsDryRunPreview(
     subject,
     body,
-    originalRecipient
+    shown
   );
 
   for (const previewTo of context.previewRecipients) {
     const child = {
       resourceName: ownerLabel,
-      resourceIdentifier: `${previewTo} (preview of → ${originalRecipient})`,
-      action: `[DRY RUN PREVIEW] ${verb} ${previewTo} (would go to ${originalRecipient})`,
+      resourceIdentifier: `${previewTo} (preview of → ${shown})`,
+      action: `[DRY RUN PREVIEW] ${verb} ${previewTo} (would go to ${shown})`,
       result: "success",
     };
     try {
@@ -3013,8 +3016,12 @@ function attestationSampleAppList(templateKey) {
   return attestationAppListHtml(apps, templateKey === "app-attestation-unreachable");
 }
 
-/** Subject and body of one attestation mail from a stored template and its variables */
-function renderAttestationMail(tpl, vars, context) {
+/**
+ * Subject and body of one attestation mail from a stored template and its
+ * variables. `subjectVars` replace values in the subject only: the subject is
+ * plain text, so a value escaped for the HTML body would show its entities there.
+ */
+function renderAttestationMail(tpl, vars, context, subjectVars = {}) {
   const all = {
     ...vars,
     teamName: context.teamName || DEFAULT_TEAM_NAME,
@@ -3024,7 +3031,7 @@ function renderAttestationMail(tpl, vars, context) {
     ...commonMailVars(context.senderMailbox, context.contactBlock, context.contacts, context.logoBlock, context.brandVars),
   };
   return {
-    subject: renderTemplate(tpl.subject, all),
+    subject: renderTemplate(tpl.subject, { ...all, ...subjectVars }),
     body: injectPoweredByFooter(renderNotificationTemplate(tpl.body, DEFAULT_ENVELOPE_BODY, all)),
   };
 }
@@ -3544,6 +3551,9 @@ async function runAppOwnerAttestation({
 
 // ── App Credential Expiry Notifications ─────────────────────
 
+/** What `{{appName}}` names in the mail to the fallback recipients, which lists several apps */
+const FALLBACK_APP_NAME = "apps without a reachable owner";
+
 /** The app fields the expiry job reads; owners come expanded as for the attestation */
 const CREDENTIAL_APP_SELECT = "id,appId,displayName,isDisabled,passwordCredentials,keyCredentials";
 
@@ -3552,21 +3562,30 @@ function unreachableOwnersLine(owners) {
   return owners.length === 0 ? "No owner" : owners.map((o) => `${o.displayName} (${rowReason(o)})`).join(" · ");
 }
 
+/** The owners of an app a mail could not reach: "Jane Doe (sign-in blocked), Build Pipeline (service principal)" */
+function notMailedLine(owners) {
+  return owners.map((o) => `${o.displayName} (${rowReason(o)})`).join(", ");
+}
+
 /**
  * The credential list of an expiry mail as a table, one row per credential:
  * the app with its appId muted below, the kind and description, the expiry
  * (with the days left in the reminder mail), the owners and why nobody can be
  * reached in the fallback mail, and a link to the app's Certificates &
- * secrets page. Every field is escaped here — the block reaches the mail as a
- * variable value, which is not re-scanned. Never the secret's hint or keyId.
+ * secrets page. Below the table, the owners of the app the mail could not
+ * reach (`notMailed`), so the recipients know who else owns it — part of the
+ * block rather than a variable of its own, so it also reaches a template
+ * whose content an admin edited. Every field is escaped here — the block
+ * reaches the mail as a variable value, which is not re-scanned. Never the
+ * secret's hint or keyId.
  */
-function credentialListHtml(items, withOwners) {
+function credentialListHtml(items, withOwners, notMailed = []) {
   // Backgrounds on the cells, not the row: Outlook's Word engine ignores row backgrounds.
   const head = "padding:8px 12px;text-align:left;font-weight:bold;color:#374151;background-color:#f3f4f6;";
   const cell = "padding:10px 12px;border-top:1px solid #e5e7eb;vertical-align:top;word-break:break-word;overflow-wrap:break-word;";
   const rows = items.map((item) => {
     const app =
-      `<b>${escapeHtml(item.app.displayName || item.app.appId)}</b><br>` +
+      `<b>${escapeHtml(appLabel(item.app))}</b><br>` +
       `<span style="color:#6b7280;font-family:Consolas,Menlo,monospace;font-size:12px;">${escapeHtml(item.app.appId)}</span>`;
     const credential = `${item.credential.type}<br>${escapeHtml(item.label)}`;
     const expiry =
@@ -3582,7 +3601,10 @@ function credentialListHtml(items, withOwners) {
     `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;font-size:13px;margin:8px 0;">\n` +
     `<tr><th style="${head}">App registration</th><th style="${head}">Credential</th><th style="${head}">Expires</th>` +
     (withOwners ? `<th style="${head}">Owners</th>` : "") +
-    `<th style="${head}">Link</th></tr>\n${rows.join("\n")}\n</table>`
+    `<th style="${head}">Link</th></tr>\n${rows.join("\n")}\n</table>` +
+    (notMailed.length > 0
+      ? `\n<p style="margin:8px 0;font-size:13px;color:#374151;">Also owners, not mailed: ${escapeHtml(notMailedLine(notMailed))}</p>`
+      : "")
   );
 }
 
@@ -3598,13 +3620,13 @@ function credentialSampleList(templateKey) {
     { app, credential: { type: "Secret" }, label: "Build pipeline", expiry: "2026-12-10 14:32 UTC", daysLeft: 14, kind },
     { app, credential: { type: "Certificate" }, label: "CN=hr-portal-api", expiry: "2026-12-12 09:00 UTC", daysLeft: 16, kind },
   ];
-  return credentialListHtml(items, false);
+  return credentialListHtml(items, false, [{ displayName: "Jane Doe", reason: "disabled" }]);
 }
 
 /** A credential's history row under the mail that named it */
 function credentialRow(item, result, error) {
   return {
-    resourceName: item.app.displayName || item.app.appId,
+    resourceName: appLabel(item.app),
     resourceIdentifier: `${item.credential.type} "${item.label}"`,
     action: item.kind === "expiring" ? `Expires ${item.expiry} (in ${countOf(item.daysLeft, "day")})` : `Expired ${item.expiry}`,
     result,
@@ -3616,8 +3638,9 @@ function credentialRow(item, result, error) {
  * Run App Credential Expiry Notifications (template "app-credential-expiry").
  * Reads every app registration with its owners — never writes — and mails
  * the credentials that crossed a reminder day or expired since the previous
- * run of the same mode: one mail per owner address and kind, the apps nobody
- * can be reached for to the fallback recipients.
+ * run of the same mode: one mail per app and kind, to all its reachable owners
+ * together in "To"; the apps nobody can be reached for in one mail to all
+ * fallback recipients together.
  *
  * Returns the usual run summary plus `driftState: { mode, state: { checkedAt } }`:
  * the end of the window this run checked when nothing was due or somebody was
@@ -3673,35 +3696,44 @@ async function runAppCredentialExpiry({
     ["expiring", tpls[0], "Expire-soon mail"],
     ["expired", tpls[1], "Expired mail"],
   ]) {
-    const { digests, orphans } = recipientsFor(items.filter((item) => item.kind === kind));
-    for (const [i, digest] of digests.entries()) {
-      const n = countOf(digest.items.length, "credential");
-      // Dry Run previews ONE sample digest per mail; the other owners are only listed.
-      if (mode !== "live" && i > 0) {
+    const { mails, orphans } = recipientsFor(items.filter((item) => item.kind === kind));
+    // Dry Run previews ONE sample mail per kind, preferably one that goes to several
+    // owners, so the preview shows the shared "To"; the other apps are only listed.
+    const sample = Math.max(0, mails.findIndex((mail) => mail.addresses.length > 1));
+    for (const [i, mail] of mails.entries()) {
+      const n = countOf(mail.items.length, "credential");
+      const label = appLabel(mail.app);
+      const notMailed = mail.notMailed.length > 0 ? `. Not mailed: ${notMailedLine(mail.notMailed)}` : "";
+      if (mode !== "live" && i !== sample) {
         rows.push({
-          resourceName: digest.displayName,
-          resourceIdentifier: digest.address,
-          action: `[DRY RUN] ${mailName} (${n}) — not previewed, one sample per mail`,
+          resourceName: label,
+          resourceIdentifier: mail.app.appId,
+          action: `[DRY RUN] ${mailName} (${n}) to ${mail.addresses.join(", ")} — not previewed, one sample per mail${notMailed}`,
           result: "success",
-          children: digest.items.map((item) => credentialRow(item, "success")),
+          children: mail.items.map((item) => credentialRow(item, "success")),
         });
         continue;
       }
       const { subject, body } = renderAttestationMail(
         tpl,
-        { credentialCount: String(digest.items.length), credentialListBlock: credentialListHtml(digest.items, false) },
+        {
+          appName: escapeHtml(label),
+          credentialCount: String(mail.items.length),
+          credentialListBlock: credentialListHtml(mail.items, false, mail.notMailed),
+        },
         context,
+        { appName: label },
       );
-      const sent = await dispatchNotificationMail({ ownerLabel: digest.displayName, originalRecipient: digest.address, subject, body, mode, context });
+      const sent = await dispatchNotificationMail({ ownerLabel: label, originalRecipient: mail.addresses, subject, body, mode, context });
       if (sends && sent.some((c) => c.result === "success")) anyoneReached = true;
       const failed = sent.find((c) => c.result === "failed");
       rows.push({
-        resourceName: digest.displayName,
-        resourceIdentifier: digest.address,
-        action: mode === "live" ? `${mailName} (${n})` : `[DRY RUN] ${mailName} (${n}) — sample preview`,
+        resourceName: label,
+        resourceIdentifier: mail.app.appId,
+        action: (mode === "live" ? `${mailName} (${n})` : `[DRY RUN] ${mailName} (${n}) — sample preview`) + notMailed,
         result: failed ? "failed" : "success",
         ...(failed ? { error: failed.error } : {}),
-        children: [...sent, ...digest.items.map((item) => credentialRow(item, failed ? "failed" : "success", failed?.error))],
+        children: [...sent, ...mail.items.map((item) => credentialRow(item, failed ? "failed" : "success", failed?.error))],
       });
     }
     if (orphans.length === 0) continue;
@@ -3709,7 +3741,7 @@ async function runAppCredentialExpiry({
     if (fallback.length === 0) {
       for (const orphan of orphans) {
         rows.push({
-          resourceName: orphan.app.displayName || orphan.app.appId,
+          resourceName: appLabel(orphan.app),
           resourceIdentifier: orphan.app.appId,
           action: `${mailName} not sent: no reachable owner and no fallback recipients. Owners: ${unreachableOwnersLine(orphan.owners)}`,
           result: "failed",
@@ -3721,12 +3753,17 @@ async function runAppCredentialExpiry({
     }
     const { subject, body } = renderAttestationMail(
       tpl,
-      { credentialCount: String(orphanItems.length), credentialListBlock: credentialListHtml(orphanItems, true) },
+      {
+        appName: FALLBACK_APP_NAME,
+        credentialCount: String(orphanItems.length),
+        credentialListBlock: credentialListHtml(orphanItems, true),
+      },
       context,
     );
-    const sent = await mailReportToRecipients({ ownerLabel: "Fallback recipients", recipients: fallback, subject, body, mode, context });
-    if (sends && sent.anyoneReached) anyoneReached = true;
-    const failed = sent.rows.find((r) => r.result === "failed");
+    // All fallback recipients together in "To", so they too can agree who acts.
+    const sent = await dispatchNotificationMail({ ownerLabel: "Fallback recipients", originalRecipient: fallback, subject, body, mode, context });
+    if (sends && sent.some((c) => c.result === "success")) anyoneReached = true;
+    const failed = sent.find((r) => r.result === "failed");
     const n = countOf(orphanItems.length, "credential");
     rows.push({
       resourceName: "Fallback recipients",
@@ -3734,7 +3771,7 @@ async function runAppCredentialExpiry({
       action: mode === "live" ? `${mailName} for apps without a reachable owner (${n})` : `[DRY RUN] ${mailName} for apps without a reachable owner (${n}) — sample preview`,
       result: failed ? "failed" : "success",
       ...(failed ? { error: failed.error } : {}),
-      children: [...sent.rows, ...orphanItems.map((item) => credentialRow(item, failed ? "failed" : "success", failed?.error))],
+      children: [...sent, ...orphanItems.map((item) => credentialRow(item, failed ? "failed" : "success", failed?.error))],
     });
   }
 

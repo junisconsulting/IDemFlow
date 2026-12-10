@@ -77,42 +77,50 @@ function selectCredentials({ apps, window, reminderDays }) {
   return items;
 }
 
-/** Compare by a display text, case-insensitively — the order recipients and their lists are read in */
-const byText = (key) => (a, b) => String(a[key]).localeCompare(String(b[key]), "en", { sensitivity: "base" });
+/** An app as the mails and the history name it: its display name, else its appId */
+const appLabel = (app) => app.displayName || app.appId;
+
+/** Compare two mails by their app's label, case-insensitively, then by appId so equal names keep one order */
+const byAppLabel = (a, b) =>
+  appLabel(a.app).localeCompare(appLabel(b.app), "en", { sensitivity: "base" }) || a.app.appId.localeCompare(b.app.appId);
 
 /**
- * Who gets which credentials of one kind: one digest per owner address (two
- * owner accounts sharing a mailbox — an admin account whose otherMails is the
- * Office address — get one mail), and the apps nobody can be reached for,
- * with their classified owners for the fallback mail. Sorted, so a Dry Run
- * always picks the same sample.
+ * Who gets which credentials of one kind: one mail per app, to all its
+ * reachable owners together, so they see each other and can agree by Reply
+ * all who replaces the credential. An address stands once (two owner accounts
+ * sharing a mailbox — an admin account whose otherMails is the Office
+ * address); the owners who cannot be mailed are kept to be named in the mail.
+ * The apps nobody can be reached for come apart, with their classified owners
+ * for the fallback mail. Sorted, so a Dry Run always picks the same sample.
  */
 function recipientsFor(items) {
-  const byAddress = new Map();
-  const unreachable = new Map();
+  const byApp = new Map();
   for (const item of items) {
-    const owners = (item.app.owners || []).map(classifyOwner);
+    if (!byApp.has(item.app.id)) byApp.set(item.app.id, { app: item.app, items: [] });
+    byApp.get(item.app.id).items.push(item);
+  }
+  const mails = [];
+  const orphans = [];
+  for (const { app, items: appItems } of byApp.values()) {
+    appItems.sort((a, b) => Date.parse(a.credential.endDateTime) - Date.parse(b.credential.endDateTime));
+    const owners = (app.owners || []).map(classifyOwner);
     const reachable = owners.filter((o) => o.reachable);
     if (reachable.length === 0) {
-      if (!unreachable.has(item.app.id)) unreachable.set(item.app.id, { app: item.app, owners, items: [] });
-      unreachable.get(item.app.id).items.push(item);
+      orphans.push({ app, owners, items: appItems });
       continue;
     }
+    const addresses = new Map();
     for (const owner of reachable) {
       const key = owner.address.toLowerCase();
-      if (!byAddress.has(key)) byAddress.set(key, { displayName: owner.displayName, address: owner.address, items: [] });
-      const digest = byAddress.get(key);
-      if (!digest.items.includes(item)) digest.items.push(item);
+      if (!addresses.has(key)) addresses.set(key, owner.address);
     }
+    mails.push({ app, addresses: [...addresses.values()], notMailed: owners.filter((o) => !o.reachable), items: appItems });
   }
-  const sortItems = (list) => list.sort((a, b) => byText("displayName")(a.app, b.app) || Date.parse(a.credential.endDateTime) - Date.parse(b.credential.endDateTime));
-  const digests = [...byAddress.values()].sort(byText("displayName"));
-  for (const d of digests) sortItems(d.items);
-  const orphans = [...unreachable.values()].sort((a, b) => byText("displayName")(a.app, b.app));
-  return { digests, orphans };
+  return { mails: mails.sort(byAppLabel), orphans: orphans.sort(byAppLabel) };
 }
 
 module.exports = {
+  appLabel,
   checkWindow,
   formatExpiry,
   selectCredentials,

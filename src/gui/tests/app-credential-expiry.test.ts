@@ -5,8 +5,10 @@
  * injected and a recording sendMail, and its two mail templates.
  *
  * Pinned here: the window (first run 24 h, at most 31 days, per mode), which
- * credentials are "expiring" or "expired" and when, one mail per owner
- * address and kind, the fallback mail, when the window moves on (nothing due
+ * credentials are "expiring" or "expired" and when, one mail per app and
+ * kind to all its reachable owners together (each address once, the owners
+ * not mailed named), the fallback mail to all fallback recipients together,
+ * `{{appName}}` raw in the subject and escaped in the body, when the window moves on (nothing due
  * or somebody reached, never under a test redirect), the refusals, the Dry
  * Run samples, escaping, and that the job never writes to the tenant.
  */
@@ -24,6 +26,8 @@ const { checkWindow, selectCredentials, recipientsFor, formatExpiry } = require(
 const { getTemplate } = require("../automation-templates.cjs");
 const {
   getNotificationTemplate,
+  updateNotificationTemplate,
+  resetNotificationTemplate,
   buildBrandVariables,
   renderTemplate,
   renderNotificationTemplate,
@@ -59,23 +63,31 @@ const secret = (name: string | null, endMs: number, startMs = -365 * DAY) => ({
   endDateTime: at(endMs),
 });
 
+/** An app name an owner chose to break the mail: raw in the subject, escaped in the body */
+const HOSTILE = "R&D <script>alert(1)</script>";
+const HOSTILE_ESCAPED = "R&amp;D &lt;script&gt;alert(1)&lt;/script&gt;";
+
 /**
  * The tenant: alice owns Payroll (a secret at the 14-day reminder, a
  * certificate that expired an hour ago); bob, reachable through otherMails only,
- * co-owns Payroll; an app with a hostile name; an app nobody can be reached for.
+ * co-owns Payroll, and so does dave, whose sign-in is blocked; an app with a
+ * hostile name; an app nobody can be reached for.
  */
 const TENANT_APPS = [
-  app("1", "Payroll", [user("alice"), user("bob", { mail: null, otherMails: ["bob.office@contoso.test"] })], {
+  app("1", "Payroll", [user("alice"), user("bob", { mail: null, otherMails: ["bob.office@contoso.test"] }), user("dave", { accountEnabled: false })], {
     passwordCredentials: [secret("Build pipeline", 14 * DAY - 2 * HOUR)],
     keyCredentials: [{ displayName: "CN=payroll", startDateTime: at(-365 * DAY), endDateTime: at(-HOUR), keyId: "k1" }],
   }),
-  app("2", "<script>alert(1)</script>", [user("alice")], { passwordCredentials: [secret(null, 7 * DAY - HOUR)] }),
+  app("2", HOSTILE, [user("alice")], { passwordCredentials: [secret(null, 7 * DAY - HOUR)] }),
   app("3", "Lonely", [{ "@odata.type": "#microsoft.graph.servicePrincipal", id: "sp1", displayName: "Build SP" }, user("carol", { accountEnabled: false })], {
     passwordCredentials: [secret("Old", 30 * DAY - HOUR)],
   }),
 ];
 
-type SentMail = { to: string; subject: string; body: string };
+type SentMail = { to: string | string[]; subject: string; body: string };
+
+/** The "To" of a sent mail as a list: one mail may go to several owners together */
+const toOf = (mail: SentMail) => ([] as string[]).concat(mail.to);
 
 /** The engine context server.cjs builds, with a recording sendMail */
 function contextWith(overrides: Record<string, unknown> = {}) {
@@ -191,49 +203,99 @@ describe("selectCredentials", () => {
 });
 
 describe("recipientsFor", () => {
-  it("mails two owner accounts sharing an address once, and sends ownerless apps to the fallback", () => {
+  it("builds one mail per app to all its reachable owners, each address once, keeps who was not mailed, and sends ownerless apps to the fallback", () => {
     const items = selectCredentials({
       apps: [
-        app("1", "A", [user("alice"), user("alice_eadm", { mail: null, otherMails: ["ALICE@contoso.test"] })], { passwordCredentials: [secret("s", -HOUR)] }),
+        app("1", "A", [user("alice"), user("alice_eadm", { mail: null, otherMails: ["ALICE@contoso.test"] }), user("dave", { accountEnabled: false })], {
+          passwordCredentials: [secret("s", -HOUR)],
+        }),
         app("2", "B", [{ "@odata.type": "#microsoft.graph.servicePrincipal", id: "sp", displayName: "SP" }], { passwordCredentials: [secret("s", -HOUR)] }),
+        app("3", "c", [user("alice")], { passwordCredentials: [secret("s", -HOUR)] }),
       ],
       window: checkWindow(undefined, NOW),
       reminderDays: [],
     });
-    const { digests, orphans } = recipientsFor(items);
-    expect(digests.map((d: { address: string }) => d.address)).toEqual(["alice@contoso.test"]);
+    const { mails, orphans } = recipientsFor(items);
+    // One mail per app, also when the owners are the same; sorted by the app's name, case-insensitively.
+    expect(mails.map((m: { app: { displayName: string }; addresses: string[] }) => [m.app.displayName, m.addresses])).toEqual([
+      ["A", ["alice@contoso.test"]],
+      ["c", ["alice@contoso.test"]],
+    ]);
+    expect(mails[0].notMailed.map((o: { displayName: string; reason: string }) => [o.displayName, o.reason])).toEqual([["dave", "disabled"]]);
+    expect(mails[1].notMailed).toEqual([]);
     expect(orphans.map((o: { app: { displayName: string } }) => o.app.displayName)).toEqual(["B"]);
     expect(orphans[0].owners[0].reason).toBe("service principal");
   });
 });
 
 describe("runAppCredentialExpiry — Live", () => {
-  it("mails each owner address one mail per kind, the fallback the apps nobody can be reached for, and moves the window on", async () => {
+  it("mails each app once per kind to all its reachable owners together, the fallback the apps nobody can be reached for, and moves the window on", async () => {
     const { context, sent } = contextWith();
     const { result } = await run("live", context);
-    const to = (subject: string) => sent.filter((m) => m.subject === subject).map((m) => m.to).sort();
-    expect(to("Action required: app credentials expire soon")).toEqual(["alice@contoso.test", "bob.office@contoso.test", "iam-team@contoso.test"]);
-    expect(to("App credentials expired")).toEqual(["alice@contoso.test", "bob.office@contoso.test"]);
+    const to = (subject: string) => sent.filter((m) => m.subject === subject).map(toOf);
+    expect(to("Action required: credentials of Payroll expire soon")).toEqual([["alice@contoso.test", "bob.office@contoso.test"]]);
+    expect(to(`Action required: credentials of ${HOSTILE} expire soon`)).toEqual([["alice@contoso.test"]]);
+    expect(to("Action required: credentials of apps without a reachable owner expire soon")).toEqual([["iam-team@contoso.test"]]);
+    expect(to("Credentials of Payroll expired")).toEqual([["alice@contoso.test", "bob.office@contoso.test"]]);
+    expect(sent).toHaveLength(4);
     expect(result.status).toBe("success");
     expect(result.processedCount).toBe(4);
     expect(result.driftState).toEqual({ mode: "live", state: { checkedAt: NOW.toISOString() } });
     expect(result.actions[0].action).toContain("3 credentials expiring soon, 1 expired");
   });
 
-  it("lists every credential of the owner, escaped, with its link, and never the hint or keyId", async () => {
+  it("records one row per app naming all recipients, and the owners not mailed without failing the row", async () => {
+    const { context } = contextWith();
+    const { result } = await run("live", context);
+    const payroll = result.actions.filter((a: { resourceName: string }) => a.resourceName === "Payroll" && a.children);
+    expect(payroll.map((a: { action: string }) => a.action)).toEqual([
+      "Expire-soon mail (1 credential). Not mailed: dave (sign-in blocked)",
+      "Expired mail (1 credential). Not mailed: dave (sign-in blocked)",
+    ]);
+    expect(payroll.every((a: { result: string; resourceIdentifier: string }) => a.result === "success" && a.resourceIdentifier === "00000000-0000-4000-8000-000000000001")).toBe(true);
+    expect(payroll[0].children[0].action).toBe("Send mail to alice@contoso.test, bob.office@contoso.test");
+  });
+
+  it("sends the fallback mail once, to all fallback recipients together", async () => {
+    const { context, sent } = contextWith();
+    await run("live", context, { parameters: { reminderDays: "30", fallbackRecipient: "iam-team@contoso.test\nsec@contoso.test" } });
+    const fallback = sent.filter((m) => m.subject.includes("apps without a reachable owner"));
+    expect(fallback.map(toOf)).toEqual([["iam-team@contoso.test", "sec@contoso.test"]]);
+  });
+
+  it("lists the app's credentials, escaped, with its link and the owners not mailed, and never the hint or keyId", async () => {
     const { context, sent } = contextWith();
     await run("live", context);
-    const alice = sent.find((m) => m.to === "alice@contoso.test" && m.subject.startsWith("Action"))!;
-    expect(alice.body).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
-    expect(alice.body).not.toContain("<script>alert(1)");
-    expect(alice.body).toContain("Build pipeline");
-    expect(alice.body).toContain("(no description)");
-    expect(alice.body).toContain("in 14 days");
-    expect(alice.body).toContain("/ApplicationMenuBlade/~/Credentials/appId/00000000-0000-4000-8000-000000000001/");
-    expect(alice.body).not.toContain("Xy7");
-    expect(alice.body).not.toContain("11111111-2222-3333-4444-555555555555");
-    const fallback = sent.find((m) => m.to === "iam-team@contoso.test")!;
+    const payroll = sent.find((m) => m.subject === "Action required: credentials of Payroll expire soon")!;
+    expect(payroll.body).toContain("Build pipeline");
+    expect(payroll.body).toContain("in 14 days");
+    expect(payroll.body).toContain("/ApplicationMenuBlade/~/Credentials/appId/00000000-0000-4000-8000-000000000001/");
+    expect(payroll.body).toContain("Also owners, not mailed: dave (sign-in blocked)");
+    expect(payroll.body).toContain("use Reply all to agree who takes care of each credential");
+    expect(payroll.body).not.toContain("Xy7");
+    expect(payroll.body).not.toContain("11111111-2222-3333-4444-555555555555");
+    const hostile = sent.find((m) => m.subject === `Action required: credentials of ${HOSTILE} expire soon`)!;
+    expect(hostile.body).toContain(HOSTILE_ESCAPED);
+    expect(hostile.body).not.toContain("<script>alert(1)");
+    expect(hostile.body).toContain("(no description)");
+    expect(hostile.body).not.toContain("Also owners, not mailed");
+    const fallback = sent.find((m) => toOf(m).includes("iam-team@contoso.test"))!;
     expect(fallback.body).toContain("Build SP (service principal) · carol (sign-in blocked)");
+    expect(fallback.body).not.toContain("Also owners, not mailed");
+  });
+
+  it("escapes {{appName}} where an edited template puts it in the body", async () => {
+    const frame = getNotificationTemplate("app-credentials-expiring").content;
+    updateNotificationTemplate("app-credentials-expiring", { content: { ...frame, greeting: "Hello owners of {{appName}}," } });
+    try {
+      const { context, sent } = contextWith();
+      await run("live", context);
+      const hostile = sent.find((m) => m.subject === `Action required: credentials of ${HOSTILE} expire soon`)!;
+      expect(hostile.body).toContain(`Hello owners of ${HOSTILE_ESCAPED},`);
+      expect(hostile.body).not.toContain("<script>alert(1)");
+    } finally {
+      resetNotificationTemplate("app-credentials-expiring");
+    }
   });
 
   it("finds nothing when the previous run of the same mode covered the window", async () => {
@@ -281,26 +343,31 @@ describe("runAppCredentialExpiry — Live", () => {
     expect(all.result.driftState).toEqual({ mode: "live", state: { checkedAt: at(-DAY) } });
     const next = contextWith({ driftState: { live: all.result.driftState.state } });
     await run("live", next.context, { now: new Date(NOW.getTime() + DAY) });
-    expect(next.sent.some((m) => m.subject === "App credentials expired")).toBe(true);
+    expect(next.sent.some((m) => m.subject === "Credentials of Payroll expired")).toBe(true);
 
     const sent: SentMail[] = [];
     const some = contextWith({
       sendMail: async (mail: SentMail) => {
-        if (mail.to.startsWith("bob")) throw new Error("Graph sendMail 503");
+        if (toOf(mail).some((to) => to.startsWith("bob"))) throw new Error("Graph sendMail 503");
         sent.push(mail);
       },
     });
     const partly = await run("live", some.context);
     expect(partly.result.status).toBe("partial");
     expect(partly.result.driftState.state.checkedAt).toBe(NOW.toISOString());
-    const bobRow = partly.result.actions.find((a: { resourceIdentifier: string }) => a.resourceIdentifier === "bob.office@contoso.test");
-    expect(bobRow.error).toBe("Graph sendMail 503");
+    // Payroll's mails went to alice and bob together, so both failed with them.
+    const payrollRows = partly.result.actions.filter((a: { resourceName: string; children?: unknown[] }) => a.resourceName === "Payroll" && a.children);
+    expect(payrollRows).toHaveLength(2);
+    expect(payrollRows.every((a: { error: string }) => a.error === "Graph sendMail 503")).toBe(true);
   });
 
   it("never moves the window on under a test redirect", async () => {
     const { context, sent } = contextWith({ testRecipient: "tester@contoso.test" });
     const { result } = await run("live", context);
     expect(sent.every((m) => m.to === "tester@contoso.test")).toBe(true);
+    expect(sent).toHaveLength(4);
+    const payroll = result.actions.find((a: { resourceName: string; children?: unknown[] }) => a.resourceName === "Payroll" && a.children);
+    expect(payroll.children[0].action).toBe("Send mail to alice@contoso.test, bob.office@contoso.test → tester@contoso.test (test mode)");
     expect(result.driftState).toBeUndefined();
   });
 
@@ -330,7 +397,7 @@ describe("runAppCredentialExpiry — parameters and refusals", () => {
     for (const parameters of [{ reminderDays: "" }, {}]) {
       const empty = contextWith();
       await run("live", empty.context, { parameters });
-      expect(empty.sent.map((m) => m.subject).every((s) => s === "App credentials expired")).toBe(true);
+      expect(empty.sent.map((m) => m.subject).every((s) => s === "Credentials of Payroll expired")).toBe(true);
       expect(empty.sent.length).toBeGreaterThan(0);
     }
   });
@@ -345,15 +412,32 @@ describe("runAppCredentialExpiry — parameters and refusals", () => {
 });
 
 describe("runAppCredentialExpiry — Dry Run", () => {
-  it("previews at most the first owner digest and the fallback mail per template, and lists the other owners", async () => {
+  it("previews one app per template, preferably one with several owners, plus the fallback mail, and lists the other apps", async () => {
     const { context, sent } = contextWith({ sendDryRunPreview: true, previewRecipients: ["reviewer@contoso.test"] });
-    const { result } = await run("dry-run", context);
+    // Alpha sorts first but has one owner, so Payroll, mailed to two, is the sample.
+    const alpha = app("4", "Alpha", [user("erin")], { passwordCredentials: [secret("a", 14 * DAY - 2 * HOUR)] });
+    const { result } = await run("dry-run", context, { apps: [alpha, ...TENANT_APPS] });
     expect(sent.every((m) => m.to === "reviewer@contoso.test")).toBe(true);
-    // Expiring: alice's sample + fallback; expired: alice's sample (Lonely has nothing expired).
-    expect(sent).toHaveLength(3);
-    const bob = result.actions.filter((a: { resourceIdentifier: string }) => a.resourceIdentifier === "bob.office@contoso.test");
-    expect(bob.every((a: { action: string }) => a.action.includes("not previewed"))).toBe(true);
+    // Expiring: Payroll's sample + fallback; expired: Payroll's sample (Lonely has nothing expired).
+    expect(sent.map((m) => m.subject)).toEqual([
+      "[DRY RUN PREVIEW] Action required: credentials of Payroll expire soon",
+      "[DRY RUN PREVIEW] Action required: credentials of apps without a reachable owner expire soon",
+      "[DRY RUN PREVIEW] Credentials of Payroll expired",
+    ]);
+    const payroll = result.actions.find((a: { resourceName: string; children?: unknown[] }) => a.resourceName === "Payroll" && a.children);
+    expect(payroll.children[0].action).toBe("[DRY RUN PREVIEW] Send mail to reviewer@contoso.test (would go to alice@contoso.test, bob.office@contoso.test)");
+    const listed = result.actions.filter((a: { action: string }) => a.action.includes("not previewed"));
+    expect(listed.map((a: { resourceName: string; action: string }) => [a.resourceName, a.action])).toEqual([
+      ["Alpha", "[DRY RUN] Expire-soon mail (1 credential) to erin@contoso.test — not previewed, one sample per mail"],
+      [HOSTILE, "[DRY RUN] Expire-soon mail (1 credential) to alice@contoso.test — not previewed, one sample per mail"],
+    ]);
     expect(result.driftState).toEqual({ mode: "dry-run", state: { checkedAt: NOW.toISOString() } });
+  });
+
+  it("previews the first app when none has several owners", async () => {
+    const { context, sent } = contextWith({ sendDryRunPreview: true, previewRecipients: ["reviewer@contoso.test"] });
+    await run("dry-run", context, { apps: [TENANT_APPS[1]] });
+    expect(sent.map((m) => m.subject)).toEqual([`[DRY RUN PREVIEW] Action required: credentials of ${HOSTILE} expire soon`]);
   });
 
   it("without previews sends nothing and keeps the Dry Run window", async () => {
@@ -399,7 +483,7 @@ describe("mail templates", () => {
       expect(tpl.category).toBe("App Registrations");
       expect(tpl.variables.filter((v: { description: string }) => v.description.includes("unknown variable"))).toEqual([]);
       // What the run supplies: its own two variables plus the shared mail frame.
-      const fromJob = new Set(["credentialCount", "credentialListBlock", "teamName", "documentUrl", "faqUrl", "senderMailbox", "contactBlock", "logoBlock", "notificationDate"]);
+      const fromJob = new Set(["appName", "credentialCount", "credentialListBlock", "teamName", "documentUrl", "faqUrl", "senderMailbox", "contactBlock", "logoBlock", "notificationDate"]);
       const tokens = [...new Set([...(tpl.subject + tpl.body).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]))];
       expect(tokens.filter((t) => !fromJob.has(t) && !t.startsWith("brand"))).toEqual([]);
       const vars = {
@@ -414,6 +498,10 @@ describe("mail templates", () => {
       };
       const body = renderNotificationTemplate(tpl.body, DEFAULT_ENVELOPE_BODY, vars);
       expect(body).toContain("HR Portal API");
+      expect(renderTemplate(tpl.subject, vars)).toContain("HR Portal API");
+      expect(body).toContain("Also owners, not mailed: Jane Doe (sign-in blocked)");
+      expect(body).toContain("If this mail went to more than one person, use Reply all");
+      expect(body).toContain("or you are the contact for apps whose owners cannot be reached by mail");
       expect(renderTemplate(tpl.subject, vars) + body).not.toContain("{{");
     },
   );

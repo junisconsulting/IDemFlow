@@ -981,10 +981,12 @@ const STANDARD_CONTENT = {
   // ── App Credential Expiry Notifications (scheduled automation) ──
   // Sent to the owners of app registrations — or, for apps without a
   // reachable owner, to the job's fallback recipients — when client secrets
-  // or certificates reach one of the job's reminder days. ONE mail per
-  // recipient listing all their credentials ({{credentialListBlock}}, built
-  // and escaped in automation-engine.cjs; the fallback mail adds an Owners
-  // column). Neutral greeting: the same template reaches fallback recipients.
+  // or certificates reach one of the job's reminder days. ONE mail per app,
+  // to all its reachable owners together so they can agree by Reply all who
+  // acts ({{credentialListBlock}}, built and escaped in automation-engine.cjs,
+  // names the owners not mailed; the fallback mail lists several apps and
+  // adds an Owners column). Neutral greeting and texts: the same template
+  // reaches fallback recipients.
   "app-credentials-expiring": {
     badge: { severity: "warning", label: "Action required" },
     title: "App credentials expire soon",
@@ -997,12 +999,12 @@ const STANDARD_CONTENT = {
     keyMessage: {
       severity: "warning",
       title: "",
-      text: "Add a new secret or certificate, update every place that uses it, then delete the old one. If you have already replaced a credential, ignore it here.",
+      text: "Add a new secret or certificate, update every place that uses it, then delete the old one. If you have already replaced a credential, ignore it here. If this mail went to more than one person, use Reply all to agree who takes care of each credential.",
     },
     action: { heading: "", body: "" },
     context: {
       label: "Why you get this",
-      text: "You are an owner of these apps in Microsoft Entra, or nobody else can be reached about them.",
+      text: "You own this app in Microsoft Entra, or you are the contact for apps whose owners cannot be reached by mail.",
       learnMoreUrl: null,
     },
   },
@@ -1021,12 +1023,12 @@ const STANDARD_CONTENT = {
     keyMessage: {
       severity: "warning",
       title: "",
-      text: "If an app still needs to sign in, add a new secret or certificate and update every place that uses it. Then delete the expired one. If you have already replaced a credential, ignore it here.",
+      text: "If an app still needs to sign in, add a new secret or certificate and update every place that uses it. Then delete the expired one. If you have already replaced a credential, ignore it here. If this mail went to more than one person, use Reply all to agree who takes care of each credential.",
     },
     action: { heading: "", body: "" },
     context: {
       label: "Why you get this",
-      text: "You are an owner of these apps in Microsoft Entra, or nobody else can be reached about them.",
+      text: "You own this app in Microsoft Entra, or you are the contact for apps whose owners cannot be reached by mail.",
       learnMoreUrl: null,
     },
   },
