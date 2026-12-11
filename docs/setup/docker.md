@@ -136,9 +136,9 @@ existing data directory instead. [Backup](reference.md#backup-and-moving-an-inst
 lists its files.
 
 The volume holds break-glass account ids, approved Conditional Access policies and,
-unless you set `BACKEND_CLIENT_SECRET`, `BACKEND_GITHUB_APP_PRIVATE_KEY` and
-`BACKEND_ANTHROPIC_API_KEY`, the backend identity's secret, the GitHub App's private key
-and the Anthropic API key:
+unless you set `BACKEND_CLIENT_SECRET`, `BACKEND_GITHUB_APP_PRIVATE_KEY`,
+`BACKEND_ANTHROPIC_API_KEY` and `BACKEND_FOUNDRY_API_KEY`, the backend identity's secret,
+the GitHub App's private key and the Anthropic and Foundry API keys:
 [treat it and every backup of it as T0 data](reference.md#the-data-directory-is-t0-data).
 
 ## Update

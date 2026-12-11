@@ -107,6 +107,10 @@ export interface AppSettings {
   hasAnthropicApiKey: boolean;
   /** BACKEND_ANTHROPIC_API_KEY wins over, and locks, the Settings field */
   anthropicApiKeyFromEnv?: boolean;
+  /** Whether the Foundry API key for the same illustrations is stored (the key itself never leaves the server) */
+  hasFoundryApiKey: boolean;
+  /** BACKEND_FOUNDRY_API_KEY wins over, and locks, the Settings field */
+  foundryApiKeyFromEnv?: boolean;
   /**
    * Optional client/app ID of a user-assigned managed identity attached
    * to the host running IDemFlow. Empty string means "use the
@@ -261,6 +265,8 @@ export interface NotificationConfigInput {
   githubAppPrivateKey?: string;
   /** A new Anthropic API key; null removes the stored one, absent or empty keeps it */
   anthropicApiKey?: string | null;
+  /** A new Foundry API key; null removes the stored one, absent or empty keeps it */
+  foundryApiKey?: string | null;
   managedIdentityClientId?: string;
   schedulerEnabled?: boolean;
   teamName?: string;
@@ -302,6 +308,7 @@ const defaultSettings: AppSettings = {
   githubAppId: "",
   hasGithubAppPrivateKey: false,
   hasAnthropicApiKey: false,
+  hasFoundryApiKey: false,
   managedIdentityClientId: "",
   teamName: "",
   itsmIncidentUrl: "",
@@ -382,6 +389,8 @@ interface ServerConfigResponse {
   githubAppPrivateKeyFromEnv?: boolean;
   hasAnthropicApiKey?: boolean;
   anthropicApiKeyFromEnv?: boolean;
+  hasFoundryApiKey?: boolean;
+  foundryApiKeyFromEnv?: boolean;
   managedIdentityClientId?: string;
   teamName?: string;
   itsmIncidentUrl?: string;
@@ -450,6 +459,8 @@ function applyServerConfig(config: ServerConfigResponse): Partial<AppSettings> {
     githubAppPrivateKeyFromEnv: config.githubAppPrivateKeyFromEnv === true,
     hasAnthropicApiKey: config.hasAnthropicApiKey === true,
     anthropicApiKeyFromEnv: config.anthropicApiKeyFromEnv === true,
+    hasFoundryApiKey: config.hasFoundryApiKey === true,
+    foundryApiKeyFromEnv: config.foundryApiKeyFromEnv === true,
     brandCardRadius: Number(config.brandCardRadius) || 0,
     // || 480 (not || 0): zero is no valid TAP lifetime.
     tapLifetimeMinutes: Number(config.tapLifetimeMinutes) || 480,
@@ -540,13 +551,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     // Re-read the config to get the server's canonical state. The fallback is
     // what the backend merged (JSON drops undefined fields), minus the secret,
     // which settings only mirror as hasClientSecret, the GitHub App key,
-    // mirrored as hasGithubAppPrivateKey, and the Anthropic key (hasAnthropicApiKey).
-    const { backendClientSecret, githubAppPrivateKey, anthropicApiKey, ...fields } = config;
+    // mirrored as hasGithubAppPrivateKey, and the two API keys (hasAnthropicApiKey, hasFoundryApiKey).
+    const { backendClientSecret, githubAppPrivateKey, anthropicApiKey, foundryApiKey, ...fields } = config;
     const sent: Partial<AppSettings> = JSON.parse(JSON.stringify(fields));
     if (backendClientSecret) sent.hasClientSecret = true;
     if (githubAppPrivateKey) sent.hasGithubAppPrivateKey = true;
     if (anthropicApiKey === null) sent.hasAnthropicApiKey = false;
     else if (anthropicApiKey?.trim()) sent.hasAnthropicApiKey = true;
+    if (foundryApiKey === null) sent.hasFoundryApiKey = false;
+    else if (foundryApiKey?.trim()) sent.hasFoundryApiKey = true;
     await loadServerConfig(sent);
   }, [configHold, loadServerConfig]);
 

@@ -752,7 +752,7 @@ const TEMPLATES = {
         key: "illustrations",
         label: "Illustrations",
         description:
-          "Who draws one explanatory picture per page. Claude on Microsoft Foundry runs on your own Foundry resource with the backend identity. Claude by Anthropic needs an API key under Settings → Connection → Anthropic API, and sends each page's design settings (no names or IDs) to Anthropic, which may process them outside the EU and keeps them up to 30 days. Off: the pages carry tables only.",
+          "Who draws one explanatory picture per page. Claude on Microsoft Foundry runs on your own Foundry resource, signed in with the backend identity or a Foundry API key. Claude by Anthropic needs an API key under Settings → Connection → Claude for illustrations, and sends each page's design settings (no names or IDs) to Anthropic, which may process them outside the EU and keeps them up to 30 days. Off: the pages carry tables only.",
         type: "select",
         options: [
           { value: "off", label: "Off" },
@@ -774,6 +774,19 @@ const TEMPLATES = {
         description: "The name of the Claude deployment on that endpoint.",
         type: "text",
         defaultValue: "",
+      },
+      {
+        // Foundry key spec 6, 7: chosen explicitly, never switched by a stored key.
+        key: "foundryAuth",
+        label: "Foundry authentication",
+        description:
+          "Backend identity: needs the role Cognitive Services User on the Foundry resource, nothing is stored. API key: the Foundry API key under Settings → Connection → Claude for illustrations.",
+        type: "select",
+        options: [
+          { value: "identity", label: "Backend identity" },
+          { value: "apiKey", label: "API key" },
+        ],
+        defaultValue: "identity",
       },
       {
         key: "anthropicModel",

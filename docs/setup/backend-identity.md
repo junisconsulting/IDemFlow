@@ -224,15 +224,31 @@ unchanged — plus:
 5. **Protect the repository like a T0 resource.** It holds your tenant's Conditional
    Access policies, exclusions and break-glass accounts by name: only admins read it, and
    only the backend identity or the GitHub App writes it. IDemFlow cannot check this.
-6. **For pictures, the role *Cognitive Services User* on the Foundry resource** (Access
-   control (IAM) on the resource, not the subscription), and a Claude deployment there.
-   Microsoft documents that role for Entra-authenticated inference, and that Owner and
-   Contributor do not grant it; whether it is enough for the Claude Messages API with an
-   app-only token is **not yet verified live**. Role assignments can take five minutes to
-   apply. The job's Foundry endpoint is `https://<resource>.services.ai.azure.com`, and
-   its deployment name the one you chose in Foundry. Without Foundry, *Claude by
-   Anthropic* draws the pictures with an API key from Settings instead; it needs nothing
-   from the backend identity ([Pictures](../features/tenant-documentation.md#pictures)).
+6. **For pictures on Foundry, a Claude deployment there and one of two ways to sign in**,
+   chosen per job under *Foundry authentication*:
+   - *Backend identity* (the default): the role **Cognitive Services User** on the Foundry
+     resource (Access control (IAM) on the resource, not the subscription). Nothing is
+     stored in IDemFlow. Microsoft documents that role for Entra-authenticated inference,
+     and that Owner and Contributor do not grant it; with it, the backend identity's
+     app-only token drew a picture (verified live 2026-12-11). Without it Foundry
+     answers 401 `PermissionDenied`, which the run history names. Microsoft gives role
+     assignments five minutes to apply, but once the identity has been refused, the
+     refusal outlasted the new assignment by more than eight minutes (seen live): assign
+     the role before the first run.
+   - *API key*: the resource's key from the Foundry portal (*Keys and Endpoint*), stored under Settings →
+     Connection → Claude for illustrations or set as `BACKEND_FOUNDRY_API_KEY`. It needs
+     nothing from the backend identity, and does not work where key access is turned off
+     on the resource or for a Claude Mythos deployment, which Microsoft documents for
+     Entra ID only. A key drew a picture too (verified live 2026-12-11).
+
+   The job's Foundry endpoint is `https://<resource>.services.ai.azure.com`; IDemFlow
+   sends neither token nor key to any other host. The deployment name is the one you
+   chose in Foundry. Deploy the model *Claude by Anthropic* uses by default,
+   `claude-opus-5-5`: pictures are drawn rarely, so the strongest model costs little.
+   Do not cut the deployment's capacity (tokens per minute) to the minimum: at
+   capacity 1 every picture was refused with 429, at 50 they were drawn (seen live).
+   Without Foundry, *Claude by Anthropic* draws the pictures with an
+   API key from Settings instead ([Pictures](../features/tenant-documentation.md#pictures)).
 7. **Choose where the model runs.** Pick a deployment *Hosted on Azure*. A Global
    Standard deployment may process requests in any region worldwide, and Foundry offers
    Claude no EU data zone (the only data zone is the US). IDemFlow cannot see which

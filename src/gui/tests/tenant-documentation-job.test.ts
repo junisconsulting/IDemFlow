@@ -611,7 +611,7 @@ describe("runTenantDocumentation — against a bare repository", () => {
     expect(run.run.status).toBe("partial");
     const failed = run.run.actions.filter((r) => r.result === "failed");
     expect(failed.length).toBeGreaterThan(0);
-    expect(failed.every((r) => r.error === "No Anthropic API key is stored; add one under Settings → Connection → Anthropic API.")).toBe(true);
+    expect(failed.every((r) => r.error === "No Anthropic API key is stored; add one under Settings → Connection → Claude for illustrations.")).toBe(true);
     expect(show("Tenant-Documentation/Authentication-Methods.md")?.toString()).toContain("Illustration could not be generated");
     // Dry Run shows the same gap instead of promising pictures (Anthropic key spec 23).
     const dry = await runAgainstRepo({ m: model("Changed."), mode: "dry-run", params: { illustrations: "anthropic", anthropicModel: "claude-opus-5-5" } });
@@ -620,7 +620,39 @@ describe("runTenantDocumentation — against a bare repository", () => {
     expect(dry.run.actions.find((r) => r.resourceName === "Illustrations")).toMatchObject({
       resourceIdentifier: "Claude by Anthropic",
       result: "failed",
-      error: "No Anthropic API key is stored; add one under Settings → Connection → Anthropic API.",
+      error: "No Anthropic API key is stored; add one under Settings → Connection → Claude for illustrations.",
+    });
+  });
+
+  it("Foundry with an API key draws with the key from Settings and asks for no token (Foundry key spec 6)", async () => {
+    const params = { foundryAuth: "apiKey" };
+    const run = await runAgainstRepo({ m: model(), llm: true, params, context: { foundryApiKey: "foundry-key", anthropicApiKey: "sk-ant-test" } });
+    expect(run.run.status).toBe("success");
+    expect(run.drawArgs[0]).toMatchObject({ provider: "foundry", apiKey: true, credential: "foundry-key", endpoint: "https://contoso.services.ai.azure.com" });
+    expect(run.tokens).not.toContain("https://ai.azure.com");
+    // The backend identity stays the way of a job that names none (Foundry key spec 7).
+    freshRepository();
+    const identity = await runAgainstRepo({ m: model(), llm: true, context: { foundryApiKey: "foundry-key" } });
+    expect(identity.drawArgs[0]).toMatchObject({ provider: "foundry", apiKey: false });
+    expect(identity.drawArgs[0].credential).not.toBe("foundry-key");
+    expect(identity.tokens).toContain("https://ai.azure.com");
+  });
+
+  it("without a stored Foundry key every picture due fails with the Settings sentence, in Live and Dry Run (Foundry key spec 9)", async () => {
+    const params = { illustrations: "foundry", foundryEndpoint: "https://contoso.services.ai.azure.com", foundryDeployment: "claude", foundryAuth: "apiKey" };
+    const sentence = "No Foundry API key is stored; add one under Settings → Connection → Claude for illustrations.";
+    const run = await runAgainstRepo({ m: model(), params });
+    expect(run.run.status).toBe("partial");
+    const failed = run.run.actions.filter((r) => r.result === "failed");
+    expect(failed.length).toBeGreaterThan(0);
+    expect(failed.every((r) => r.error === sentence)).toBe(true);
+    expect(run.tokens).not.toContain("https://ai.azure.com");
+    const dry = await runAgainstRepo({ m: model("Changed."), mode: "dry-run", params });
+    expect(dry.run.status).toBe("partial");
+    expect(dry.run.actions.find((r) => r.resourceName === "Illustrations")).toMatchObject({
+      resourceIdentifier: "Claude on Microsoft Foundry",
+      result: "failed",
+      error: sentence,
     });
   });
 

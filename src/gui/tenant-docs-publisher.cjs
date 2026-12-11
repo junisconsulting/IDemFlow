@@ -39,7 +39,10 @@ const FOUNDRY_URL_RULE =
 const ILLUSTRATION_LABELS = { foundry: "Claude on Microsoft Foundry", anthropic: "Claude by Anthropic" };
 
 /** Why no illustration can be drawn by Anthropic (Anthropic key spec 7) */
-const NO_ANTHROPIC_KEY = "No Anthropic API key is stored; add one under Settings → Connection → Anthropic API.";
+const NO_ANTHROPIC_KEY = "No Anthropic API key is stored; add one under Settings → Connection → Claude for illustrations.";
+
+/** Why no illustration can be drawn on Foundry with an API key (Foundry key spec 9) */
+const NO_FOUNDRY_KEY = "No Foundry API key is stored; add one under Settings → Connection → Claude for illustrations.";
 
 /**
  * Who draws the illustrations: "off", "foundry" or "anthropic" as stored,
@@ -47,6 +50,15 @@ const NO_ANTHROPIC_KEY = "No Anthropic API key is stored; add one under Settings
  */
 function illustrationProvider(params) {
   return params?.illustrations || "off";
+}
+
+/**
+ * How a Foundry job signs in: "identity" (the backend identity's token) or
+ * "apiKey" (the Foundry API key from Settings) as stored, any other stored
+ * value as is (validation refuses it); a missing value is "identity" (Foundry key spec 6, 7).
+ */
+function foundryAuth(params) {
+  return params?.foundryAuth || "identity";
 }
 
 /** A failure to reach, read or write the target repository; its message is safe for the run history */
@@ -143,6 +155,8 @@ function validateTenantDocParameters(params, { allowFileUrls = false } = {}) {
       return "Set both the Foundry endpoint and the deployment name for Claude on Microsoft Foundry.";
     }
     if (!isAllowedHttpsUrl(endpoint, /^[a-z0-9][a-z0-9-]*\.services\.ai\.azure\.com$/)) return FOUNDRY_URL_RULE;
+    const auth = foundryAuth(p);
+    if (auth !== "identity" && auth !== "apiKey") return "Foundry authentication must be Backend identity or API key.";
   } else if (provider === "anthropic") {
     if (!String(p.anthropicModel ?? "").trim()) return "Set the model for Claude by Anthropic, for example claude-opus-5-5.";
   } else if (provider !== "off") {
@@ -423,8 +437,10 @@ module.exports = {
   repositoryTarget,
   validateTenantDocParameters,
   illustrationProvider,
+  foundryAuth,
   ILLUSTRATION_LABELS,
   NO_ANTHROPIC_KEY,
+  NO_FOUNDRY_KEY,
   openTarget,
   readManifest,
   writeFolder,

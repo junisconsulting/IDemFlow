@@ -67,7 +67,7 @@ import { AdminOnboardingCard } from "@/components/settings/AdminOnboardingCard";
 import { AboutCard } from "@/components/settings/AboutCard";
 import { BackendPermissionsCard } from "@/components/settings/BackendPermissionsCard";
 import { GithubAppCard } from "@/components/settings/GithubAppCard";
-import { AnthropicKeyCard } from "@/components/settings/AnthropicKeyCard";
+import { ClaudeIllustrationsCard } from "@/components/settings/ClaudeIllustrationsCard";
 import { SettingsBackupButtons } from "@/components/settings/SettingsBackupButtons";
 import { useSettings } from "@/contexts/SettingsContext";
 import type { RequiredTag, BackendAuthMode } from "@/contexts/SettingsContext";
@@ -713,7 +713,7 @@ export function SettingsPage() {
 
           <GithubAppCard />
 
-          <AnthropicKeyCard />
+          <ClaudeIllustrationsCard />
         </TabsContent>
 
         {/* ════════════════════════════════════════════════════════════════

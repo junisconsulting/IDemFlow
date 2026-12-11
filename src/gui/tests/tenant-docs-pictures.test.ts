@@ -151,6 +151,12 @@ describe("drawPicture", () => {
     expect(err.message).not.toContain(TOKEN);
   });
 
+  it("reads a 401 PermissionDenied as the missing role, as Foundry answers without one", async () => {
+    const body = { error: { type: "authentication_error", code: "PermissionDenied", message: "Principal does not have access to API/Operation." } };
+    const { fetchImpl } = stub(401, body);
+    await expect(drawPicture({ ...base, fetchImpl })).rejects.toThrow(/^401 from Foundry: the backend identity has no inference role on the Foundry resource \(Cognitive Services User/);
+  });
+
   it("scrubs the token from an error body it echoes", async () => {
     const { fetchImpl } = stub(500, `boom ${TOKEN}`);
     const err = await drawPicture({ ...base, fetchImpl }).catch((e: Error) => e);
@@ -160,7 +166,7 @@ describe("drawPicture", () => {
 
   it("reports a 429 as a rate limit", async () => {
     const { fetchImpl } = stub(429, { error: { type: "rate_limit_error" } });
-    await expect(drawPicture({ ...base, fetchImpl })).rejects.toThrow(/^429 from Foundry/);
+    await expect(drawPicture({ ...base, fetchImpl })).rejects.toThrow(/^429 from Foundry: .*raise the deployment's capacity in Foundry\.$/);
   });
 
   it("treats an answer cut off at max_tokens as a failure", async () => {
@@ -172,6 +178,62 @@ describe("drawPicture", () => {
   it("refuses to call without a token", async () => {
     const { calls, fetchImpl } = stub(200, {});
     await expect(drawPicture({ ...base, credential: "", fetchImpl })).rejects.toThrow(/No token/);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("drawPicture on Foundry with an API key (Foundry key spec 6, 12, 13)", () => {
+  const KEY = "foundry-key-value";
+  const base = { provider: "foundry", apiKey: true, endpoint: "https://res.services.ai.azure.com", model: "claude", credential: KEY, title: "Authentication Methods", input: { a: 1 } };
+
+  /** A fetch stub that records its call and answers with the given status and body */
+  function stub(status: number, body: unknown) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchImpl = async (url: URL, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+    };
+    return { calls, fetchImpl };
+  }
+
+  it("posts to the resource with the key on x-api-key and no Authorization header", async () => {
+    const { calls, fetchImpl } = stub(200, { stop_reason: "end_turn", content: [{ type: "text", text: VALID }] });
+    expect(await drawPicture({ ...base, fetchImpl })).toBe(VALID);
+    expect(calls[0].url).toBe("https://res.services.ai.azure.com/anthropic/v1/messages");
+    const headers = calls[0].init.headers as Record<string, string>;
+    expect(headers["x-api-key"]).toBe(KEY);
+    expect(headers.Authorization).toBeUndefined();
+    expect(headers["anthropic-version"]).toBe("2023-06-01");
+  });
+
+  it.each([
+    [401, /^401 from Foundry: the API key was refused; check that it belongs to the endpoint's resource, or replace it under Settings → Connection → Claude for illustrations\.$/],
+    [403, /^403 from Foundry: the resource refused the API key/],
+    [404, /^404 from Foundry: no deployment named "claude"/],
+  ])("names a %i for the key way and never the key", async (status, sentence) => {
+    const { fetchImpl } = stub(status, `no ${KEY}`);
+    const err = await drawPicture({ ...base, fetchImpl }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(PictureError);
+    expect(err.message).toMatch(sentence);
+    expect(err.message).not.toContain(KEY);
+  });
+
+  it("follows no redirect, which would carry the key to its target", async () => {
+    const { calls, fetchImpl } = stub(200, { stop_reason: "end_turn", content: [{ type: "text", text: VALID }] });
+    await drawPicture({ ...base, fetchImpl });
+    expect(calls[0].init.redirect).toBe("error");
+  });
+
+  it("masks the key as [key] in an echoed body", async () => {
+    const { fetchImpl } = stub(500, `boom ${KEY}`);
+    await expect(drawPicture({ ...base, fetchImpl })).rejects.toThrow(/^500 from Foundry: boom \[key\]$/);
+  });
+
+  it("refuses to call without a key, naming the Settings card", async () => {
+    const { calls, fetchImpl } = stub(200, {});
+    await expect(drawPicture({ ...base, credential: "", fetchImpl })).rejects.toThrow(
+      "No Foundry API key is stored; add one under Settings → Connection → Claude for illustrations.",
+    );
     expect(calls).toHaveLength(0);
   });
 });
@@ -207,7 +269,7 @@ describe("drawPicture with Claude by Anthropic (Anthropic key spec 13–16)", ()
   const error = (type: string, message: string, details?: object) => ({ type: "error", error: { type, message, ...(details ? { details } : {}) } });
 
   it.each([
-    [401, error("authentication_error", "invalid x-api-key"), /^401 from Anthropic: the API key was refused; replace it under Settings → Connection → Anthropic API\.$/],
+    [401, error("authentication_error", "invalid x-api-key"), /^401 from Anthropic: the API key was refused; replace it under Settings → Connection → Claude for illustrations\.$/],
     [403, error("permission_error", "no"), /^403 from Anthropic: the API key may not use this/],
     [404, error("not_found_error", "model: claude-opus-5-5"), /^404 from Anthropic: there is no model named "claude-opus-5-5", or it was retired/],
     [429, error("rate_limit_error", "monthly", { error_code: "enforced_spend_limit_reached" }), /^429 from Anthropic: the organization's monthly spend limit is reached/],
@@ -229,7 +291,7 @@ describe("drawPicture with Claude by Anthropic (Anthropic key spec 13–16)", ()
   it("refuses to call without a key, naming the Settings card", async () => {
     const { calls, fetchImpl } = stub(200, {});
     await expect(drawPicture({ ...base, credential: "", fetchImpl })).rejects.toThrow(
-      "No Anthropic API key is stored; add one under Settings → Connection → Anthropic API.",
+      "No Anthropic API key is stored; add one under Settings → Connection → Claude for illustrations.",
     );
     expect(calls).toHaveLength(0);
   });
@@ -247,5 +309,12 @@ describe("drawPicture with Claude by Anthropic (Anthropic key spec 13–16)", ()
       throw new TypeError("fetch failed");
     };
     await expect(drawPicture({ ...base, fetchImpl })).rejects.toThrow(/^Anthropic could not be reached: fetch failed/);
+  });
+
+  it("names the reason fetch keeps in its cause, such as a refused redirect", async () => {
+    const fetchImpl = async () => {
+      throw new TypeError("fetch failed", { cause: new Error("unexpected redirect") });
+    };
+    await expect(drawPicture({ ...base, fetchImpl })).rejects.toThrow(/^Anthropic could not be reached: unexpected redirect$/);
   });
 });

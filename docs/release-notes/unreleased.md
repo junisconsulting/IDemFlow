@@ -1,0 +1,13 @@
+# Unreleased
+
+## Added
+- **Claude on Microsoft Foundry can draw the Tenant Documentation's pictures with a Foundry API key.** Under *Illustrations* → *Claude on Microsoft Foundry*, the job's new *Foundry authentication* chooses between *Backend identity* (as before, the default: a role on the Foundry resource, nothing stored) and *API key*, the resource's key stored under Settings → Connection → Claude for illustrations or set as `BACKEND_FOUNDRY_API_KEY`. The key is stored like the Anthropic API key: shown only as *Key stored*, left out of the settings export, locked when its environment variable is set.
+
+## Changed
+- **Settings → Connection shows all three ways to Claude on one card.** The *Anthropic API* card is now *Claude for illustrations (tenant documentation)*: it names Foundry with the backend identity (nothing to store, with a link to the setup), Foundry with an API key and Anthropic with an API key, and holds the two key fields. Until now it looked as if an Anthropic key were required.
+- **The Tenant Documentation's run history names two Foundry causes it used to miss.** A backend identity without the role Cognitive Services User, which Foundry answers with 401 `PermissionDenied`, is now named as the missing role instead of a refused token. A 429 from Foundry now adds that a deployment refusing every run needs more capacity.
+
+## Notes
+
+- Permissions: No new delegated scopes or application permissions.
+- Data: DATA_DIR and settings exports carry over unchanged; a job that names no Foundry authentication keeps signing in with the backend identity.

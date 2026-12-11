@@ -20,9 +20,12 @@
  *    `hasGithubAppPrivateKey` (GitHub spec 12). The App ID does travel.
  *  - `anthropicApiKey` — the same rule: GET returns only
  *    `hasAnthropicApiKey` (Anthropic key spec 11).
+ *  - `foundryApiKey` — the same rule: GET returns only
+ *    `hasFoundryApiKey` (Foundry key spec 4).
  *  - Derived fields (`brandResolved`, `notificationsEnabled`,
  *    `clientSecretFromEnv`, `clientIdFromEnv`, `githubAppIdFromEnv`,
- *    `githubAppPrivateKeyFromEnv`, `anthropicApiKeyFromEnv`, `ownAppIds`) — the
+ *    `githubAppPrivateKeyFromEnv`, `anthropicApiKeyFromEnv`, `foundryApiKeyFromEnv`,
+ *    `ownAppIds`) — the
  *    server recomputes them from the values that ARE exported, or from its
  *    own environment.
  *  - Runtime state (automation ids, run history, last/next run) — that is
@@ -61,6 +64,9 @@ const CONFIG_DENY_KEYS = new Set([
   "anthropicApiKey",
   "hasAnthropicApiKey",
   "anthropicApiKeyFromEnv",
+  "foundryApiKey",
+  "hasFoundryApiKey",
+  "foundryApiKeyFromEnv",
   "notificationsEnabled",
   "brandResolved",
   "ownAppIds",

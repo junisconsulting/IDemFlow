@@ -200,6 +200,8 @@ const DEFAULT_CONFIG = {
   githubAppPrivateKey: "",
   // Anthropic API key of the Tenant Documentation's illustrations; never leaves the server (Anthropic key spec 8).
   anthropicApiKey: "",
+  // Foundry API key of the same illustrations, the same rules (Foundry key spec 2).
+  foundryApiKey: "",
   // Optional client/app ID of a user-assigned managed identity attached
   // to the host. Empty = system-assigned MI (default Azure behaviour when
   // no client_id is sent to the IDENTITY_ENDPOINT). Setting this allows
@@ -455,7 +457,7 @@ function readConfig() {
   // can never silently clobber a saved value (which is exactly what the
   // BACKEND_AUTH_MODE=none default did, resetting the auth mode to "Disabled").
   // The ONLY exceptions are the app-registration and GitHub App credentials
-  // and the Anthropic API key below: they keep an env fallback so a deployment can inject the secrets
+  // and the Anthropic and Foundry API keys below: they keep an env fallback so a deployment can inject the secrets
   // out-of-band instead of storing them as plaintext in the JSON file on the volume.
   const config = {
     backendAuthMode: fileConfig.backendAuthMode,
@@ -468,6 +470,7 @@ function readConfig() {
     githubAppId: process.env.BACKEND_GITHUB_APP_ID || fileConfig.githubAppId,
     githubAppPrivateKey: process.env.BACKEND_GITHUB_APP_PRIVATE_KEY || fileConfig.githubAppPrivateKey,
     anthropicApiKey: process.env.BACKEND_ANTHROPIC_API_KEY || fileConfig.anthropicApiKey,
+    foundryApiKey: process.env.BACKEND_FOUNDRY_API_KEY || fileConfig.foundryApiKey,
     managedIdentityClientId: fileConfig.managedIdentityClientId || "",
     // Strict boolean check: absent (pre-existing config files) = false,
     // so updating never silently arms the scheduler.
@@ -892,6 +895,9 @@ app.get("/api/config", requireIdemflowOperator, (_req, res) => {
     // Anthropic API key: a flag only, and the env var locks the field (Anthropic key spec 8).
     hasAnthropicApiKey: !!config.anthropicApiKey,
     anthropicApiKeyFromEnv: Boolean(process.env.BACKEND_ANTHROPIC_API_KEY),
+    // Foundry API key: the same (Foundry key spec 2, 3).
+    hasFoundryApiKey: !!config.foundryApiKey,
+    foundryApiKeyFromEnv: Boolean(process.env.BACKEND_FOUNDRY_API_KEY),
     // Optional user-assigned MI client/app ID — empty means "use the
     // system-assigned MI" which is what Azure picks when no client_id is
     // forwarded to the IDENTITY_ENDPOINT.
@@ -937,6 +943,7 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
     githubAppId,
     githubAppPrivateKey,
     anthropicApiKey,
+    foundryApiKey,
     managedIdentityClientId,
     schedulerEnabled,
     includeOnPremSyncedGroups,
@@ -1036,6 +1043,9 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
   if (anthropicApiKey !== undefined && anthropicApiKey !== null && typeof anthropicApiKey !== "string") {
     return res.status(400).json({ error: "The Anthropic API key must be text, or null to remove it." });
   }
+  if (foundryApiKey !== undefined && foundryApiKey !== null && typeof foundryApiKey !== "string") {
+    return res.status(400).json({ error: "The Foundry API key must be text, or null to remove it." });
+  }
 
   // Validate the TAP lifetime against Entra platform bounds (10 minutes to
   // 30 days) so a direct API call cannot persist a value Entra would always
@@ -1089,6 +1099,12 @@ app.put("/api/config", gateConfigWrite, (req, res) => {
       : anthropicApiKey === null
         ? ""
         : anthropicApiKey?.trim() || stored.anthropicApiKey,
+    // The Foundry API key, the same rule (Foundry key spec 2, 3).
+    foundryApiKey: process.env.BACKEND_FOUNDRY_API_KEY
+      ? stored.foundryApiKey
+      : foundryApiKey === null
+        ? ""
+        : foundryApiKey?.trim() || stored.foundryApiKey,
     // Trim before persisting so a copy-pasted value with leading/trailing
     // whitespace never reaches the IDENTITY_ENDPOINT.
     managedIdentityClientId:
@@ -2416,6 +2432,11 @@ function tenantDocParametersProblem(templateId, parameters, previous = null) {
   if (choosesAnthropic && !readConfig().anthropicApiKey) {
     return `${publisher.NO_ANTHROPIC_KEY} Claude by Anthropic cannot be chosen until then.`;
   }
+  // The same for Foundry with an API key (Foundry key spec 8).
+  const usesFoundryKey = (p) => publisher.illustrationProvider(p) === "foundry" && publisher.foundryAuth(p) === "apiKey";
+  if (usesFoundryKey(parameters) && !usesFoundryKey(previous ?? {}) && !readConfig().foundryApiKey) {
+    return `${publisher.NO_FOUNDRY_KEY} Foundry with an API key cannot be chosen until then.`;
+  }
   return null;
 }
 
@@ -2996,6 +3017,8 @@ async function runAutomationWithEngine(automation, delegatedToken = null) {
       require("./tenant-docs-github.cjs").installationToken({ appId: config.githubAppId, privateKey: config.githubAppPrivateKey, owner, repo }),
     // ... and the Anthropic API key from Settings when Claude by Anthropic draws the illustrations (Anthropic key spec 8).
     anthropicApiKey: config.anthropicApiKey || "",
+    // ... and the Foundry API key when a Foundry job signs in with it (Foundry key spec 6).
+    foundryApiKey: config.foundryApiKey || "",
     // A long job names its current step for the jobs pages (run progress spec 2, 3).
     reportStep: (step) => reportRunStep(automation.id, step),
     appVersion: APP_VERSION,

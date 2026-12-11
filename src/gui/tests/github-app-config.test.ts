@@ -4,9 +4,10 @@
  * kept on an empty field, removed with an empty App ID, and the env vars win
  * and lock. The job's Anthropic API key follows the same rules, is removed
  * with null, and saving a job set to Claude by Anthropic needs it (Anthropic
- * key spec 7, 8). Boots the real backend three times under
- * IDEMFLOW_INSECURE_NO_AUTH=1, without the env vars, with both and with the
- * App ID only, like backend-boot.test.ts.
+ * key spec 7, 8), and so does the Foundry API key for a Foundry job set to
+ * sign in with it (Foundry key spec 2, 3, 8). Boots the real backend under
+ * IDEMFLOW_INSECURE_NO_AUTH=1 once per combination of the env vars, like
+ * backend-boot.test.ts.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
@@ -57,6 +58,7 @@ async function boot(env: NodeJS.ProcessEnv) {
       BACKEND_GITHUB_APP_ID: "",
       BACKEND_GITHUB_APP_PRIVATE_KEY: "",
       BACKEND_ANTHROPIC_API_KEY: "",
+      BACKEND_FOUNDRY_API_KEY: "",
       ...env,
     },
     stdio: ["ignore", "pipe", "inherit"],
@@ -200,7 +202,7 @@ describe("Anthropic API key stored in Settings (Anthropic key spec 7, 8)", () =>
     expect(await (await server.api()).json()).toMatchObject({ hasAnthropicApiKey: false, anthropicApiKeyFromEnv: false });
     const res = await server.api("POST", job, "/api/automations");
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toMatch(/^No Anthropic API key is stored; add one under Settings → Connection → Anthropic API\./);
+    expect((await res.json()).error).toMatch(/^No Anthropic API key is stored; add one under Settings → Connection → Claude for illustrations\./);
   });
 
   it("stores the key trimmed, GET returns only the flag, an empty or absent field keeps it, and the job then saves", async () => {
@@ -249,6 +251,80 @@ describe("Anthropic API key set by BACKEND_ANTHROPIC_API_KEY", () => {
     expect((await server.api("PUT", { anthropicApiKey: "sk-ant-other" })).status).toBe(200);
     expect((await server.api("PUT", { anthropicApiKey: null })).status).toBe(200);
     expect(JSON.parse(server.file()).anthropicApiKey).toBe("");
+    expect(server.file()).not.toContain(ENV_KEY);
+  });
+});
+
+describe("Foundry API key stored in Settings (Foundry key spec 2, 3, 8)", () => {
+  let server: Awaited<ReturnType<typeof boot>>;
+  const KEY = "foundry-test-key";
+  const foundry = { illustrations: "foundry", foundryEndpoint: "https://res.services.ai.azure.com", foundryDeployment: "claude" };
+  /** A Tenant Documentation job on Foundry with the given authentication */
+  const job = (name: string, foundryAuth?: string) => ({
+    name,
+    templateId: "tenant-documentation",
+    status: "disabled",
+    schedule: { frequency: "manual" },
+    parameters: { repositoryUrl: "https://github.com/contoso/docs", folder: "Tenant-Documentation", ...foundry, ...(foundryAuth ? { foundryAuth } : {}) },
+  });
+  beforeAll(async () => {
+    server = await boot({});
+  }, 20_000);
+  afterAll(() => server.stop());
+
+  it("saves a Foundry job without a key on the backend identity, also when it names no authentication", async () => {
+    expect(await (await server.api()).json()).toMatchObject({ hasFoundryApiKey: false, foundryApiKeyFromEnv: false });
+    expect((await server.api("POST", job("Identity"), "/api/automations")).status).toBe(201);
+    expect((await server.api("POST", job("Identity explicit", "identity"), "/api/automations")).status).toBe(201);
+  });
+
+  it("refuses an unknown authentication and a job on the API key while no key is stored", async () => {
+    const unknown = await server.api("POST", job("Bad", "password"), "/api/automations");
+    expect(unknown.status).toBe(400);
+    expect((await unknown.json()).error).toBe("Foundry authentication must be Backend identity or API key.");
+    const res = await server.api("POST", job("Key", "apiKey"), "/api/automations");
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/^No Foundry API key is stored; add one under Settings → Connection → Claude for illustrations\./);
+  });
+
+  it("stores the key trimmed, GET returns only the flag, an empty field keeps it, and the job then saves", async () => {
+    expect((await server.api("PUT", { foundryApiKey: `  ${KEY}  ` })).status).toBe(200);
+    const text = await (await server.api()).text();
+    expect(text).not.toContain(KEY);
+    expect(JSON.parse(text)).toMatchObject({ hasFoundryApiKey: true });
+    expect((await server.api("PUT", { foundryApiKey: "" })).status).toBe(200);
+    expect(JSON.parse(server.file()).foundryApiKey).toBe(KEY);
+    expect((await server.api("POST", job("Key", "apiKey"), "/api/automations")).status).toBe(201);
+  });
+
+  it("removes the key on null; a job already on the key still saves, switching another to it is refused", async () => {
+    expect((await server.api("PUT", { foundryApiKey: 42 })).status).toBe(400);
+    expect((await server.api("PUT", { foundryApiKey: null })).status).toBe(200);
+    expect(JSON.parse(server.file()).foundryApiKey).toBe("");
+    const { automations } = await (await server.api("GET", undefined, "/api/automations")).json();
+    const byName = (name: string) => automations.find((a: { name: string }) => a.name === name);
+    expect((await server.api("PUT", { parameters: { folder: "Docs-New" } }, `/api/automations/${byName("Key").id}`)).status).toBe(200);
+    const switched = await server.api("PUT", { parameters: { foundryAuth: "apiKey" } }, `/api/automations/${byName("Identity").id}`);
+    expect(switched.status).toBe(400);
+    expect((await switched.json()).error).toMatch(/^No Foundry API key is stored/);
+  });
+});
+
+describe("Foundry API key set by BACKEND_FOUNDRY_API_KEY", () => {
+  let server: Awaited<ReturnType<typeof boot>>;
+  const ENV_KEY = "foundry-key-from-env";
+  beforeAll(async () => {
+    server = await boot({ BACKEND_FOUNDRY_API_KEY: ENV_KEY });
+  }, 20_000);
+  afterAll(() => server.stop());
+
+  it("wins and locks: GET flags it and returns no key, and neither a new key nor null reaches the file", async () => {
+    const text = await (await server.api()).text();
+    expect(text).not.toContain(ENV_KEY);
+    expect(JSON.parse(text)).toMatchObject({ hasFoundryApiKey: true, foundryApiKeyFromEnv: true });
+    expect((await server.api("PUT", { foundryApiKey: "other" })).status).toBe(200);
+    expect((await server.api("PUT", { foundryApiKey: null })).status).toBe(200);
+    expect(JSON.parse(server.file()).foundryApiKey).toBe("");
     expect(server.file()).not.toContain(ENV_KEY);
   });
 });

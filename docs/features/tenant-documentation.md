@@ -227,9 +227,11 @@ licence, listed in the instance's `THIRD-PARTY-NOTICES.txt`).
 ## Pictures
 
 Optional, chosen per job under *Illustrations*: **Claude on Microsoft Foundry**, a Claude
-deployment on your own Foundry resource called with the backend identity, or **Claude by
-Anthropic**, the Anthropic API called with the key from Settings → Connection → Anthropic
-API. The job asks the model for one picture per area and one for the home page, each
+deployment on your own Foundry resource, or **Claude by Anthropic**, the Anthropic API
+called with the key from Settings → Connection → Claude for illustrations. On Foundry the
+job's *Foundry authentication* says how it signs in: *Backend identity* (the default),
+which needs a role on the resource and stores nothing, or *API key*, the Foundry key from
+the same Settings card. The job asks the model for one picture per area and one for the home page, each
 explaining the design: which authentication methods are allowed and why, which grant
 controls Conditional Access uses, whether B2B direct connect is blocked.
 
@@ -271,6 +273,15 @@ instance before importing; otherwise such a job is refused, and importing again 
 adding the key brings it (jobs already there are skipped). The
 model is the job's *Anthropic model*, `claude-opus-5-5` by default; when Anthropic
 retires it, the run history names the 404 and you enter a newer one.
+
+**The Foundry API key** follows the same rules: stored once per instance on the same
+card, `BACKEND_FOUNDRY_API_KEY` wins and locks the field, the settings export leaves it
+out, so store it on the new instance before importing; otherwise a job on *API key* is
+refused. A job cannot be switched to *API key* while no key is stored; removed later, every
+picture due fails with *No Foundry API key is stored*, Dry Run shows the same, and the
+run ends Partial. A key the resource refuses (401), or a resource with key access turned
+off (403), is named in the run history. Whichever way it signs in, the job sends to its
+endpoint only if that is a `https://<resource>.services.ai.azure.com` address.
 
 ## PDF
 
@@ -321,8 +332,8 @@ in a policy or tenant name, are left out of the PDF and stay on the Markdown pag
    DevOps, add the identity to your organization and give it Contribute on the repository;
    for pictures with Foundry, give it the role on your Foundry resource:
    [docs/setup/backend-identity.md](../setup/backend-identity.md#tenant-documentation).
-   For pictures with Anthropic, store the API key in Settings → Connection → Anthropic API
-   instead ([Pictures](#pictures)).
+   For pictures with a Foundry or Anthropic API key, store the key in Settings →
+   Connection → Claude for illustrations instead ([Pictures](#pictures)).
    For GitHub, a GitHub App takes the place of the Azure DevOps steps ([below](#github)).
 2. **The repository must exist, and so must a branch you name.** An empty *Branch*, the
    default, means the repository's default branch; a repository without any commit then
@@ -334,8 +345,8 @@ in a policy or tenant name, are left out of the PDF and stay on the Markdown pag
 3. **Set up the job:** Scheduled Jobs → **Tenant Documentation** → *Set Up*: repository
    URL (the line under it names the platform and sign-in IDemFlow detected from it),
    branch, folder, *Write the repository start page (README.md)*, *Illustrations* with
-   either the Foundry endpoint (`https://<resource>.services.ai.azure.com`) and deployment
-   name or the Anthropic model, *Generate PDF*, and the recipients (required). It runs daily at 03:00 UTC and starts
+   either the Foundry endpoint (`https://<resource>.services.ai.azure.com`), deployment
+   name and authentication or the Anthropic model, *Generate PDF*, and the recipients (required). It runs daily at 03:00 UTC and starts
    in Dry Run.
 4. **Run Now in Dry Run**, check the run history, then switch the job to Live.
 
@@ -421,6 +432,6 @@ let the job write to a branch of its own. The job opens no pull request.
   `README.md` beside it, and which one a host shows is up to the host.
 - **A Foundry or Anthropic setup that stays broken leaves every run Partial and mails
   nobody**, since Partial counts as working. Watch the run history.
-- **Only Claude draws the pictures**, on Foundry or at Anthropic; not Foundry with an API
-  key, OpenAI or Gemini (backlog I30). Within a run nothing is retried; the next run
+- **Only Claude draws the pictures**, on Foundry or at Anthropic; not OpenAI or Gemini
+  (backlog I30). Within a run nothing is retried; the next run
   tries again.

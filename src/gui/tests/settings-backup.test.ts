@@ -36,6 +36,8 @@ function sources(overrides: Partial<BackupSources> = {}): BackupSources {
       githubAppPrivateKeyFromEnv: true,
       hasAnthropicApiKey: true,
       anthropicApiKeyFromEnv: true,
+      hasFoundryApiKey: true,
+      foundryApiKeyFromEnv: true,
       notificationsEnabled: true,
       brandResolved: { brandPrimary: "#123456" },
       ownAppIds: ["00000000-0000-0000-0000-000000000001"],
@@ -103,6 +105,8 @@ describe("buildBackup — settings", () => {
     expect(backup.config).not.toHaveProperty("githubAppPrivateKeyFromEnv");
     expect(backup.config).not.toHaveProperty("hasAnthropicApiKey");
     expect(backup.config).not.toHaveProperty("anthropicApiKeyFromEnv");
+    expect(backup.config).not.toHaveProperty("hasFoundryApiKey");
+    expect(backup.config).not.toHaveProperty("foundryApiKeyFromEnv");
     expect(backup.config).not.toHaveProperty("notificationsEnabled");
     expect(backup.config).not.toHaveProperty("brandResolved");
     expect(backup.config).not.toHaveProperty("ownAppIds");
@@ -111,12 +115,13 @@ describe("buildBackup — settings", () => {
   it("never carries a client secret, even if the server started sending one", () => {
     const backup = buildBackup(
       sources({
-        config: { backendClientSecret: "super-secret", githubAppPrivateKey: "github-key", anthropicApiKey: "sk-ant-key", teamName: "IAM" },
+        config: { backendClientSecret: "super-secret", githubAppPrivateKey: "github-key", anthropicApiKey: "sk-ant-key", foundryApiKey: "foundry-key", teamName: "IAM" },
       }),
     );
     expect(JSON.stringify(backup)).not.toContain("super-secret");
     expect(JSON.stringify(backup)).not.toContain("github-key");
     expect(JSON.stringify(backup)).not.toContain("sk-ant-key");
+    expect(JSON.stringify(backup)).not.toContain("foundry-key");
     expect(backup.config.teamName).toBe("IAM");
   });
 

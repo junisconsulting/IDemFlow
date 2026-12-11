@@ -2533,6 +2533,9 @@ async function documentPictures({ model, folder, dir, manifest, parameters, mode
   // LLM off: no picture, and the old ones go with the folder rewrite.
   if (provider !== "foundry" && provider !== "anthropic") return result;
   const anthropic = provider === "anthropic";
+  // Anthropic always takes its key; Foundry its key or the backend identity's token, as the job says (Foundry key spec 6).
+  const apiKey = anthropic || publisher.foundryAuth(parameters) === "apiKey";
+  const storedKey = anthropic ? context.anthropicApiKey : context.foundryApiKey;
   const endpoint = String(parameters.foundryEndpoint || "").trim();
   const llmModel = String((anthropic ? parameters.anthropicModel : parameters.foundryDeployment) || "").trim();
   result.via = `${publisher.ILLUSTRATION_LABELS[provider]} (${llmModel})`;
@@ -2574,15 +2577,15 @@ async function documentPictures({ model, folder, dir, manifest, parameters, mode
     context.reportStep?.(`Drawing illustration ${++drawing} of ${due}: ${title}`);
     try {
       // A failed token is kept as the error with its cause, so every picture names it and none asks again.
-      if (!anthropic && foundryToken === undefined) {
+      if (!apiKey && foundryToken === undefined) {
         foundryToken = await context
           .acquireToken(FOUNDRY_RESOURCE)
           .catch((err) => new pictures.PictureError(`No token for Foundry: the backend identity could not get one (${err.message}); see the setup page, section Tenant documentation.`));
       }
       if (foundryToken instanceof Error) throw foundryToken;
-      // A missing Anthropic key fails each drawing with its sentence (Anthropic key spec 7).
-      const credential = anthropic ? context.anthropicApiKey : foundryToken;
-      const svg = await pictures.drawPicture({ provider, endpoint, model: llmModel, credential, title, input });
+      // A missing API key fails each drawing with its sentence (Anthropic key spec 7, Foundry key spec 9).
+      const credential = apiKey ? storedKey : foundryToken;
+      const svg = await pictures.drawPicture({ provider, apiKey, endpoint, model: llmModel, credential, title, input });
       const png = pictures.svgToPng(svg);
       result.states[pageId] = "image";
       result.files[pngPath] = png;
@@ -2598,9 +2601,9 @@ async function documentPictures({ model, folder, dir, manifest, parameters, mode
       result.rows.push(docsFailedRow(title, "illustration", "Draw the illustration", message));
     }
   }
-  // Dry Run shows what Live would do without a stored key: fail every picture due (Anthropic key spec 7, 23).
-  if (mode !== "live" && anthropic && !context.anthropicApiKey && result.toDraw.length > 0) {
-    result.rows.push(docsFailedRow("Illustrations", publisher.ILLUSTRATION_LABELS.anthropic, `Draw ${countOf(result.toDraw.length, "illustration")}`, publisher.NO_ANTHROPIC_KEY));
+  // Dry Run shows what Live would do without a stored key: fail every picture due (Anthropic key spec 7, 23; Foundry key spec 9).
+  if (mode !== "live" && apiKey && !storedKey && result.toDraw.length > 0) {
+    result.rows.push(docsFailedRow("Illustrations", publisher.ILLUSTRATION_LABELS[provider], `Draw ${countOf(result.toDraw.length, "illustration")}`, anthropic ? publisher.NO_ANTHROPIC_KEY : publisher.NO_FOUNDRY_KEY));
     result.failed = true;
     result.toDraw = [];
   }

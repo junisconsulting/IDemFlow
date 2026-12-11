@@ -51,6 +51,10 @@ describe("illustrationProvider and isOtherProvidersParameter (Anthropic key spec
     expect(isOtherProvidersParameter("foundryEndpoint", foundryFields)).toBe(false);
     expect(isOtherProvidersParameter("foundryDeployment", { illustrations: "anthropic" })).toBe(true);
     expect(isOtherProvidersParameter("anthropicModel", { illustrations: "anthropic" })).toBe(false);
+    // The Foundry authentication shows with Foundry only (Foundry key spec 6).
+    expect(isOtherProvidersParameter("foundryAuth", foundryFields)).toBe(false);
+    expect(isOtherProvidersParameter("foundryAuth", { illustrations: "anthropic" })).toBe(true);
+    expect(isOtherProvidersParameter("foundryAuth", {})).toBe(true);
     expect(isOtherProvidersParameter("foundryEndpoint", { illustrations: "off" })).toBe(true);
     expect(isOtherProvidersParameter("repositoryUrl", { illustrations: "off" })).toBe(false);
   });

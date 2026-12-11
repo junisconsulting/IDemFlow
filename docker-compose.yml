@@ -46,6 +46,7 @@ services:
       BACKEND_GITHUB_APP_ID: ${BACKEND_GITHUB_APP_ID:-}
       BACKEND_GITHUB_APP_PRIVATE_KEY: ${BACKEND_GITHUB_APP_PRIVATE_KEY:-}
       BACKEND_ANTHROPIC_API_KEY: ${BACKEND_ANTHROPIC_API_KEY:-}
+      BACKEND_FOUNDRY_API_KEY: ${BACKEND_FOUNDRY_API_KEY:-}
     volumes:
       # Persistent admin state (config, automations, tenants, history,
       # template/posture overrides). Defaults to the named volume below; set

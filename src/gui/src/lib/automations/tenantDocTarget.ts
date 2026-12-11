@@ -58,7 +58,7 @@ export function illustrationProvider(params: Record<string, unknown>): string {
  */
 export function isOtherProvidersParameter(key: string, params: Record<string, unknown>): boolean {
   const provider = illustrationProvider(params);
-  if (key === "foundryEndpoint" || key === "foundryDeployment") return provider !== "foundry";
+  if (key === "foundryEndpoint" || key === "foundryDeployment" || key === "foundryAuth") return provider !== "foundry";
   if (key === "anthropicModel") return provider !== "anthropic";
   return false;
 }

@@ -270,6 +270,7 @@ Optional, every path:
 | `BACKEND_GITHUB_APP_ID` | — | The GitHub App's App ID (the number, not the Client ID), for [Tenant Documentation on GitHub](../features/tenant-documentation.md#github). Not secret — Settings is fine for it too. Set, it wins over its Settings field, which then locks, and is never written to the file. |
 | `BACKEND_GITHUB_APP_PRIVATE_KEY` | — | The GitHub App's private key, the content of its `.pem` file, if you would rather inject it than store it in the config file. Real line breaks and `\n` escapes both work, so the key can be given on one line. It wins over the Settings field, which then locks, and is never written to the file. |
 | `BACKEND_ANTHROPIC_API_KEY` | — | The Anthropic API key with which [Tenant Documentation](../features/tenant-documentation.md#pictures) draws its pictures as *Claude by Anthropic*, if you would rather inject it than store it in the config file. It wins over the Settings field, which then locks, and is never written to the file. |
+| `BACKEND_FOUNDRY_API_KEY` | — | The Foundry API key with which [Tenant Documentation](../features/tenant-documentation.md#pictures) draws its pictures on *Claude on Microsoft Foundry* when the job's *Foundry authentication* is *API key*, if you would rather inject it than store it in the config file. It wins over the Settings field, which then locks, and is never written to the file. |
 | `IDEMFLOW_DATA` | the named volume `idemflow-data` | Docker Compose only: a host path to bind-mount as `/app/data` ([Docker](docker.md#data)). |
 
 `.env` is gitignored and is **not** covered by the settings export — transport it
@@ -312,7 +313,7 @@ All admin-mutable state is files in `DATA_DIR`, JSON except the logo. Stop the b
 
 | File | Contents |
 | --- | --- |
-| `notification-config.json` | All Settings — branding, contacts, governance switches. **May hold the backend client secret, the GitHub App's private key and the Anthropic API key in plaintext.** |
+| `notification-config.json` | All Settings — branding, contacts, governance switches. **May hold the backend client secret, the GitHub App's private key and the Anthropic and Foundry API keys in plaintext.** |
 | `notification-templates.json` | Admin-edited mail templates |
 | `automations.json` | Automations and their run history |
 | `tenants.json` | Connected tenants |
@@ -340,7 +341,8 @@ connected tenant (`ca-governance.json`), the holders of the rights Permission Wa
 watches (`automations.json`), the PIM activation history, the apps and owners of a running
 attestation campaign and, unless `BACKEND_CLIENT_SECRET` is set, the backend identity's
 client secret, unless `BACKEND_GITHUB_APP_PRIVATE_KEY` is set, the GitHub App's private
-key, and unless `BACKEND_ANTHROPIC_API_KEY` is set, the Anthropic API key (all
+key, unless `BACKEND_ANTHROPIC_API_KEY` is set, the Anthropic API key, and unless
+`BACKEND_FOUNDRY_API_KEY` is set, the Foundry API key (all
 `notification-config.json`). Whoever can read the directory, a backup of it
 or a copied instance needs none of those checks.
 
@@ -352,11 +354,12 @@ Treat the directory and every copy of it like the T0 accounts it describes:
 - **Encrypted at rest**, the volume and every backup of it.
 - **No secret in the directory**: set `BACKEND_CLIENT_SECRET` or run the backend with a
   managed identity ([backend identity](backend-identity.md)), and set
-  `BACKEND_GITHUB_APP_PRIVATE_KEY` if you publish to GitHub and `BACKEND_ANTHROPIC_API_KEY`
-  if Anthropic draws the pictures.
+  `BACKEND_GITHUB_APP_PRIVATE_KEY` if you publish to GitHub, `BACKEND_ANTHROPIC_API_KEY`
+  if Anthropic draws the pictures and `BACKEND_FOUNDRY_API_KEY` if Foundry draws them with
+  an API key.
 - **A Settings export file is such a copy too.** It carries the same stores except the
   PIM activation history and the attestation campaigns; the client secret, the GitHub
-  App's key and the Anthropic API key are never in it.
+  App's key and the Anthropic and Foundry API keys are never in it.
 
 ## Where things are defined
 

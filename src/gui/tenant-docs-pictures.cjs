@@ -12,7 +12,7 @@
 const crypto = require("crypto");
 const path = require("path");
 const { Resvg } = require("@resvg/resvg-js");
-const { NO_ANTHROPIC_KEY } = require("./tenant-docs-publisher.cjs");
+const { NO_ANTHROPIC_KEY, NO_FOUNDRY_KEY } = require("./tenant-docs-publisher.cjs");
 
 /** The only fonts the PNG renderer sees: system fonts stay off, so a render is the same on every host. */
 const FONT_FILES = ["Roboto-Regular.ttf", "Roboto-Medium.ttf"].map((f) => path.join(__dirname, "fonts", f));
@@ -136,35 +136,44 @@ function svgToPng(svg, { width = PNG_WIDTH, maxLength = MAX_SVG_LENGTH } = {}) {
 }
 
 /**
- * The two ways to Claude (Anthropic key spec 1, 13): the name error sentences
- * start with, the Messages API address, the API version and the credential
- * header. Anthropic accepts an API key on `x-api-key`, the form its raw-HTTP
- * examples use (its SDKs send it as Bearer from API version 2026-10-21 on,
- * which works too), and is reached on its fixed host only, so the key can go
- * nowhere else.
+ * The two places Claude runs (Anthropic key spec 1, 13): the name error
+ * sentences start with, the Messages API address and the API version. An API
+ * key goes on `x-api-key`, the form Anthropic's raw-HTTP examples use (its SDKs
+ * send it as Bearer from API version 2026-10-21 on, which works too), on
+ * Foundry as at Anthropic (Foundry key spec 12); a Foundry token goes as
+ * Bearer. Anthropic is reached on its fixed host only, Foundry only on the
+ * resource address every run checks first (validateTenantDocParameters), and
+ * no redirect is followed, so neither credential can go anywhere else.
  */
 const PROVIDERS = {
   foundry: {
     short: "Foundry",
     url: (endpoint) => new URL("/anthropic/v1/messages", endpoint),
     version: "2023-06-01",
-    auth: (token) => ({ Authorization: `Bearer ${token}` }),
   },
   anthropic: {
     short: "Anthropic",
     url: () => new URL("https://api.anthropic.com/v1/messages"),
     version: "2026-10-21",
-    auth: (key) => ({ "x-api-key": key }),
   },
 };
 
-/** The run-history sentence for a refused Foundry call, with the setup step for a setup error (decision 28) */
-function foundryErrorMessage(status, model, body) {
+/** Where an admin stores both API keys (Foundry key spec 16) */
+const KEY_SETTINGS = "Settings → Connection → Claude for illustrations";
+
+/** The run-history sentence for a refused Foundry call, with the setup step for a setup error (decision 28); 401 and 403 name the way it signed in (Foundry key spec 13) */
+function foundryErrorMessage(status, model, body, apiKey) {
   const setup = "see the setup page, section Tenant documentation";
+  if (status === 401 && apiKey) return `401 from Foundry: the API key was refused; check that it belongs to the endpoint's resource, or replace it under ${KEY_SETTINGS}.`;
+  if (status === 403 && apiKey) return `403 from Foundry: the resource refused the API key, for example because key access is turned off on it; ${setup}.`;
+  // Without the role Foundry answers 401 PermissionDenied, not 403 (seen live 2026-12-11).
+  if (status === 403 || (status === 401 && /"PermissionDenied"/.test(body))) {
+    return `${status} from Foundry: the backend identity has no inference role on the Foundry resource (Cognitive Services User; after a refusal a new assignment took more than eight minutes to apply), ${setup}.`;
+  }
   if (status === 401) return `401 from Foundry: the backend identity's token was refused; check the endpoint (https://<resource>.services.ai.azure.com), ${setup}.`;
-  if (status === 403) return `403 from Foundry: the backend identity has no inference role on the Foundry resource, ${setup}.`;
   if (status === 404) return `404 from Foundry: no deployment named "${model}" at this endpoint, ${setup}.`;
-  if (status === 429) return "429 from Foundry: the rate limit was reached; the next run tries again.";
+  // A deployment at minimum capacity refused every picture with 429 (seen live 2026-12-11).
+  if (status === 429) return "429 from Foundry: the rate limit was reached; the next run tries again. If every run gets it, raise the deployment's capacity in Foundry.";
   return `${status} from Foundry: ${body.slice(0, 300)}`;
 }
 
@@ -177,7 +186,7 @@ function anthropicErrorMessage(status, model, body) {
     // Not JSON (a proxy's page): only the status and the text are left.
   }
   const message = String(error.message ?? "");
-  const settings = "Settings → Connection → Anthropic API";
+  const settings = KEY_SETTINGS;
   if (status === 401) return `401 from Anthropic: the API key was refused; replace it under ${settings}.`;
   if (status === 403) return "403 from Anthropic: the API key may not use this; check its workspace's settings in the Claude Console.";
   if (status === 404) return `404 from Anthropic: there is no model named "${model}", or it was retired; change the model in the job.`;
@@ -196,42 +205,53 @@ function anthropicErrorMessage(status, model, body) {
 /**
  * Ask Claude (Messages API) for the picture of one page and return its SVG
  * text: on Microsoft Foundry with the backend identity's Entra token
- * (decision 26), or at Anthropic with the API key from Settings (Anthropic key
- * spec 13). `model` is the Foundry deployment or the Anthropic model. The SVG
- * is NOT checked here: the caller runs checkSvg and svgToPng. Every failure is
- * a PictureError whose message never carries the credential.
+ * (decision 26) or the Foundry API key from Settings (Foundry key spec 6), or
+ * at Anthropic with the Anthropic API key from Settings (Anthropic key spec 13).
+ * `apiKey` says whether `credential` is an API key; at Anthropic it always is.
+ * `model` is the Foundry deployment or the Anthropic model. The SVG is NOT
+ * checked here: the caller runs checkSvg and svgToPng. Every failure is a
+ * PictureError whose message never carries the credential.
  */
-async function drawPicture({ provider = "foundry", endpoint, model, credential, title, input, fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }) {
-  const { short, url, version, auth } = PROVIDERS[provider];
+async function drawPicture({ provider = "foundry", apiKey = provider === "anthropic", endpoint, model, credential, title, input, fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+  const { short, url, version } = PROVIDERS[provider];
   /** Text with the credential cut out: an error body, and a fetch error that quotes a refused header value (Anthropic key spec 16) */
-  const masked = (text) => String(text).split(credential).join(provider === "anthropic" ? "[key]" : "[token]");
+  const masked = (text) => String(text).split(credential).join(apiKey ? "[key]" : "[token]");
   if (!credential) {
     throw new PictureError(
       provider === "anthropic"
         ? NO_ANTHROPIC_KEY
-        : "No token for Foundry: the backend identity could not get one, see the setup page, section Tenant documentation.",
+        : apiKey
+          ? NO_FOUNDRY_KEY
+          : "No token for Foundry: the backend identity could not get one, see the setup page, section Tenant documentation.",
     );
   }
   let response;
   try {
     response = await fetchImpl(url(endpoint), {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...auth(credential), "anthropic-version": version },
+      headers: {
+        "Content-Type": "application/json",
+        ...(apiKey ? { "x-api-key": credential } : { Authorization: `Bearer ${credential}` }),
+        "anthropic-version": version,
+      },
       body: JSON.stringify({
         model,
         max_tokens: MAX_TOKENS,
         system: DRAWING_PROMPT,
         messages: [{ role: "user", content: `Page: ${title}\n\nLive design settings and posture rationale (JSON):\n${canonicalJson(input)}` }],
       }),
+      // A redirect would carry x-api-key to its target (fetch strips only Authorization); neither API redirects.
+      redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     if (err && err.name === "TimeoutError") throw new PictureError(`${short} did not answer within ${Math.round(timeoutMs / 1000)} seconds.`);
-    throw new PictureError(`${short} could not be reached: ${masked(err && err.message ? err.message : err)}`);
+    // fetch says only "fetch failed"; the reason (a refused redirect, DNS, TLS) is in err.cause.
+    throw new PictureError(`${short} could not be reached: ${masked(err?.cause?.message || err?.message || err)}`);
   }
   if (!response.ok) {
     const body = masked(await response.text().catch(() => ""));
-    throw new PictureError((provider === "anthropic" ? anthropicErrorMessage : foundryErrorMessage)(response.status, model, body));
+    throw new PictureError((provider === "anthropic" ? anthropicErrorMessage : foundryErrorMessage)(response.status, model, body, apiKey));
   }
   const answer = await response.json().catch(() => null);
   if (!answer || !Array.isArray(answer.content)) throw new PictureError(`${short} answered without a message.`);

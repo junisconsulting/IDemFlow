@@ -11,6 +11,14 @@ job's field says. Foundry with an API key and the OpenAI and Gemini APIs were no
 first serves no case the Anthropic API does not, the others need their own adapter and a prompt
 proven on their models (backlog I30).
 
+Amended 2026-12-11: Foundry with an API key is added after all, as a second way to Foundry
+beside the backend identity, chosen per job. Most enterprise customers already run Claude on
+Foundry, under their Azure contract and billing, and not every one can or will give the backend
+identity an Azure role on the resource; the Anthropic API is a new third party to them, which
+Foundry is not. The key is stored like the Anthropic key (once per instance, masked, the
+environment wins, left out of exports) and goes only to a `*.services.ai.azure.com` host, since
+the endpoint is typed per job.
+
 The tenant documentation ([ADR 0015](0015-tenant-documentation-published-through-plain-git.md))
 renders its pages from the baseline verify snapshot with fixed templates: per category the desired
 state, the live state, the drift and the posture's rationale. Those tables are the documentation
