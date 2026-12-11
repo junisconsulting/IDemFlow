@@ -203,7 +203,10 @@ it once per reminder day and once when it has expired.
 
 - **The first run looks back 24 hours**, and no run looks back more than 31 days: a job
   you switch on again after a long pause does not mail everything that expired meanwhile.
-  Credentials that expired before the window are never reported.
+  Credentials that expired before the window are never reported, and a reminder day
+  before the window is not made up. So when you set the job up, what already expired or
+  is already within a reminder day shows only in the App Registrations list (Credentials
+  filter: Expired, Expiring): handle those once by hand.
 - **Dry Run and Live keep separate windows.** Each Dry Run with previews uses up the Dry
   Run window, so a second Dry Run right after finds nothing; it never uses up Live's.
 - **A run that reached nobody keeps its window**: when every mail failed, or the only
