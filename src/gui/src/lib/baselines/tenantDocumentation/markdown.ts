@@ -73,7 +73,7 @@ function renderProse(text: string, idemflowUrl: string | undefined): string {
  * (the manifest change rebuilds the PDF): the job then commits
  * with the "new page layout" message (visuals spec 23, 35).
  */
-export const TENANT_DOC_LAYOUT_VERSION = 6;
+export const TENANT_DOC_LAYOUT_VERSION = 7;
 
 /** What the job knows about each diagram: the number of PNG parts it wrote, or "failed" (visuals spec 26). */
 export type DiagramState = number | "failed";

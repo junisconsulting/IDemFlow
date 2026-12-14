@@ -431,7 +431,7 @@ const lowerFirst = (text: string) => (/^\S+ [A-Z]/.test(text) ? text : text.char
 /** An entry's text, with the diagram's reason when its name could not be resolved (spec 6). */
 const entryText = (e: Entry) => (e.unresolved ? `${e.text} (${e.unresolved})` : e.text);
 
-/** One user or resource as the sentence names it: a built-in value as it is, an object with its kind ("role Global Administrator"). */
+/** One user or resource as the summary names it: a built-in value as it is, an object with its kind ("role Global Administrator"). */
 function scopeItem(e: Entry): string {
   return e.builtIn ? entryText(e) : `${lowerFirst(e.label)} ${entryText(e)}`;
 }
@@ -440,9 +440,9 @@ function scopeItem(e: Entry): string {
 const GUEST_TENANT_LABELS = ["Guests from", "Guests only from tenant"];
 
 /**
- * Users as the sentence names them: the guest types and the tenants that
+ * Users as the summary names them: the guest types and the tenants that
  * narrow them become one item ("guests or external users (…) from …"), so the
- * sentence never reads the intersection as two groups.
+ * summary never reads the intersection as two groups.
  */
 function userItems(entries: Entry[]): string[] {
   const types = entries.find((e) => e.label === "Guests or external users");
@@ -454,7 +454,7 @@ function userItems(entries: Entry[]): string[] {
 }
 
 /**
- * A grant or session control in the sentence: Entra's "Require …" controls as
+ * A grant or session control in the summary: Entra's "Require …" controls as
  * what is required, the others as their label with the value in brackets
  * ("sign-in frequency (Every 30 days)"), so no colon follows the list's own.
  */
@@ -464,37 +464,38 @@ function controlItem(e: Entry): string {
   return `${lowerFirst(e.label)} (${entryText(e)})`;
 }
 
-/** Resource labels a policy targets instead of apps, read as "on the user action …" rather than "accessing …". */
+/** Resource labels a policy targets instead of apps, listed under their own label, singular for one entry (CA list spec 5). */
 const ACTION_RESOURCES: Readonly<Record<string, [string, string]>> = {
-  "User action": ["the user action", "the user actions"],
-  "Authentication context": ["the authentication context", "the authentication contexts"],
+  "User action": ["User action", "User actions"],
+  "Authentication context": ["Authentication context", "Authentication contexts"],
 };
 
 /**
- * What the policy is about: "accessing <resources>", or "on the user action
- * …" / "on the authentication context …" when it targets those (Graph lets a
- * policy target apps, user actions or authentication contexts, never a mix).
+ * What the policy is about as a list item: "Resources: <resources>", or
+ * "User action(s): …" / "Authentication context(s): …" when it targets those
+ * (Graph lets a policy target apps, user actions or authentication contexts,
+ * never a mix).
  */
-function resourceClause(entries: Entry[], fallback: string): string {
+function resourceItem(entries: Entry[], fallback: string): string {
   const kind = entries[0]?.label;
   if (kind && Object.prototype.hasOwnProperty.call(ACTION_RESOURCES, kind) && entries.every((e) => e.label === kind)) {
     const [one, many] = ACTION_RESOURCES[kind];
-    return `on ${entries.length === 1 ? one : many} ${sentenceList(entries.map(entryText))}`;
+    return `${entries.length === 1 ? one : many}: ${sentenceList(entries.map(entryText))}`;
   }
-  return `accessing ${sentenceList(entries.map(scopeItem)) || fallback}`;
+  return `Resources: ${sentenceList(entries.map(scopeItem)) || fallback}`;
 }
 
 /**
- * The conditions clause (CA readability spec 5): per condition the included
+ * The conditions as list items (CA list spec 5, 6): per condition the included
  * values, then the excluded after "except". A condition whose only value means
  * "any" restricts nothing and is left out, as the diagram mutes it. Nothing
  * included reads "any" (a device filter in exclude mode), unless the included
  * values are ones IDemFlow does not recognise.
  */
-function conditionsClause(card: ScopeCard): string {
+function conditionItems(card: ScopeCard): string[] {
   const known = (e: Entry) => e.label !== "Unrecognised";
   const labels = [...new Set([...card.include, ...card.exclude].filter(known).map((e) => e.label))];
-  const parts = labels.flatMap((label) => {
+  return labels.flatMap((label) => {
     const include = card.include.filter((e) => known(e) && e.label === label);
     const exclude = card.exclude.filter((e) => known(e) && e.label === label);
     if (exclude.length === 0 && include.every((e) => e.any)) return [];
@@ -506,46 +507,56 @@ function conditionsClause(card: ScopeCard): string {
           : "any";
     return [`${label}: ${included}${exclude.length > 0 ? ` except ${sentenceList(exclude.map(entryText))}` : ""}`];
   });
-  return parts.join("; ");
 }
 
 /**
- * What a policy does in one sentence (CA readability spec 1-6), built from
- * the same named model the diagram draws, so the two cannot disagree. The
- * state prefix uses the page's own labels; Unrecognised entries are not put
- * into words, the sentence points to the facts instead.
+ * What a policy does, as a short lead sentence and a list (CA list spec 1-8),
+ * built from the same named model the diagram draws, so the two cannot
+ * disagree. The lead sentence names only the grant action, so it stays short
+ * whatever the tenant holds; whom and what the policy covers goes into the
+ * list. The state prefix uses the page's own labels; Unrecognised entries are
+ * not put into words, a closing paragraph points to the facts instead.
  */
-function caSentence(p: CaPolicy, model: CaModel): string {
+function caSummaryBlocks(p: CaPolicy, model: CaModel): DocBlock[] {
   const [users, resources, conditions, grant] = model.cards;
   const recognised = (entries: Entry[]) => entries.filter((e) => e.label !== "Unrecognised");
   /** An include side: its entries, else "none" only when it is truly empty, never when IDemFlow just could not read it. */
   const included = (entries: Entry[], items: string[], noun: string) =>
     sentenceList(items) || (entries.length > 0 ? `${noun} IDemFlow does not recognise` : `no ${noun}`);
-  const who = included(users.include, userItems(recognised(users.include)), "users");
   const whoNot = userItems(recognised(users.exclude));
-  const what = resourceClause(recognised(resources.include), included(resources.include, [], "resources"));
   const whatNot = recognised(resources.exclude).map(scopeItem);
-  const when = conditionsClause(conditions);
   const controls = recognised(grant.grant).filter((e) => !e.part).map(controlItem);
   const session = recognised(grant.session).map(controlItem);
-  const word = grant.operator === "AND" ? "and" : "or";
-  const sessionText = `applies these session controls: ${sentenceList(session)}`;
   const action = grant.block
     ? "blocks access"
     : controls.length > 0
-      ? `requires ${sentenceList(controls, word)}${session.length > 0 ? ` and ${sessionText}` : ""}`
-      : session.length > 0
-        ? sessionText
+      ? `requires ${sentenceList(controls, grant.operator === "AND" ? "and" : "or")}`
+      : grant.grant.length > 0
+        ? // Only controls IDemFlow cannot name: Entra still enforces them, so never "no grant control" (CA list spec 2).
+          "requires grant controls IDemFlow does not recognise"
+        : session.length > 0
+        ? "applies only session controls"
         : "sets no grant or session control";
-  const body =
-    `for ${who}${whoNot.length > 0 ? ` except ${sentenceList(whoNot)}` : ""}, ` +
-    `${what}${whatNot.length > 0 ? ` except ${sentenceList(whatNot)}` : ""}` +
-    `${when ? `, when ${when}` : ""}, this policy ${action}.` +
+  const lead =
+    p.state === "disabled"
+      ? `${CA_STATE_LABEL.disabled}. If enabled, this policy ${action}.`
+      : `${p.state === "enabledForReportingButNotEnforced" ? `${CA_STATE_LABEL.enabledForReportingButNotEnforced}: logged, not enforced. ` : ""}This policy ${action}.`;
+  const items = [
+    `Users: ${included(users.include, userItems(recognised(users.include)), "users")}`,
+    ...(whoNot.length > 0 ? [`Except users: ${sentenceList(whoNot)}`] : []),
+    resourceItem(recognised(resources.include), included(resources.include, [], "resources")),
+    ...(whatNot.length > 0 ? [`Except resources: ${sentenceList(whatNot)}`] : []),
+    ...conditionItems(conditions),
+    ...(session.length > 0 ? [`Session controls: ${sentenceList(session)}`] : []),
+  ];
+  return [
+    { kind: "paragraph", text: lead },
+    { kind: "bullets", items },
     // The model also counts a state it does not know, which has no entry of its own.
-    (model.unrecognised > 0 ? " It also sets settings IDemFlow does not recognise; see the policy facts." : "");
-  if (p.state === "disabled") return `${CA_STATE_LABEL.disabled}. If enabled: ${body}`;
-  const sentence = body.charAt(0).toUpperCase() + body.slice(1);
-  return p.state === "enabledForReportingButNotEnforced" ? `${CA_STATE_LABEL.enabledForReportingButNotEnforced}: logged, not enforced. ${sentence}` : sentence;
+    ...(model.unrecognised > 0
+      ? [{ kind: "paragraph", text: "This policy also sets settings IDemFlow does not recognise; see the policy facts." } satisfies DocBlock]
+      : []),
+  ];
 }
 
 /**
@@ -650,7 +661,7 @@ function caSubpage(p: CaPolicy, model: CaModel, fileName: string): DocPage {
     status: CA_STATE_LABEL[p.state] ?? p.state,
     blocks: [
       { kind: "heading", text: p.displayName },
-      { kind: "paragraph", text: caSentence(p, model) },
+      ...caSummaryBlocks(p, model),
       { kind: "diagram", id: `ca-${p.id}`, alt: `Diagram of the Conditional Access policy ${p.displayName}` },
       { kind: "heading", text: "Policy facts" },
       { kind: "table", columns: ["Field", "Value"], rows: caPolicyFields(p, model) },

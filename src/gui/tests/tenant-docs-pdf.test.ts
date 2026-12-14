@@ -278,7 +278,7 @@ describe("buildTenantDocPdf", () => {
     expect(raw).toMatch(new RegExp(`(^|\\n)${parent} 0 obj\\s*<<\\s*/Title \\(Conditional Access\\)`));
   });
 
-  it("prints a policy's sentence and the named locations subpage, which has no state line (CA readability spec 1, 7)", async () => {
+  it("prints a policy's lead sentence and list, and the named locations subpage, which has no state line (CA list spec 1, CA readability spec 7)", async () => {
     const m = model(1);
     const policy = {
       id: "conditional-access/p1",
@@ -287,7 +287,8 @@ describe("buildTenantDocPdf", () => {
       status: "Enforced",
       blocks: [
         { kind: "heading", text: "CA001 Require MFA" },
-        { kind: "paragraph", text: "For All users, accessing All resources, this policy requires multifactor authentication." },
+        { kind: "paragraph", text: "This policy requires multifactor authentication." },
+        { kind: "bullets", items: ["Users: All users", "Resources: All resources"] },
         { kind: "heading", text: "Policy facts" },
         { kind: "table", columns: ["Field", "Value"], rows: [["State", "Enforced"]] },
       ],
@@ -306,7 +307,7 @@ describe("buildTenantDocPdf", () => {
     const pages = pageTexts(await buildTenantDocPdf(m, { ...OPTS, pictures: {}, diagrams: {} }));
     const first = pages.findIndex((lines) => lines[0] === "CA001 Require MFA");
     const named = pages.findIndex((lines) => lines[0] === "Named locations");
-    expect(pages[first].join(" ")).toContain("For All users, accessing All resources, this policy requires multifactor authentication.");
+    expect(pages[first]).toEqual(expect.arrayContaining(["This policy requires multifactor authentication.", "Users: All users", "Resources: All resources"]));
     expect(named).toBeGreaterThan(first);
     expect(pages[named]).toEqual(expect.arrayContaining(["Head office", "203.0.113.0/24"]));
     expect(pages.filter((lines) => lines.includes("Contents")).flat()).toContain("Named locations");

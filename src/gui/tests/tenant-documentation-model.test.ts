@@ -178,11 +178,13 @@ const FOLDER = "Docs/Tenant-Documentation";
 const RUN = { version: 7, changedOn: "2026-11-20" };
 /** The Azure DevOps file name of POLICY_NAME: "|", "*", "<" and ">" percent-encoded. */
 const CA001_FILE = "CA001-Block-%7C-legacy-%2Aauth%2A-%3Cnow%3E";
-/** CA001's sentence as the Markdown page writes it (CA readability spec 2-6). */
-const CA001_SENTENCE =
-  `For All users and role Global Administrator except user ${MISSING_USER} (not found in this tenant (deleted, or an ID from elsewhere)), ` +
-  "user Break Glass 1 and group grp\\_ca-exclude \\[bg\\], accessing All resources, when Client apps: Exchange ActiveSync clients, Other clients, " +
-  "this policy blocks access.";
+/** CA001's lead sentence and list as the Markdown page writes them (CA list spec 1-7). */
+const CA001_SUMMARY =
+  "This policy blocks access.\n\n" +
+  "- Users: All users and role Global Administrator\n" +
+  `- Except users: user ${MISSING_USER} (not found in this tenant (deleted, or an ID from elsewhere)), user Break Glass 1 and group grp\\_ca-exclude \\[bg\\]\n` +
+  "- Resources: All resources\n" +
+  "- Client apps: Exchange ActiveSync clients, Other clients";
 const render = (model: TenantDocModel, pictures = {}) => renderTenantDocumentation(model, { ...RUN, folder: FOLDER, pictures });
 const page = (files: Record<string, string>, name: string) => files[`${FOLDER}/${name}.md`] ?? "";
 const renderGithub = (model: TenantDocModel, pictures = {}) => renderTenantDocumentation(model, { ...RUN, folder: FOLDER, pictures, platform: "github" });
@@ -434,10 +436,10 @@ describe("tenant documentation", () => {
   it("pins the Azure DevOps bytes of the current page layout", async () => {
     const files = render(await read(fakeGraph()), { home: "image", "conditional-access": "image", "auth-methods": "placeholder" });
     // A deliberate change to the Azure DevOps output updates this hash, and one that rewrites every page TENANT_DOC_LAYOUT_VERSION too.
-    expect(TENANT_DOC_LAYOUT_VERSION).toBe(6);
+    expect(TENANT_DOC_LAYOUT_VERSION).toBe(7);
     // The PIM page names how many roles the tier data puts into each tier; the weekly tier data refresh changes that count.
     const stable = JSON.stringify(files).replace(/any of the \d+ roles classified/g, "any of the N roles classified");
-    expect(createHash("sha256").update(stable).digest("hex")).toBe("baf978aa41450831074159d253efb1f85bb614fcee3dbff627dcd5bb25daa2aa");
+    expect(createHash("sha256").update(stable).digest("hex")).toBe("6ea7dcf8257a3a94f64d02fcb366ef452c6cd016396c2bc0c71d04acdc1863ef");
     expect(renderTenantDocumentation(await read(fakeGraph()), { ...RUN, folder: FOLDER, pictures: {}, platform: "azure-devops" })).toEqual(
       render(await read(fakeGraph())),
     );
@@ -797,13 +799,13 @@ describe("tenant documentation: page layout, subpages and diagrams", () => {
       const paths = tenantDocPagePaths(model, { folder: FOLDER, platform });
       const sub = files[paths["conditional-access/aaaaaaaa-0000-4000-8000-000000000001"]];
       expect(sub).toContain(
-        `[Back to Conditional Access](../Conditional-Access.md)\n\n## ${escapeMarkdown(POLICY_NAME)}\n\n${CA001_SENTENCE}\n\n` +
+        `[Back to Conditional Access](../Conditional-Access.md)\n\n## ${escapeMarkdown(POLICY_NAME)}\n\n${CA001_SUMMARY}\n\n` +
           `![${alt} (part 1 of 2)](../.attachments/${ca001}.png)\n\n![${alt} (part 2 of 2)](../.attachments/${ca001}-2.png)\n\n## Policy facts`,
       );
       expect(files[paths["conditional-access/aaaaaaaa-0000-4000-8000-000000000002"]]).toContain(
         "## CA002 Require MFA\n\n" +
-          "Report-Only: logged, not enforced. For All users, accessing All resources, this policy requires authentication strength (Phishing-resistant MFA)" +
-          " and applies these session controls: sign-in frequency (Every 4 hours).\n\n" +
+          "Report-Only: logged, not enforced. This policy requires authentication strength (Phishing-resistant MFA).\n\n" +
+          "- Users: All users\n- Resources: All resources\n- Session controls: sign-in frequency (Every 4 hours)\n\n" +
           "_Diagram could not be drawn._\n\n## Policy facts",
       );
       const collab = files[paths["external-collab"]];
@@ -963,31 +965,45 @@ describe("tenant documentation: page layout, subpages and diagrams", () => {
 });
 
 describe("tenant documentation: Conditional Access at a glance (CA readability spec)", () => {
-  /** The paragraph between a policy page's title and its diagram. */
-  const sentenceOf = (text: string) => text.split("\n\n")[3];
+  /** The lead sentence between a policy page's title and its list (CA list spec 1). */
+  const leadOf = (text: string) => text.split("\n\n")[3];
+  /** The list's items after the lead sentence, without their "- ". */
+  const listOf = (text: string) => text.split("\n\n")[4].split("\n").map((line) => line.replace(/^- /, ""));
+  /** The paragraph after the list: the pointer to the facts, else the diagram. */
+  const afterListOf = (text: string) => text.split("\n\n")[5];
+  const FACTS_POINTER = "This policy also sets settings IDemFlow does not recognise; see the policy facts.";
   const policy = (over: Record<string, unknown>) => ({ ...caPolicies[1], displayName: "P", ...over });
 
-  it("says what a policy does in one sentence, by state, operator and controls", async () => {
+  it("says what a policy does in a short lead sentence, by state, operator and controls", async () => {
     const disabled = await caSubpage(policy({
       state: "disabled",
       grantControls: { operator: "OR", builtInControls: ["mfa", "compliantDevice"] },
       sessionControls: null,
     }));
-    expect(sentenceOf(disabled)).toBe(
-      "Disabled. If enabled: for All users, accessing All resources, this policy requires device to be marked as compliant or multifactor authentication.",
-    );
+    expect(leadOf(disabled)).toBe("Disabled. If enabled, this policy requires device to be marked as compliant or multifactor authentication.");
+    expect(listOf(disabled)).toEqual(["Users: All users", "Resources: All resources"]);
     const and = await caSubpage(policy({ state: "enabled", grantControls: { operator: "AND", builtInControls: ["mfa", "compliantDevice"] }, sessionControls: null }));
-    expect(sentenceOf(and)).toBe(
-      "For All users, accessing All resources, this policy requires device to be marked as compliant and multifactor authentication.",
-    );
+    expect(leadOf(and)).toBe("This policy requires device to be marked as compliant and multifactor authentication.");
     const many = await caSubpage(policy({ state: "enabled", grantControls: { operator: "OR", builtInControls: ["mfa", "compliantDevice", "passwordChange", "approvedApplication"] }, sessionControls: null }));
-    expect(sentenceOf(many)).toBe(
-      "For All users, accessing All resources, this policy requires approved client app, device to be marked as compliant, multifactor authentication or 1 more.",
-    );
+    expect(leadOf(many)).toBe("This policy requires approved client app, device to be marked as compliant, multifactor authentication or 1 more.");
     const nothing = await caSubpage(policy({ state: "enabled", grantControls: null, sessionControls: null }));
-    expect(sentenceOf(nothing)).toBe("For All users, accessing All resources, this policy sets no grant or session control.");
+    expect(leadOf(nothing)).toBe("This policy sets no grant or session control.");
+    expect(listOf(nothing)).toEqual(["Users: All users", "Resources: All resources"]);
     const session = await caSubpage(policy({ state: "enabled", grantControls: null }));
-    expect(sentenceOf(session)).toBe("For All users, accessing All resources, this policy applies these session controls: sign-in frequency (Every 4 hours).");
+    expect(leadOf(session)).toBe("This policy applies only session controls.");
+    expect(listOf(session)).toEqual(["Users: All users", "Resources: All resources", "Session controls: sign-in frequency (Every 4 hours)"]);
+  });
+
+  it("keeps the lead sentence within 25 words, however many controls the policy sets", async () => {
+    const longest = await caSubpage(policy({
+      state: "enabledForReportingButNotEnforced",
+      grantControls: {
+        operator: "AND",
+        builtInControls: ["domainJoinedDevice", "compliantDevice", "approvedApplication", "compliantApplication", "passwordChange", "mfa"],
+        termsOfUse: ["dddddddd-0000-4000-8000-000000000001"],
+      },
+    }));
+    for (const sentence of leadOf(longest).split(/(?<=[.!?])\s+/)) expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(25);
   });
 
   it("caps each list at three, always names exclusions, leaves out conditions that mean any, and points to the facts for unknown fields", async () => {
@@ -1003,57 +1019,94 @@ describe("tenant documentation: Conditional Access at a glance (CA readability s
       grantControls: { operator: "OR", builtInControls: ["block"] },
       sessionControls: null,
     }));
-    const sentence = sentenceOf(text);
     const gone = "(not found in this tenant (deleted, or an ID from elsewhere))";
-    expect(sentence.startsWith(
-      `For All users except user ${ids[0]} ${gone}, user ${ids[1]} ${gone}, user ${ids[2]} ${gone} and 2 more, accessing All resources, this policy blocks access.`,
-    )).toBe(true);
-    expect(sentence).not.toContain("when");
-    expect(sentence.endsWith(" It also sets settings IDemFlow does not recognise; see the policy facts.")).toBe(true);
+    expect(leadOf(text)).toBe("This policy blocks access.");
+    // No Locations item: "any location" without an exclusion restricts nothing.
+    expect(listOf(text)).toEqual([
+      "Users: All users",
+      `Except users: user ${ids[0]} ${gone}, user ${ids[1]} ${gone}, user ${ids[2]} ${gone} and 2 more`,
+      "Resources: All resources",
+    ]);
+    expect(afterListOf(text)).toBe(FACTS_POINTER);
   });
 
   it("reads guest types and the tenants that narrow them as one group, on both sides", async () => {
     const TENANT = "abababab-0000-4000-8000-000000000001";
     const guests = { guestOrExternalUserTypes: "internalGuest,b2bCollaborationGuest", externalTenants: { membershipKind: "enumerated", members: [TENANT] } };
     const include = await caSubpage(policy({ state: "enabled", conditions: { users: { includeGuestsOrExternalUsers: guests }, applications: { includeApplications: ["All"] } } }));
-    expect(sentenceOf(include)).toContain(
-      `For guests or external users (Local guest users, B2B collaboration guest users) from ${TENANT} (not read), accessing All resources,`,
-    );
+    expect(listOf(include)[0]).toBe(`Users: guests or external users (Local guest users, B2B collaboration guest users) from ${TENANT} (not read)`);
     const exclude = await caSubpage(policy({ state: "enabled", conditions: { users: { includeUsers: ["All"], excludeGuestsOrExternalUsers: guests }, applications: { includeApplications: ["All"] } } }));
-    expect(sentenceOf(exclude)).toContain(
-      `For All users except guests or external users (Local guest users, B2B collaboration guest users) from ${TENANT} (not read), accessing`,
-    );
+    expect(listOf(exclude).slice(0, 2)).toEqual([
+      "Users: All users",
+      `Except users: guests or external users (Local guest users, B2B collaboration guest users) from ${TENANT} (not read)`,
+    ]);
   });
 
   it("never turns what IDemFlow does not recognise into none or any, and keeps product names capitalised", async () => {
     const unknownUsers = await caSubpage(policy({ state: "enabled", conditions: { users: { includeFutureUsers: ["x"] }, applications: { includeApplications: ["All"] } } }));
-    expect(sentenceOf(unknownUsers)).toMatch(/^For users IDemFlow does not recognise, accessing All resources,.* It also sets settings IDemFlow does not recognise; see the policy facts\.$/);
+    expect(listOf(unknownUsers)[0]).toBe("Users: users IDemFlow does not recognise");
+    expect(afterListOf(unknownUsers)).toBe(FACTS_POINTER);
+    const noUsers = await caSubpage(policy({ state: "enabled", conditions: { users: {}, applications: {} } }));
+    expect(listOf(noUsers).slice(0, 2)).toEqual(["Users: no users", "Resources: no resources"]);
     const unknownPlatform = await caSubpage(policy({
       state: "enabled",
       conditions: { users: { includeUsers: ["All"] }, applications: { includeApplications: ["All"] }, platforms: { includePlatforms: ["visionOS"], excludePlatforms: ["iOS"] } },
     }));
-    expect(sentenceOf(unknownPlatform)).toContain("when Device platforms: values IDemFlow does not recognise except iOS,");
+    expect(listOf(unknownPlatform)).toContain("Device platforms: values IDemFlow does not recognise except iOS");
     const unknownState = await caSubpage(policy({ state: "futureState" }));
-    expect(sentenceOf(unknownState).endsWith("It also sets settings IDemFlow does not recognise; see the policy facts.")).toBe(true);
+    expect(afterListOf(unknownState)).toBe(FACTS_POINTER);
     const products = await caSubpage(policy({
       state: "enabled",
       grantControls: { operator: "OR", builtInControls: ["domainJoinedDevice", "compliantDevice", "mfa", "approvedApplication"], termsOfUse: ["dddddddd-0000-4000-8000-000000000001"] },
       sessionControls: { cloudAppSecurity: { isEnabled: true, cloudAppSecurityType: "monitorOnly" } },
     }));
-    expect(sentenceOf(products)).toBe(
-      "For All users, accessing All resources, this policy requires Microsoft Entra hybrid joined device, approved client app, " +
-        "device to be marked as compliant or 2 more and applies these session controls: Conditional Access App Control (Monitor only).",
-    );
+    expect(leadOf(products)).toBe("This policy requires Microsoft Entra hybrid joined device, approved client app, device to be marked as compliant or 2 more.");
+    expect(listOf(products)).toContain("Session controls: Conditional Access App Control (Monitor only)");
     const action = await caSubpage(policy({
       state: "enabled",
       conditions: { users: { includeUsers: ["All"] }, applications: { includeUserActions: ["urn:user:registersecurityinfo"] } },
       sessionControls: null,
     }));
-    expect(sentenceOf(action)).toBe(
-      "For All users, on the user action Register security information, this policy requires authentication strength (Phishing-resistant MFA).",
-    );
+    expect(leadOf(action)).toBe("This policy requires authentication strength (Phishing-resistant MFA).");
+    expect(listOf(action)).toEqual(["Users: All users", "User action: Register security information"]);
+    const actions = await caSubpage(policy({
+      state: "enabled",
+      conditions: { users: { includeUsers: ["All"] }, applications: { includeUserActions: ["urn:user:registersecurityinfo", "urn:user:registerdevice"] } },
+      sessionControls: null,
+    }));
+    expect(listOf(actions)[1]).toMatch(/^User actions: .+ and .+$/);
     const terms = await caSubpage(policy({ state: "enabled", grantControls: { operator: "OR", builtInControls: [], termsOfUse: ["dddddddd-0000-4000-8000-000000000001"] }, sessionControls: null }));
-    expect(sentenceOf(terms)).toBe("For All users, accessing All resources, this policy requires acceptance of 1 terms of use.");
+    expect(leadOf(terms)).toBe("This policy requires acceptance of 1 terms of use.");
+    // A grant control IDemFlow cannot name is still enforced: never "only session controls" or "no grant control".
+    const unknownGrant = { operator: "OR", builtInControls: ["futureControl"] };
+    const unknownWithSession = await caSubpage(policy({ state: "enabled", grantControls: unknownGrant }));
+    expect(leadOf(unknownWithSession)).toBe("This policy requires grant controls IDemFlow does not recognise.");
+    expect(listOf(unknownWithSession)).toContain("Session controls: sign-in frequency (Every 4 hours)");
+    expect(afterListOf(unknownWithSession)).toBe(FACTS_POINTER);
+    const unknownAlone = await caSubpage(policy({ state: "enabled", grantControls: unknownGrant, sessionControls: null }));
+    expect(leadOf(unknownAlone)).toBe("This policy requires grant controls IDemFlow does not recognise.");
+  });
+
+  it("lists excluded resources, an authentication context in the singular, and a condition that only excludes as any except", async () => {
+    const text = await caSubpage(policy({
+      state: "enabled",
+      conditions: {
+        users: { includeUsers: ["All"] },
+        applications: { includeApplications: ["All"], excludeApplications: ["00000003-0000-0000-c000-000000000000"] },
+        platforms: { excludePlatforms: ["iOS"] },
+      },
+      sessionControls: null,
+    }));
+    const items = listOf(text);
+    expect(items.slice(0, 2)).toEqual(["Users: All users", "Resources: All resources"]);
+    expect(items[2]).toMatch(/^Except resources: \S/);
+    expect(items[3]).toBe("Device platforms: any except iOS");
+    const context = await caSubpage(policy({
+      state: "enabled",
+      conditions: { users: { includeUsers: ["All"] }, applications: { includeAuthenticationContextClassReferences: ["c1"] } },
+      sessionControls: null,
+    }));
+    expect(listOf(context)[1]).toMatch(/^Authentication context: \S/);
   });
 
   it("counts the policies by state above the index, with the page's labels", async () => {
@@ -1099,8 +1152,8 @@ describe("tenant documentation: Conditional Access at a glance (CA readability s
         "| Head office | IP ranges | Yes | 203.0.113.0/24<br>2001:db8::/48 | Block outside office |\n" +
         "| Zz future | Unrecognised (#microsoft.graph.futureNamedLocation) |  |  | No policy |",
     );
-    // The same read names the location in the policy's sentence and diagram.
-    expect(page(files, "Conditional-Access/Block-outside-office")).toContain("when Locations: Any network or location except Head office");
+    // The same read names the location in the policy's list and diagram.
+    expect(page(files, "Conditional-Access/Block-outside-office")).toContain("\n- Locations: Any network or location except Head office");
   });
 
   it("counts a state IDemFlow does not know under its own value", async () => {

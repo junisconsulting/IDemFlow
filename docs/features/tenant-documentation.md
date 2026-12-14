@@ -24,7 +24,7 @@ rewrites it on every run:
 | `Tenant-Documentation.md` | The home page, beside the folder (an Azure DevOps wiki shows a folder's page from that file); it is the [start page](#start-page) |
 | `README.md` at the repository root | The same start page, when *Write the repository start page* is on ([below](#start-page)) |
 | `Tenant-Documentation/<area>.md` | One page per baseline area ([page structure](#page-structure)) |
-| `Tenant-Documentation/Conditional-Access/<policy>.md` | One page per Conditional Access policy, named after the policy (its first 60 characters): one sentence saying what the policy does, its diagram and, as its text twin, the policy's facts (state, description, last change, included and excluded users, groups and roles, target applications, conditions, grant and session controls, policy ID) |
+| `Tenant-Documentation/Conditional-Access/<policy>.md` | One page per Conditional Access policy, named after the policy (its first 60 characters): a short sentence saying what the policy does with a list of whom and what it covers, its diagram and, as its text twin, the policy's facts (state, description, last change, included and excluded users, groups and roles, target applications, conditions, grant and session controls, policy ID) |
 | `Tenant-Documentation/Conditional-Access/Named-locations.md` | Every named location of the tenant: its type, whether it is trusted, its IP ranges or countries, and the policies that use it |
 | `Tenant-Documentation/.order`, `Tenant-Documentation/Conditional-Access/.order` | The page order of the wiki tree: the areas in the order of the Baselines page, the policies in the order of the Conditional Access index (Azure DevOps only) |
 | `Tenant-Documentation/.attachments/` | The diagrams as PNG ([below](#diagrams)), the start page's status badges (`status-<status>.png`) and the customer logo (`logo.png` or `logo.jpg`), and the pictures, PNG and SVG, when they are switched on ([below](#pictures)) |
@@ -160,17 +160,26 @@ Every area page reads top to bottom:
 targets, what it grants), linked to the policy's own page, a link to the *Named
 locations* page, and the checks (break-glass coverage, approved snapshot, naming).
 
-**A policy's page** opens with one sentence built from its settings, for example *"For
-All users except group grp-ca-exclude-breakglass, accessing All resources, when Locations:
-Any network or location except Head office, this policy requires multifactor
-authentication."* A report-only policy's sentence starts *"Report-Only: logged, not
-enforced."*, a disabled one's *"Disabled. If enabled: …"*. Each list names at most three
-entries, then *and N more* (*or N more* among alternative controls); the diagram and the
-facts below hold every entry. Guest types and the tenants that narrow them read as one
+**A policy's page** opens with a short sentence built from its settings that says what the
+policy does to a sign-in, for example *"This policy requires multifactor authentication."*,
+then a list of whom and what it covers:
+
+> - Users: All users
+> - Except users: group grp-ca-exclude-breakglass
+> - Resources: All resources
+> - Locations: Any network or location except Head office
+> - Session controls: sign-in frequency (Every 4 hours)
+
+A report-only policy's sentence starts *"Report-Only: logged, not enforced."*, a disabled
+one's *"Disabled. If enabled, this policy …"*. The list always names users and
+resources (*"no users"* when none are included); exceptions, session controls and
+conditions that mean "any" appear only when set. A policy that targets user actions or
+authentication contexts lists them instead of resources. The sentence and each list item name at most three entries, then *and N more*
+(*or N more* among alternative controls); the diagram and the facts below hold every entry. Guest types and the tenants that narrow them read as one
 group (*"guests or external users (…) from …"*). A condition that means "any" without an
 exception is left out, and a setting IDemFlow does not know is not put into words: the
-sentence says *"users IDemFlow does not recognise"* or *"values IDemFlow does not
-recognise"* where it must, and points to the facts. The facts add the policy's
+list says *"users IDemFlow does not recognise"* or *"values IDemFlow does not
+recognise"* where it must, and a closing sentence points to the facts. The facts add the policy's
 description, when it has one, and the date of its last change (UTC).
 
 **Named locations** lists every named location of the tenant, used or not: IP ranges with
@@ -413,7 +422,7 @@ let the job write to a branch of its own. The job opens no pull request.
   the Conditional Access diagrams show (authentication contexts, applications).
 - **Country names come from the runtime's Unicode data.** An IDemFlow update that brings a
   newer Node.js can rename a country (for example *Türkiye*) and commit that page once.
-- **Policies are not evaluated together**: neither the diagrams nor the sentences say who
+- **Policies are not evaluated together**: neither the diagrams nor the summaries say who
   ends up with which control across all policies, and overlapping or duplicate policies
   are not detected.
 - **A branch is never created**, and a branch policy or branch protection that requires
