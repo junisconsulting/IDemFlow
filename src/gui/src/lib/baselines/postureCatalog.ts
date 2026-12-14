@@ -15,6 +15,11 @@
  *     as drift.
  *   - The posture style (`restrictive` / `balanced` / `permissive`)
  *     gives admins a quick comparative read before they pick.
+ *   - `summary` and `rationale` follow the writing rules of ASD-STE100:
+ *     at most 25 words a sentence (tests/posture-catalog-prose.test.ts),
+ *     one statement a sentence, active voice, no dash-joined clauses, and
+ *     one term for one thing ("Conditional Access policy", "Microsoft
+ *     Entra admin center", "drift").
  */
 
 import type { BaselineCategory, BaselineResource } from "@/types/baselines";
@@ -56,7 +61,7 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
   id: "tenant-authz",
   displayName: "Tenant Authorization",
   summary:
-    "Tenant-wide flags governing default user permissions, guest invitations, and the legacy MSOL PowerShell back-door.",
+    "Tenant-wide settings for default user permissions, guest invitations and the legacy MSOL PowerShell back door.",
   tier: "T0",
   icon: "Shield",
   defaultPostureId: "hardened",
@@ -66,14 +71,14 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
       displayName: "Hardened",
       style: "restrictive",
       summary:
-        "Blocks user app/tenant/group creation, disables MSOL PowerShell, restricts guest invites and directory reads.",
+        "Users cannot create apps, tenants or security groups. MSOL PowerShell is blocked. Guest invitations and guest directory reads are restricted.",
       rationale: [
-        "Blocks the four most-abused tenant-wide back-doors:",
-        "• allowedToCreateApps = false — closes the consent-grant attack vector.",
-        "• allowedToCreateTenants = false — prevents tenant sprawl from internal users.",
-        "• allowedToCreateSecurityGroups = false — keeps group creation in admin hands so the naming convention can be enforced.",
-        "• blockMsolPowerShell = true — disables the deprecated MSOL PowerShell module which has weaker auditing.",
-        "Plus: allowInvitesFrom = adminsAndGuestInviters and guestUserRoleId = RestrictedGuest — limits external-collaboration surface and what guests can read.",
+        "Closes the four tenant-wide back doors that attackers use most:",
+        "• allowedToCreateApps = false: users cannot create apps. This closes the consent-grant attack path.",
+        "• allowedToCreateTenants = false: internal users cannot create tenants. This stops tenant sprawl.",
+        "• allowedToCreateSecurityGroups = false: only admins create security groups. This lets you enforce the naming convention.",
+        "• blockMsolPowerShell = true: blocks the deprecated MSOL PowerShell module, which has weaker auditing.",
+        "Also: allowInvitesFrom = adminsAndGuestInviters and guestUserRoleId = RestrictedGuest. These limit the external-collaboration surface and what guests can read.",
       ].join("\n"),
       references: [
         {
@@ -107,11 +112,11 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
       displayName: "Balanced",
       style: "balanced",
       summary:
-        "Same hardening as Hardened, but lets users create security groups for self-service team setup.",
+        "Same hardening as Hardened, but users can create security groups for their own teams.",
       rationale: [
-        "Like Hardened with one relaxation:",
-        "• allowedToCreateSecurityGroups = true — users can create personal collaboration groups without raising a ticket. Naming-convention enforcement happens via the Groups module's create flow instead of by blanket prohibition.",
-        "All other guardrails (apps, tenants, MSOL PowerShell, guest restrictions) remain hardened.",
+        "Like Hardened, with one relaxation:",
+        "• allowedToCreateSecurityGroups = true: users create their own collaboration groups without a ticket. The create flow of the Groups module enforces the naming convention, not a general block.",
+        "All other guardrails stay hardened: apps, tenants, MSOL PowerShell and guest restrictions.",
       ].join("\n"),
       references: [
         {
@@ -220,7 +225,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
   id: "auth-methods",
   displayName: "Authentication Methods",
   summary:
-    "Tenant-wide auth method policies — FIDO2, Authenticator, TAP, and the legacy SMS / Voice / Email OTP paths.",
+    "Tenant-wide authentication method policies for FIDO2, Authenticator, Temporary Access Pass (TAP) and the legacy SMS, Voice and Email OTP methods.",
   tier: "T0",
   icon: "Fingerprint",
   defaultPostureId: "phishing-resistant",
@@ -230,13 +235,13 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
       displayName: "Phishing-resistant",
       style: "restrictive",
       summary:
-        "FIDO2 attestation enforced, TAP multi-use capped at 1–8h, SMS / Voice / Email OTP disabled tenant-wide.",
+        "Enforces FIDO2 attestation. Caps the TAP lifetime at 1 to 8 hours and does not enforce one-time use. Disables SMS, Voice and Email OTP tenant-wide.",
       rationale: [
-        "The strongest posture available without bespoke per-method scope work:",
-        "• FIDO2: state=enabled, isAttestationEnforced=true, self-service registration allowed.",
-        "• TAP: lifetime hard-capped at 60–480 min (8h). One-time use is not enforced at policy level (isUsableOnce=false) so manually issued helpdesk TAPs may still be multi-use; IDemFlow's admin-onboarding TAPs are always created single-use (the passkeys-only bootstrap needs the TAP exactly once).",
-        "• Authenticator: state=enabled, isSoftwareOathEnabled=false (avoid the weaker software-OATH path).",
-        "• SMS / Voice / Email OTP: state=disabled. SMS especially is a known-weak factor; if your org needs any of these for break-glass, scope them via a separate policy and keep this category aligned to the hardened defaults.",
+        "The strongest posture without a separate scope for each method:",
+        "• FIDO2: state=enabled, isAttestationEnforced=true. Users can register their keys themselves.",
+        "• TAP: lifetime capped at 60 to 480 minutes (8 hours). The policy does not enforce one-time use (isUsableOnce=false), so a TAP that the helpdesk issues by hand can be multi-use. IDemFlow always creates the TAPs of admin onboarding as single-use, because the passkeys-only bootstrap needs a TAP exactly once.",
+        "• Authenticator: state=enabled, isSoftwareOathEnabled=false. This avoids the weaker software OATH path.",
+        "• SMS, Voice and Email OTP: state=disabled. SMS is a known weak factor. If your organization needs one of these for break-glass accounts, scope it with a separate policy. Keep this category on the hardened defaults.",
       ].join("\n"),
       references: [
         {
@@ -288,12 +293,12 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
       displayName: "Modern",
       style: "balanced",
       summary:
-        "Same as Phishing-resistant but allows Microsoft Authenticator software-OATH for orgs that haven't fully rolled out FIDO2.",
+        "Same as Phishing-resistant, but allows Microsoft Authenticator software OATH for organizations that have not fully rolled out FIDO2.",
       rationale: [
-        "Trade-off posture for environments still rolling out hardware FIDO2 keys:",
-        "• Authenticator isSoftwareOathEnabled = true — admins can register OATH on the same Authenticator profile.",
-        "• Everything else identical to Phishing-resistant — SMS / Voice / Email OTP stay off, FIDO2 attestation stays enforced.",
-        "Pick this only when full FIDO2 rollout is months away. Keep migrating toward Phishing-resistant.",
+        "A trade-off posture for organizations that still roll out hardware FIDO2 keys:",
+        "• Authenticator isSoftwareOathEnabled = true: admins can register OATH on the same Authenticator profile.",
+        "• All other settings are the same as in Phishing-resistant: SMS, Voice and Email OTP stay off, and FIDO2 attestation stays enforced.",
+        "Use this posture only when the full FIDO2 rollout is months away. Continue the move to Phishing-resistant.",
       ].join("\n"),
       references: [
         {
@@ -351,7 +356,7 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
   id: "external-collab",
   displayName: "External Collaboration",
   summary:
-    "Cross-tenant defaults for B2B Collaboration (invite flow), B2B Direct Connect, and inbound trust evaluation.",
+    "Cross-tenant defaults for B2B Collaboration (the invitation flow), B2B Direct Connect and inbound trust.",
   tier: "T1",
   icon: "Globe",
   defaultPostureId: "balanced",
@@ -361,13 +366,13 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
       displayName: "Balanced",
       style: "balanced",
       summary:
-        "Trust inbound MFA / device compliance, B2B Direct Connect blocked by default, B2B Collab open.",
+        "Trusts inbound MFA and device compliance. Blocks B2B Direct Connect by default. Keeps B2B Collaboration open.",
       rationale: [
-        "Default Microsoft posture trusts no inbound claims, forcing every B2B sign-in to re-prompt MFA / device compliance — safe but breaks the user-experience promise of B2B. This posture:",
-        "• inboundTrust.isMfaAccepted = true — accept partner-side MFA.",
-        "• inboundTrust.isCompliantDeviceAccepted = true — same for device compliance.",
-        "• B2B Direct Connect (in/out) = blocked by default — Direct Connect is opt-in; defaults should not silently allow it.",
-        "B2B Collaboration (the explicit invite flow) remains allowed — that's the traditional path admins gate per-partner.",
+        "The Microsoft default trusts no inbound claims. Every B2B sign-in then asks again for MFA and device compliance. This is safe, but B2B users get a poor sign-in experience. This posture sets:",
+        "• inboundTrust.isMfaAccepted = true: accepts MFA from the partner tenant.",
+        "• inboundTrust.isCompliantDeviceAccepted = true: accepts device compliance from the partner tenant.",
+        "• B2B Direct Connect (inbound and outbound) = blocked by default. Direct Connect is opt-in, so the defaults must not allow it silently.",
+        "B2B Collaboration (the explicit invitation flow) stays allowed. This is the usual path, and admins control it for each partner.",
       ].join("\n"),
       references: [
         {
@@ -421,13 +426,13 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
       displayName: "Closed",
       style: "restrictive",
       summary:
-        "Block both B2B Collaboration and Direct Connect by default — every partner must be explicitly allowed.",
+        "Blocks B2B Collaboration and B2B Direct Connect by default. You must allow each partner explicitly.",
       rationale: [
-        "Most restrictive posture for high-sensitivity tenants (regulated industries, defence, etc.):",
-        "• B2B Collaboration inbound = blocked by default — admins must explicitly permit each partner via per-partner cross-tenant access settings.",
-        "• B2B Direct Connect (in/out) = blocked by default.",
-        "• Inbound trust still accepts MFA / device compliance from the partners that ARE allowed, so legitimate B2B sign-ins remain low-friction.",
-        "Operationally heavy — requires explicit per-partner configuration before any guest can be invited. Choose only when you have a known, finite partner list.",
+        "The most restrictive posture, for high-sensitivity tenants such as regulated industries and defence:",
+        "• B2B Collaboration inbound = blocked by default. Admins allow each partner explicitly in the cross-tenant access settings of that partner.",
+        "• B2B Direct Connect (inbound and outbound) = blocked by default.",
+        "• Inbound trust still accepts MFA and device compliance from the allowed partners, so their B2B sign-ins stay low-friction.",
+        "This posture needs much operational work: you must configure each partner before you can invite a guest. Use it only when you have a known, finite list of partners.",
       ].join("\n"),
       references: [
         {
@@ -493,7 +498,7 @@ const AUTH_STRENGTH_CATEGORY: BaselineCategory = {
   id: "auth-strength",
   displayName: "Authentication Strength",
   summary:
-    "Built-in authentication strengths used by Conditional Access policies — verify-only because Microsoft Graph rejects PATCH on built-ins.",
+    "Built-in authentication strengths that Conditional Access policies use. Verify only, because Microsoft Graph refuses changes to built-in strengths.",
   tier: "T0",
   icon: "ShieldCheck",
   defaultPostureId: "phishing-resistant-pinned",
@@ -503,12 +508,12 @@ const AUTH_STRENGTH_CATEGORY: BaselineCategory = {
       displayName: "Phishing-resistant (built-in pinned)",
       style: "restrictive",
       summary:
-        "Verifies the built-in `Phishing-resistant MFA` strength still allows only windowsHelloForBusiness, fido2, x509CertificateMultiFactor.",
+        "Verifies that the built-in `Phishing-resistant MFA` strength still allows only windowsHelloForBusiness, fido2 and x509CertificateMultiFactor.",
       rationale: [
-        "The built-in `Phishing-resistant MFA` strength (id 00000000-0000-0000-0000-000000000004) is the canonical guardrail behind any CA policy gating T0 admin sign-ins.",
-        "Microsoft allows admins to override the built-in strength's `allowedCombinations` via the portal — adding a weaker method silently downgrades every CA policy that references it.",
-        "VERIFY-ONLY: built-in strengths are not editable via Microsoft Graph (only via the portal). If verify reports drift, an admin must reset the combinations manually in the Entra portal, or create a custom strength as a replacement.",
-        "The CA policy that REFERENCES this strength is environment-specific and not part of this catalog — pair this with your own CA policy targeting your T0 admin groups.",
+        "The built-in `Phishing-resistant MFA` strength (id 00000000-0000-0000-0000-000000000004) is the standard guardrail for Conditional Access policies that protect T0 admin sign-ins.",
+        "Admins can change the `allowedCombinations` of this built-in strength in the Microsoft Entra admin center. A weaker method added there silently weakens every Conditional Access policy that uses the strength.",
+        "Verify only: Microsoft Graph cannot change built-in strengths, only the Microsoft Entra admin center can. If verify reports drift, reset the combinations in the Microsoft Entra admin center, or replace the strength with a custom strength.",
+        "The Conditional Access policy that uses this strength depends on your environment, so this catalog does not contain it. Pair this strength with your own Conditional Access policy for your T0 admin groups.",
       ].join("\n"),
       references: [
         {
@@ -590,7 +595,7 @@ const CA_CATEGORY: BaselineCategory = {
   id: "conditional-access",
   displayName: "Conditional Access",
   summary:
-    "Verifies your Conditional Access policies against your own desired state and two structural rules. Read-only: a wrong write here can lock every admin out of the tenant, so drift is reported and never applied.",
+    "Verifies your Conditional Access policies against your own desired state and two structural rules. Read only: IDemFlow reports drift and never applies a fix, because a wrong write can lock every admin out of the tenant.",
   tier: "T0",
   icon: "ScanEye",
   defaultPostureId: "tenant-defined",
@@ -600,11 +605,11 @@ const CA_CATEGORY: BaselineCategory = {
       displayName: "Tenant-defined",
       style: "restrictive",
       summary:
-        "Checks policy names against your naming schema. Break-glass exclusion and snapshot-drift checks follow.",
+        "Checks policy names against your naming schema. Break-glass exclusion and snapshot drift checks follow.",
       rationale: [
-        "Conditional Access gets no opinionated baseline, because there is no correct universal answer: the same protection can be one policy or ten, and every policy body references group and location ids that only your tenant has.",
-        "NAMING verifies each policy name against your schema, segment by segment, and cross-checks it against the policy body — a policy called '…-ReqMFA' that carries only session controls is reported, because the name tells an admin it enforces something it does not. The shipped schema is IDemFlow's default Conditional Access naming convention; a tenant with a different scheme configures its own.",
-        "READ-ONLY by construction. These resources declare no write scopes, so there is no apply path to get wrong. Remediate on /tiering/ca or in the Entra portal.",
+        "Conditional Access has no fixed baseline, because no answer is correct for every tenant. The same protection can be one policy or ten. Every policy also refers to group and location IDs that only your tenant has.",
+        "The naming check verifies each policy name against your schema, segment by segment. It also compares the name with the policy body. A policy called '…-ReqMFA' that has only session controls is reported, because its name tells admins that it enforces something it does not enforce. The shipped schema is IDemFlow's default Conditional Access naming convention. A tenant with a different schema configures its own.",
+        "Read only by design: these resources declare no write scopes, so no apply path can go wrong. Fix drift on /tiering/ca or in the Microsoft Entra admin center.",
       ].join("\n"),
       references: [
         {
@@ -681,7 +686,7 @@ const PIM_CATEGORY: BaselineCategory = {
   id: "pim-tier-compliance",
   displayName: "PIM Tier Compliance",
   summary:
-    "Aggregate verification of PIM role-management policies against the per-tier PIM targets. For each tier, the policy of every role the tier data puts into it is checked against the per-tier constraints (max activation duration, MFA-on-activation, justification, approval, permanent-active). Verify-only — remediation lives on /tiering/pim.",
+    "Verifies the PIM role management policies against the PIM targets of each tier. For each tier, IDemFlow checks the policy of every role that the tier data puts into that tier. The checks are maximum activation duration, MFA on activation, justification, approval and permanent active assignments. Verify only: fix drift on /tiering/pim.",
   tier: "T0",
   icon: "KeyRound",
   defaultPostureId: "eam-v2-2",
@@ -691,18 +696,18 @@ const PIM_CATEGORY: BaselineCategory = {
       displayName: "Tiers (T0/T1/T2)",
       style: "restrictive",
       summary:
-        "One synthetic resource per tier. Each verifies all role-management policies for roles the tier data classifies into that tier against TIER_PIM_CONFIG. Apply is intentionally not wired — fix individual role policies on /tiering/pim.",
+        "One resource per tier. Each checks the role management policies of all roles that the tier data puts into that tier against the tier's PIM targets. IDemFlow does not apply fixes here: fix each role policy on /tiering/pim.",
       rationale: [
-        "PIM is structurally different from singleton resources: each of ~150 directory roles has its own policy with deeply nested rules. Modelling 150+ resources in the catalog would flood the Drift Overview without giving more value than the bespoke /tiering/pim page.",
-        "Instead the catalog ships three aggregate-tier-compliance resources, one per tier. Each resource's verify runs the full per-role iteration internally and reports a single per-tier verdict. Drifts are emitted as `<tier>.<check-id>` synthetic property names so the standard diff viewer works.",
-        "Constraints checked per tier (TIER_PIM_CONFIG):",
-        "• max activation duration (worst-case across roles ≤ tier target)",
-        "• MFA on activation required by all roles",
-        "• justification required (when the tier target expects it)",
-        "• approval required (when the tier target expects it)",
-        "• permanent-active assignments — never on T1, only by exception on T0/T2",
-        "Which roles each tier holds comes from IDemFlow's tier data, derived by its own rules from Microsoft's role definitions and matched by role template id.",
-        "Apply is NOT wired through the engine. Remediation requires per-role context (which role, which rule, which value) that only /tiering/pim shows. The Drift Overview surfaces the score and deep-links there.",
+        "PIM is different from single-object resources: each of the ~150 directory roles has its own policy with deeply nested rules. 150 or more resources in the catalog would flood the Drift Overview. They would give no more value than the dedicated page /tiering/pim.",
+        "Instead, the catalog has three resources, one for each tier. The verify of each resource checks every role internally and reports one result for the tier. Each drift has a property name of the form `<tier>.<check-id>`, so the standard drift view can show it.",
+        "Checks for each tier:",
+        "• Maximum activation duration: the worst value across the roles is at most the tier target.",
+        "• MFA on activation: all roles require it.",
+        "• Justification: required, when the tier target asks for it.",
+        "• Approval: required, when the tier target asks for it.",
+        "• Permanent active assignments: never on T1, only as an exception on T0 and T2.",
+        "IDemFlow's tier data sets which roles each tier holds. IDemFlow derives that data with its own rules from Microsoft's role definitions and matches roles by role template ID.",
+        "The engine does not apply fixes for PIM. A fix needs the context of each role: which role, which rule, which value. Only /tiering/pim shows that context. The Drift Overview shows the score and links there.",
       ].join("\n"),
       references: [
         {
@@ -777,7 +782,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
   id: "app-policies",
   displayName: "Application Policies",
   summary:
-    "How apps may be configured (client secrets, credential lifetimes, multitenant and consumer apps, identifier URIs) and whether users may consent to apps themselves — verify-only, fixed in the Entra admin center.",
+    "How apps may be configured and whether users may consent to apps themselves. This covers client secrets, credential lifetimes, multitenant and consumer apps, and identifier URIs. Verify only: fix drift in the Microsoft Entra admin center.",
   tier: "T1",
   icon: "AppWindow",
   defaultPostureId: "balanced",
@@ -787,18 +792,18 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
       displayName: "Balanced",
       style: "balanced",
       summary:
-        "Client secrets allowed but short-lived, no custom passwords, no consumer-account apps, no credentials on other tenants' apps, user consent as Microsoft manages it.",
+        "Client secrets allowed but short-lived. No custom passwords, no consumer-account apps and no credentials on the apps of other tenants. User consent as Microsoft manages it.",
       rationale: [
-        "For tenants whose apps still need client secrets. Every restriction must apply to all apps: one that applies only to apps created after a date leaves the existing ones unprotected and counts as drift.",
-        "• Password and symmetric key lifetime ≤ 180 days, apps and service principals — a leaked secret expires within half a year.",
-        "• Custom passwords blocked — only Entra-generated secrets, no guessable ones set by legacy PowerShell.",
+        "For tenants whose apps still need client secrets. Each restriction must apply to all apps. A restriction only for apps created after a date leaves the existing apps unprotected, and counts as drift.",
+        "• Password and symmetric key lifetime ≤ 180 days, for apps and service principals. A leaked secret expires within half a year.",
+        "• Custom passwords blocked: only Entra creates secrets, so legacy PowerShell cannot set a guessable one.",
         "• Certificate lifetime ≤ 365 days.",
-        "• Consumer-account (personal Microsoft account) apps blocked.",
-        "• Identifier URIs must carry a unique tenant identifier (Microsoft enables this in many tenants itself).",
-        "• No credentials added to the service principals of apps from other tenants — a classic backdoor into a third-party app.",
+        "• Consumer-account apps (personal Microsoft account) blocked.",
+        "• Identifier URIs must contain a unique tenant identifier. Microsoft turns this on itself in many tenants.",
+        "• No credentials added to the service principals of apps from other tenants. Such a credential is a classic back door into a third-party app.",
         "• User consent: only Microsoft's managed policy (no Mail, Files, Sites, Chat or Calendar permissions) and its mail-client policy.",
-        "A stricter setting counts as compliant: blocked passwords satisfy the lifetime cap.",
-        "VERIFY-ONLY: fix drift in the Entra admin center (Enterprise apps › Application policies, and › Consent and permissions).",
+        "A stricter setting counts as compliant. For example, blocked passwords meet the lifetime cap.",
+        "Verify only: fix drift in the Microsoft Entra admin center (Enterprise apps › Application policies, and › Consent and permissions).",
       ].join("\n"),
       references: [
         {
@@ -856,17 +861,17 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
       displayName: "Hardened",
       style: "restrictive",
       summary:
-        "No client secrets at all, no multitenant or consumer apps, no credentials on service principals, no custom identifier URIs, no user consent.",
+        "No client secrets, no multitenant or consumer apps, no credentials on service principals, no custom identifier URIs and no user consent.",
       rationale: [
-        "Apps authenticate with certificates, federated credentials or managed identities only. Every restriction must apply to all apps.",
-        "• Password and symmetric key addition blocked, apps and service principals.",
-        "• Custom passwords blocked; certificate lifetime ≤ 365 days.",
-        "• Multitenant and consumer-account apps blocked — an app must name the tenants it serves.",
+        "Apps authenticate only with certificates, federated credentials or managed identities. Each restriction must apply to all apps.",
+        "• Adding passwords and symmetric keys blocked, for apps and service principals.",
+        "• Custom passwords blocked. Certificate lifetime ≤ 365 days.",
+        "• Multitenant and consumer-account apps blocked: each app must name the tenants it serves.",
         "• Identifier URIs: only the default `api://{appId}` form, and only with a unique tenant identifier.",
-        "• No credentials added to any service principal, of every kind — credentials belong on the app registration.",
+        "• No credentials added to any service principal of any kind. Credentials belong on the app registration.",
         "• User consent off: users request admin consent instead.",
         "IDemFlow's own backend: blocking passwords also blocks its client secret. Exempt its app registration with a custom app management policy, or run the backend with a managed identity (backlog I11).",
-        "VERIFY-ONLY: fix drift in the Entra admin center (Enterprise apps › Application policies, and › Consent and permissions).",
+        "Verify only: fix drift in the Microsoft Entra admin center (Enterprise apps › Application policies, and › Consent and permissions).",
       ].join("\n"),
       references: [
         {

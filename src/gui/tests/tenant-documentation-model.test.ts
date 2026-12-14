@@ -360,23 +360,23 @@ describe("tenant documentation", () => {
     const plain = render(model);
     for (const files of [plain, renderGithub(model)]) {
       const pim = Object.entries(files).find(([path]) => path.endsWith("/PIM-Tier-Compliance.md"))?.[1] ?? "";
-      expect(pim).toContain("remediation lives on IDemFlow → More tools → PIM Overview.");
+      expect(pim).toContain("fix drift on IDemFlow → More tools → PIM Overview.");
       expect(pim).toContain("Configure PIM via IDemFlow → More tools → PIM Overview.");
       expect(pim).not.toContain("/tiering/pim");
       expect(pim).not.toContain("[IDemFlow");
     }
-    expect(page(plain, "Conditional-Access")).toContain("Remediate on IDemFlow → More tools → CA Audit or in the Entra portal.");
+    expect(page(plain, "Conditional-Access")).toContain("Fix drift on IDemFlow → More tools → CA Audit or in the Microsoft Entra admin center.");
 
     const linked = renderTenantDocumentation(model, { ...RUN, folder: FOLDER, pictures: {}, idemflowUrl: "https://idemflow.contoso.example" });
     expect(page(linked, "PIM-Tier-Compliance")).toContain(
-      "remediation lives on [IDemFlow → More tools → PIM Overview](https://idemflow.contoso.example/tiering/pim).",
+      "fix drift on [IDemFlow → More tools → PIM Overview](https://idemflow.contoso.example/tiering/pim).",
     );
     expect(page(linked, "Conditional-Access")).toContain("[IDemFlow → More tools → CA Audit](https://idemflow.contoso.example/tiering/ca)");
   });
 
   it("keeps code spans in IDemFlow's own prose and escapes backticks in tenant text", async () => {
     const strength = page(render(await read(fakeGraph())), "Authentication-Strength");
-    expect(strength).toContain("Verifies the built-in `Phishing-resistant MFA` strength");
+    expect(strength).toContain("Verifies that the built-in `Phishing-resistant MFA` strength");
     const pim = page(render(await read(fakeGraph())), "PIM-Tier-Compliance");
     expect(pim).toContain("`<tier>.<check-id>`");
 
@@ -437,7 +437,7 @@ describe("tenant documentation", () => {
     expect(TENANT_DOC_LAYOUT_VERSION).toBe(6);
     // The PIM page names how many roles the tier data puts into each tier; the weekly tier data refresh changes that count.
     const stable = JSON.stringify(files).replace(/any of the \d+ roles classified/g, "any of the N roles classified");
-    expect(createHash("sha256").update(stable).digest("hex")).toBe("3df746d4578588eb51fdbc9a71e0d6ad4e6032809ac9544f33a51bda496d1285");
+    expect(createHash("sha256").update(stable).digest("hex")).toBe("baf978aa41450831074159d253efb1f85bb614fcee3dbff627dcd5bb25daa2aa");
     expect(renderTenantDocumentation(await read(fakeGraph()), { ...RUN, folder: FOLDER, pictures: {}, platform: "azure-devops" })).toEqual(
       render(await read(fakeGraph())),
     );
