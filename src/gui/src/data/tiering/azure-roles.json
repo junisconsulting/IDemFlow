@@ -7154,13 +7154,13 @@
       {
         "rule": "level1:dataActions",
         "matched": [
+          "Microsoft.CloudDevicePlatform/sandboxPartners/artifacts/read",
+          "Microsoft.CloudDevicePlatform/sandboxPartners/artifacts/write",
           "Microsoft.CloudDevicePlatform/sandboxPartners/images/read",
           "Microsoft.CloudDevicePlatform/sandboxPartners/images/write",
-          "Microsoft.CloudDevicePlatform/sandboxPartners/policies/read",
-          "Microsoft.CloudDevicePlatform/sandboxPartners/policies/write",
-          "Microsoft.CloudDevicePlatform/sandboxPartners/pools/read"
+          "Microsoft.CloudDevicePlatform/sandboxPartners/policies/read"
         ],
-        "matchedCount": 10
+        "matchedCount": 16
       }
     ],
     "description": "Read and manage resources for Cloud Device Platform sandbox partners.",
@@ -8205,10 +8205,11 @@
         "matched": [
           "Microsoft.Web/connectorGateways/connections/*",
           "Microsoft.Web/connectorGateways/customConnectors/*",
+          "Microsoft.Web/connectorGateways/generateTools/action",
           "Microsoft.Web/connectorGateways/mcpserverconfigs/*",
           "Microsoft.Web/connectorGateways/triggerconfigs/*"
         ],
-        "matchedCount": 4
+        "matchedCount": 5
       }
     ],
     "description": "You can create and manage connections, custom connectors, MCP server configurations, and trigger configurations within an existing Connector Namespace. You can't create, modify, or delete the Connector Namespace itself.",
@@ -8248,6 +8249,27 @@
     ],
     "description": "Grants permissions for operators of Artifact Apps, including viewing application logs and running exec commands in a running Artifact App.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#container-apps-artifact-app-operator"
+  },
+  {
+    "id": "6236a244-6661-41a1-bd9b-411633affa66",
+    "name": "Container Apps Artifact Contributor",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.App/artifacts/delete",
+          "Microsoft.App/artifacts/versions/cancel/action",
+          "Microsoft.App/artifacts/versions/disable/action",
+          "Microsoft.App/artifacts/versions/enable/action",
+          "Microsoft.App/artifacts/write"
+        ],
+        "matchedCount": 5
+      }
+    ],
+    "description": "Grants permission to create, update, and delete Container Apps Artifacts, but does not grant access to pull the contents of the Artifact.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#container-apps-artifact-contributor"
   },
   {
     "id": "2aea396c-91f9-444f-a367-6bd94ab9a5cf",
@@ -11751,6 +11773,23 @@
     ],
     "description": "Allows interacting with Foundry agents at runtime.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-agent-consumer"
+  },
+  {
+    "id": "9b4783a4-a2b0-49de-abac-91fa7ad9820c",
+    "name": "Foundry Local Contributor",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.FoundryLocal/*"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Manage Foundry Local control-plane resources.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-local-contributor"
   },
   {
     "id": "c883944f-8b7b-4483-af10-35834be79c4a",
@@ -16325,10 +16364,11 @@
         "rule": "level1:writes",
         "matched": [
           "Microsoft.App/agentSessions/delete",
+          "Microsoft.App/agentSessions/deprovision/action",
           "Microsoft.App/agentSessions/provision/action",
           "Microsoft.App/agentSessions/write"
         ],
-        "matchedCount": 3
+        "matchedCount": 4
       }
     ],
     "description": "Manage Agent Session resources without granting access to unrelated Microsoft.App resources.",
@@ -16871,6 +16911,26 @@
     ],
     "description": "Execute semantic reranking operations against registered inference accounts. This role should be assigned to users who need to run semantic reranking workloads but do not need to manage the accounts themselves.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#semantic-reranker-user"
+  },
+  {
+    "id": "24a4f4fe-2e18-4dbe-a77a-c0392e0cf51d",
+    "name": "Service Catalog Contributor Role",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.Mission/Locations/OperationStatuses/write",
+          "Microsoft.Mission/register/action",
+          "Microsoft.Mission/serviceCatalogs/delete",
+          "Microsoft.Mission/serviceCatalogs/write"
+        ],
+        "matchedCount": 4
+      }
+    ],
+    "description": "Service Catalog Contributor Role to create, update, delete, and read Microsoft.Mission service catalogs and read catalog services. Does not grant access to Template Specs or other resources in the catalog managed resource group; use native Azure roles (for example, Template Spec Contributor).",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#service-catalog-contributor-role"
   },
   {
     "id": "db7003cd-07a9-490c-bfa5-23e40314f8d7",
@@ -20127,6 +20187,23 @@
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#flex-plan-reader"
   },
   {
+    "id": "0f78a79f-9839-41b4-9e57-1367c03d3fb7",
+    "name": "Foundry Local Reader",
+    "level": "2",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level2:readsMetadata",
+        "matched": [
+          "Microsoft.FoundryLocal/*/read"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Read Foundry Local control-plane resources.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-local-reader"
+  },
+  {
     "id": "b7b8f583-43d0-40ae-b147-6b46f53661c1",
     "name": "GeoCatalog Reader",
     "level": "2",
@@ -20616,6 +20693,27 @@
     ],
     "description": "Lets you read savings plans",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#savings-plan-reader"
+  },
+  {
+    "id": "f50b7c3a-e374-4ba0-8a4b-5fb13a86bd35",
+    "name": "Service Catalog Reader Role",
+    "level": "2",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level2:readsMetadata",
+        "matched": [
+          "Microsoft.Authorization/*/read",
+          "Microsoft.Features/features/read",
+          "Microsoft.Features/providers/features/read",
+          "Microsoft.Mission/Locations/OperationStatuses/read",
+          "Microsoft.Mission/Operations/read"
+        ],
+        "matchedCount": 11
+      }
+    ],
+    "description": "Service Catalog Reader Role to read Microsoft.Mission service catalogs and catalog services. Does not grant access to Template Specs or other resources in the catalog managed resource group; use native Azure roles (for example, Template Spec Reader).",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#service-catalog-reader-role"
   },
   {
     "id": "de754d53-652d-4c75-a67f-1e48d8b49c97",
