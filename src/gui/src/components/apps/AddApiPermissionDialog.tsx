@@ -35,7 +35,11 @@ import { AsyncSearchCombobox } from "@/components/shared/AsyncSearchCombobox";
 import { useAccessServicePrincipalSearch } from "@/hooks/useAccessServicePrincipalSearch";
 import { useGraphFetch } from "@/hooks/useGraphFetch";
 import { fetchCatalogByAppId } from "@/lib/apps/resourceApiCatalog";
-import { tierForPermission, WELL_KNOWN_RESOURCE_APIS } from "@/lib/apps/apiPermissions";
+import {
+  leanerPermissionHint,
+  tierForPermission,
+  WELL_KNOWN_RESOURCE_APIS,
+} from "@/lib/apps/apiPermissions";
 import { TierBadge } from "@/components/tiering/TierBadge";
 import { MICROSOFT_GRAPH_APP_ID } from "@/lib/tiering/roleTiering";
 import { getErrorMessage } from "@/lib/errors";
@@ -317,6 +321,7 @@ export function AddApiPermissionDialog({
               )}
               {definitions.map((definition) => {
                 const alreadyPresent = existingIds.has(definition.id);
+                const leanerHint = leanerPermissionHint(catalog.appId, definition.name, type);
 
                 return (
                   <label
@@ -348,6 +353,13 @@ export function AddApiPermissionDialog({
                       {definition.description && (
                         <p className="text-xs text-muted-foreground line-clamp-2">
                           {definition.description}
+                        </p>
+                      )}
+                      {leanerHint && (
+                        <p className="text-xs text-muted-foreground">
+                          {/* Neutral on purpose: amber is the T1 colour and would read as a tier. */}
+                          <span className="font-medium text-foreground">Least privilege: </span>
+                          {leanerHint}
                         </p>
                       )}
                     </div>

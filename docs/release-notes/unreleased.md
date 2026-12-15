@@ -2,6 +2,7 @@
 
 ## Added
 - **Claude on Microsoft Foundry can draw the Tenant Documentation's pictures with a Foundry API key.** Under *Illustrations* → *Claude on Microsoft Foundry*, the job's new *Foundry authentication* chooses between *Backend identity* (as before, the default: a role on the Foundry resource, nothing stored) and *API key*, the resource's key stored under Settings → Connection → Claude for illustrations or set as `BACKEND_FOUNDRY_API_KEY`. The key is stored like the Anthropic API key: shown only as *Key stored*, left out of the settings export, locked when its environment variable is set.
+- **The API permission picker names the leaner choice for three broad Graph application permissions.** Under `Group.Read.All`, `GroupMember.Read.All` and `User.Read.All` it says what each reads beyond `Group.ReadBasic.All`, `GroupMember.ReadBasic.All` and `User.ReadBasic.All`, and that the narrower one is enough if the app needs only that. `Group.Read.All` also reads the conversations of every Microsoft 365 group.
 
 ## Changed
 - **Settings → Connection shows all three ways to Claude on one card.** The *Anthropic API* card is now *Claude for illustrations (tenant documentation)*: it names Foundry with the backend identity (nothing to store, with a link to the setup), Foundry with an API key and Anthropic with an API key, and holds the two key fields. Until now it looked as if an Anthropic key were required.

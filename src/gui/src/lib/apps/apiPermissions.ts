@@ -117,6 +117,37 @@ export function tierForPermission(
   return applicationPermissionTier(resourceAppId, permission);
 }
 
+/**
+ * Least-privilege hints for three broad Microsoft Graph application permissions
+ * that have a narrower "ReadBasic" counterpart. Each text says what the broad one
+ * reads on top, taken from Microsoft's own permission descriptions, so the admin
+ * can judge whether the app needs it. A hint, not a tier: the tiers stay in the
+ * tier data (ADR 0009).
+ */
+const LEANER_GRAPH_APPLICATION_PERMISSIONS: Readonly<Record<string, string>> = {
+  "Group.Read.All":
+    "Also reads the conversations of every Microsoft 365 group. If the app only needs basic group properties or members, Group.ReadBasic.All is enough.",
+  "GroupMember.Read.All":
+    "Also reads the basic properties of every group. If the app only reads who is a member of which group, GroupMember.ReadBasic.All is enough.",
+  "User.Read.All":
+    "Reads every profile property of every user. If the app only needs display name, first and last name, email address, user principal name, object ID and photo, User.ReadBasic.All is enough.",
+};
+
+/**
+ * The least-privilege hint for one permission in the picker, or null. Only
+ * Microsoft Graph application permissions have one; Graph names are unique
+ * within that resource, so the name is the key.
+ */
+export function leanerPermissionHint(
+  resourceAppId: string | null,
+  permissionName: string,
+  type: PermissionType,
+): string | null {
+  if (type !== "Application" || resourceAppId !== MICROSOFT_GRAPH_APP_ID) return null;
+  const hint = LEANER_GRAPH_APPLICATION_PERMISSIONS[permissionName];
+  return hint ? `${hint} Try the narrower one first.` : null;
+}
+
 // ── Merge ───────────────────────────────────────────────────────────────
 
 /** Everything the merge needs, all of it already read by the caller. */

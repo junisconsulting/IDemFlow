@@ -52,6 +52,12 @@ granted application permissions, and apart from them as *requested* the ones the
 registration asks for that are not granted, which take no effect. Refresh, or a change
 in the API permissions panel, reads the grants again.
 
+When you add Microsoft Graph application permissions, the picker shows a least-privilege
+hint under `Group.Read.All`, `GroupMember.Read.All` and `User.Read.All`: what each reads
+beyond its *ReadBasic* counterpart (`Group.Read.All` also reads the conversations of every
+Microsoft 365 group) and that the counterpart is enough if the app needs only that. The
+hint changes no tier and blocks nothing; try the narrower permission first.
+
 ## Enterprise app actions
 
 *Visible to Users* shows whether an app is hidden from My Apps (the `HideApp` tag);

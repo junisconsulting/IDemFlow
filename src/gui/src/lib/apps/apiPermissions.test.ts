@@ -6,12 +6,14 @@ import {
   buildRequiredResourceAccess,
   describeOperation,
   mapConsentError,
+  leanerPermissionHint,
   mergeApiPermissions,
   permissionKey,
   removeScopes,
   splitScopes,
 } from "./apiPermissions";
 import { GraphApiError } from "@/lib/errors";
+import { APPLICATION_PERMISSIONS, MICROSOFT_GRAPH_APP_ID } from "@/lib/tiering/roleTiering";
 import { NO_ROLE_LABEL } from "@/lib/access/appPermissions";
 import type {
   GraphRequiredResourceAccess,
@@ -651,5 +653,27 @@ describe("permissionKey", () => {
     expect(permissionKey(GRAPH_APP_ID, "Application", "x")).not.toBe(
       permissionKey(GRAPH_APP_ID, "Delegated", "x"),
     );
+  });
+});
+
+describe("leanerPermissionHint", () => {
+  const graphNames = new Set(
+    APPLICATION_PERMISSIONS.filter((e) => e.resourceAppId === MICROSOFT_GRAPH_APP_ID).map((e) => e.name),
+  );
+
+  it.each([
+    ["Group.Read.All", "Group.ReadBasic.All"],
+    ["GroupMember.Read.All", "GroupMember.ReadBasic.All"],
+    ["User.Read.All", "User.ReadBasic.All"],
+  ])("points %s at %s, both real Graph application permissions", (broad, lean) => {
+    expect(graphNames.has(broad)).toBe(true);
+    expect(graphNames.has(lean)).toBe(true);
+    expect(leanerPermissionHint(MICROSOFT_GRAPH_APP_ID, broad, "Application")).toContain(lean);
+  });
+
+  it("gives no hint for delegated permissions, other APIs or other permissions", () => {
+    expect(leanerPermissionHint(MICROSOFT_GRAPH_APP_ID, "Group.Read.All", "Delegated")).toBeNull();
+    expect(leanerPermissionHint("00000002-0000-0ff1-ce00-000000000000", "Group.Read.All", "Application")).toBeNull();
+    expect(leanerPermissionHint(MICROSOFT_GRAPH_APP_ID, "Group.ReadBasic.All", "Application")).toBeNull();
   });
 });
