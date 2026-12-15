@@ -182,7 +182,7 @@ export const FINDINGS: Record<FindingId, FindingInfo> = {
     level: "critical",
     tile: "tier0",
     verb: "Protect",
-    why: "Admins with lower rights can reset the password or sign-in methods of a T0 account outside a role-assignable group, and take over its role with it; Protect opens T0 Protection.",
+    why: "Admins with lower rights can reset the password or set a sign-in method such as a Temporary Access Pass for a T0 account outside a role-assignable group, and take over its role with it; Protect opens T0 Protection.",
   },
   t0AppsWithoutOwner: {
     level: "critical",

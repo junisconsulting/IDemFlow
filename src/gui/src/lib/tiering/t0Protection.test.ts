@@ -648,7 +648,7 @@ describe("Hard Deletion Protection on objects synced from on-premises (decision 
 
   it("knows a role holder's sync state from its own read, without any group membership", () => {
     const { rows } = build({ eligibleRoles: ok([grant(user("d"), T0_ROLE)]), ...groupsOf(["d"]), syncedRoleUsers: ok(new Set(["d"])) });
-    expect(row(rows, "d")).toMatchObject({ hardDeletion: { state: "notApplicable" }, findings: [FIX.account] });
+    expect(row(rows, "d")).toMatchObject({ hardDeletion: { state: "notApplicable" }, findings: [FIX.syncedAccount] });
   });
 
   it("keeps today's verdict when the role holders' sync state could not be read", () => {

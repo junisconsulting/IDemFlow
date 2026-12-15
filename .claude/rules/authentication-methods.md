@@ -3,6 +3,7 @@ paths:
   - "src/gui/src/lib/users/signInMethods.ts"
   - "src/gui/src/hooks/useAdminSignInMethods.ts"
   - "src/gui/src/lib/dashboard/tiles.ts"
+  - "src/gui/src/lib/tiering/t0Protection.ts"
 ---
 
 - Admin accounts' passkeys come from `GET /users/{id}/authentication/methods` per account (ADR 0028), never from
@@ -17,3 +18,8 @@ paths:
 - A `windowsHelloForBusinessAuthenticationMethod` entry names its device in `displayName`, but not always: of one
   account's two registrations one carried the device name and one `null` (seen live 2026-12-06), so the tooltip says
   "not reported" rather than relying on it.
+- A synced admin account outside a role-assignable group stays a T0 Protection finding, even without password
+  writeback: an Authentication Administrator can still issue it a Temporary Access Pass, and Microsoft documents a TAP
+  as preferred over federation (howto-authentication-temporary-access-pass; not verified live, DEV has no federated
+  domain). Whether writeback is on cannot be read: `onPremisesDirectorySynchronizationFeature.passwordWritebackEnabled`
+  is documented as "isn't in use".

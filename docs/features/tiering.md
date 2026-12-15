@@ -182,7 +182,11 @@ Every finding says in one sentence what to do. A group that is not role-assignab
 be created again as role-assignable, with its members and assignments moved over. A
 dynamic group cannot become role-assignable at all: it is listed as unprotected, with the
 advice to replace it with an assigned, role-assignable group or to accept the risk
-deliberately. The best practice the page points to is one role-assignable group without a
+deliberately. An unprotected admin account synced from on-premises gets its own sentence:
+without password writeback its password cannot be reset in Microsoft Entra ID, but an
+Authentication Administrator can still issue it a Temporary Access Pass, and Microsoft
+documents that a Temporary Access Pass signs in at Microsoft Entra ID instead of redirecting
+to a federated identity provider. The account stays a finding. The best practice the page points to is one role-assignable group without a
 role that holds every T0 and T1 admin account
 ([docs/eam/README.md](../eam/README.md#the-protection-group-for-admin-accounts)); admin
 account onboarding does not add accounts to it.

@@ -255,6 +255,9 @@ export const FIX = {
     "Dynamic group: it cannot become role-assignable, and its rule reads attributes User Administrators can change. Replace it with an assigned, role-assignable group, or accept the risk deliberately.",
   account:
     "Add the account to a role-assignable group, best the one role-assignable group without a role that holds every T0 and T1 admin account (grp-protect-adminaccounts in IDemFlow's default naming convention).",
+  // Microsoft Learn (TAP how-to): "For federated domains, a TAP is preferred over federation."
+  syncedAccount:
+    "Synced from on-premises: without password writeback its password cannot be reset in Microsoft Entra ID, but an Authentication Administrator can still issue it a Temporary Access Pass, which signs in at Microsoft Entra ID even past a federated identity provider. Add the account to a role-assignable group, best the one role-assignable group without a role that holds every T0 and T1 admin account (grp-protect-adminaccounts in IDemFlow's default naming convention).",
   hardDeletion:
     "Turn on Hard Deletion Protection for it in the Microsoft Entra admin center under Backup and recovery, Hard deletion protection.",
   hardDeletionHint: "Hard Deletion Protection is not on; consider it for this T1 admin account too.",
@@ -677,10 +680,11 @@ function accountRow(
   const tier = highestTier(account.tiers) === "t0" ? "t0" : "t1";
   const gap = typeof membership === "string" ? membership : account.permanence.find((p): p is string => typeof p === "string");
   const roleAssignment = membership === true || account.permanence.includes(true) ? YES : gap ? unknown(gap) : NO;
-  const hd = hardDeletion(facts, "users", principal.id, syncedUsers.has(principal.id) || principal.onPremisesSyncEnabled === true);
+  const synced = syncedUsers.has(principal.id) || principal.onPremisesSyncEnabled === true;
+  const hd = hardDeletion(facts, "users", principal.id, synced);
   const findings: string[] = [];
   const hints: string[] = [];
-  if (roleAssignment.state === "no") findings.push(FIX.account);
+  if (roleAssignment.state === "no") findings.push(synced ? FIX.syncedAccount : FIX.account);
   if (hd.state === "no" && tier === "t0") findings.push(FIX.hardDeletion);
   if (hd.state === "no" && tier === "t1") hints.push(FIX.hardDeletionHint);
   return {
