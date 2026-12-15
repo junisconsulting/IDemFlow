@@ -18,7 +18,7 @@ UI.
 | **Notifications & Communication → Appearance / Content** | Mail branding (logo, colours) and the mail templates | Shipped defaults are used |
 | **Governance** | Admin-account UPN suffixes, external-account prefix, TAP lifetime | Admin-account creation and recognition by suffix fall back to defaults; accounts with a T0 or T1 role still count as admin accounts |
 | **Governance** | App-registration governance switches (purpose, owner, description, service management reference, required tags) | The shipped defaults apply: purpose, owner and description are required on new app registrations; a service management reference and tags are not |
-| **Notifications & Communication → Dry Run** | **Scheduler master switch** — off by default | Automations run only when someone clicks Run Now. Configuring backend credentials never arms the scheduler by itself. |
+| **Connection** | **Scheduler master switch** — off by default | Automations run only when someone clicks Run Now. Configuring backend credentials never arms the scheduler by itself. |
 
 Notification mails name IDemFlow in text only ("Powered by IDemFlow") and load no remote
 image, so opening one loads nothing from `junis.de` or anywhere else. The logo you upload

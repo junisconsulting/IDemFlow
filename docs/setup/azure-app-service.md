@@ -266,11 +266,12 @@ them.
 ## 4. Sign in
 
 Open `https://<name>.azurewebsites.net` as a member of the admin group. For the scheduled
-jobs, in *Settings → Notifications & Communication*:
+jobs, in *Settings*:
 
-- **Sending:** **Managed Identity** (or **App Registration**, when the web app holds its
-  id and secret) and the sender mailbox.
-- **Dry Run:** the scheduler's master switch, off until you turn it on.
+- **Notifications & Communication → Sending:** **Managed Identity** (or **App
+  Registration**, when the web app holds its id and secret) and the sender mailbox.
+- **Connection:** the scheduler's master switch (*Scheduled Automation Runs*), off until
+  you turn it on.
 
 Then walk the rest of Settings once: [First sign-in](first-sign-in.md).
 

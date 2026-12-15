@@ -93,8 +93,9 @@ The graphic above is the whole cycle; the settings behind it:
   mails are marked *DRY RUN PREVIEW* and never reach the real recipients. When none went
   out, the run history says why: the job's *Send dry-run preview emails* box is off, or
   no preview recipients are set.
-- **The master switch for scheduled runs** sits on the same page (*Scheduled Automation
-  Runs*). **Run Now** on a job works without it.
+- **The master switch for scheduled runs:** Settings → Connection (*Scheduled Automation
+  Runs*). While it is off, the job list and every job's page say so. **Run Now** on a job
+  works without it.
 - **For the two read-only reports and App Credential Expiry Notifications**, Live only
   means the real recipients get the mail.
   **Tenant Documentation** reads the tenant in both modes; Live also pushes its commit,

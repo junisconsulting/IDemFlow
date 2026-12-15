@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { RunNowDialog } from "@/components/automations/RunNowDialog";
 import { EntraGovernanceTab } from "@/components/automations/EntraGovernanceTab";
 import { AutomationTriageBanner } from "@/components/automations/AutomationTriageBanner";
+import { SchedulerOffNotice } from "@/components/automations/SchedulerOffNotice";
 import { AutomationTable } from "@/components/automations/AutomationTable";
 import { formatEveryHours, QUARTER_HOURLY_LABEL } from "@/components/automations/ScheduleFields";
 import { useAutomations } from "@/hooks/useAutomations";
@@ -200,6 +201,8 @@ export function AutomationsPage() {
               Automations are persisted on the backend and executed by the template engine. In <span className="font-medium">Dry Run</span> mode, real data is queried but no write actions are performed. Switch to <span className="font-medium">Live</span> mode in the automation's detail page to enable real tenant changes.
             </AlertDescription>
           </Alert>
+
+          <SchedulerOffNotice />
 
           {/* Triage banner — uses only configured automations so
               not_configured placeholders don't inflate the count. */}

@@ -709,6 +709,36 @@ export function SettingsPage() {
             </Collapsible>
           </Card>
 
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <CalendarClock className="h-5 w-5 text-primary" />
+                <CardTitle>Scheduled Automation Runs</CardTitle>
+              </div>
+              <CardDescription>
+                Master switch for unattended runs. While it is off, the scheduler skips every
+                enabled automation — even when backend credentials (app registration / managed
+                identity) are configured, e.g. only for mail sending. Manually triggering an
+                automation via &quot;Run Now&quot; always works regardless of this switch.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="scheduler-enabled"
+                  checked={settings.schedulerEnabled}
+                  disabled={isSavingScheduler}
+                  onCheckedChange={handleToggleScheduler}
+                />
+                <Label htmlFor="scheduler-enabled">
+                  {settings.schedulerEnabled
+                    ? "Scheduled runs are active"
+                    : "Scheduled runs are off (manual trigger only)"}
+                </Label>
+              </div>
+            </CardContent>
+          </Card>
+
           <BackendPermissionsCard />
 
           <GithubAppCard />
@@ -1364,36 +1394,6 @@ export function SettingsPage() {
 
               {notifSection === "dry-run" && (
                 <>
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <CalendarClock className="h-5 w-5 text-primary" />
-                <CardTitle>Scheduled Automation Runs</CardTitle>
-              </div>
-              <CardDescription>
-                Master switch for unattended runs. While it is off, the scheduler skips every
-                enabled automation — even when backend credentials (app registration / managed
-                identity) are configured, e.g. only for mail sending. Manually triggering an
-                automation via &quot;Run Now&quot; always works regardless of this switch.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="scheduler-enabled"
-                  checked={settings.schedulerEnabled}
-                  disabled={isSavingScheduler}
-                  onCheckedChange={handleToggleScheduler}
-                />
-                <Label htmlFor="scheduler-enabled">
-                  {settings.schedulerEnabled
-                    ? "Scheduled runs are active"
-                    : "Scheduled runs are off (manual trigger only)"}
-                </Label>
-              </div>
-            </CardContent>
-          </Card>
-
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">

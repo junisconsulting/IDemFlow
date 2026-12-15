@@ -76,8 +76,7 @@ recipients (a team mailbox or office addresses; dedicated admin accounts have no
 mailbox) and an interval. Every 4 hours is preselected; every 1 or 12 hours, daily,
 weekly and monthly are the other choices.
 
-**4. Switch it on.** Turn on the scheduler master switch (Settings → Notifications &
-Communication → Dry Run) and set the watch to **Live**. In Dry Run the mail goes only to
+**4. Switch it on.** Turn on the scheduler master switch (Settings → Connection) and set the watch to **Live**. In Dry Run the mail goes only to
 the Dry-Run preview recipients from Settings; the reads are the same in both modes.
 
 The watch's page shows which check it compares against, and **Show holders** opens

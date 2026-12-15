@@ -48,6 +48,7 @@ import { RunProgress, notifyRunFinished } from "@/components/automations/RunProg
 import { ScheduleFields } from "@/components/automations/ScheduleFields";
 import { AutomationScheduleDisplay } from "@/components/automations/AutomationScheduleDisplay";
 import { AutomationHistoryList } from "@/components/automations/AutomationHistoryList";
+import { SchedulerOffNotice } from "@/components/automations/SchedulerOffNotice";
 import { RunNowDialog } from "@/components/automations/RunNowDialog";
 import { DeleteAutomationDialog } from "@/components/automations/DeleteAutomationDialog";
 import { ExcludedAppsPicker } from "@/components/automations/ExcludedAppsPicker";
@@ -693,6 +694,8 @@ export function AutomationDetailPage() {
           </p>
         </AlertDescription>
       </Alert>
+
+      <SchedulerOffNotice />
 
       {/* Delegated auth banner — scheduled runs are skipped in this mode
           because the server has no token when nobody is signed in. Only

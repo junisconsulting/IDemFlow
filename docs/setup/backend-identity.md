@@ -135,7 +135,7 @@ never writes to the tenant: its Graph binding refuses everything but reads. It n
 6. **The mail's button.** Save the address IDemFlow is reached at under **Settings →
    Notifications → Content → IDemFlow URL**; the button opens the Drift Overview there. Left
    empty, the button is dropped. The template's document link is not used by this mail.
-7. **Scheduler master switch on** (Notifications & Communication → Dry Run), **automation in Live mode.** Dry Run mails only the
+7. **Scheduler master switch on** (Settings → Connection), **automation in Live mode.** Dry Run mails only the
    Dry-Run preview recipients.
 
 The mail is a summary on purpose: categories, check names, severities and counts, never
