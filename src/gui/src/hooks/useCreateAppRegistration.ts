@@ -1,6 +1,8 @@
 import { useCallback } from "react";
 import { useGraphFetch } from "@/hooks/useGraphFetch";
 import { useLifecycleNotification } from "@/hooks/useLifecycleNotification";
+import { awaitServicePrincipal, createServicePrincipal } from "@/hooks/useApiPermissionActions";
+import { getErrorMessage } from "@/lib/errors";
 import { APP_WRITE_SCOPES } from "@/config/authConfig";
 import { getAuthConfig } from "@/config/runtimeConfig";
 import { getEntraAppRegistrationUrl } from "@/lib/urls";
@@ -32,6 +34,10 @@ export interface CreateAppRegistrationResult {
   portalUrl: string;
   /** Tenant ID */
   tenantId: string;
+  /** Object ID of the service principal (Enterprise App); null when its creation failed */
+  servicePrincipalId: string | null;
+  /** Why the service principal could not be created; null when it was */
+  servicePrincipalError: string | null;
 }
 
 /**
@@ -39,8 +45,11 @@ export interface CreateAppRegistrationResult {
  *
  * Steps:
  * 1. POST /applications — create the app registration
- * 2. POST /applications/{id}/owners/$ref — assign each owner
- * 3. POST /api/apps/notify-created — owner notification through the central
+ * 2. POST /servicePrincipals — create the Enterprise App in the home tenant,
+ *    which the Entra admin center does too; without it nobody can sign in to the app
+ * 3. POST /applications/{id}/owners/$ref and /servicePrincipals/{id}/owners/$ref —
+ *    assign each owner to both objects
+ * 4. POST /api/apps/notify-created — owner notification through the central
  *    backend mail pipeline (app-created template, branding, contact block)
  */
 export function useCreateAppRegistration() {
@@ -79,23 +88,44 @@ export function useCreateAppRegistration() {
       const displayName: string = app.displayName;
       const portalUrl = getEntraAppRegistrationUrl(appId);
 
-      // ── Step 2: Add owners ──────────────────────────────────────────
+      // ── Step 2: Create the service principal ────────────────────────
+      // A failure must not hide the app that already exists: the caller
+      // warns instead, and the admin can add the Enterprise App by hand.
+      // The owner adds below need it readable, so wait for replication.
+      let servicePrincipalId: string | null = null;
+      let servicePrincipalError: string | null = null;
+      try {
+        servicePrincipalId = await createServicePrincipal(graphFetch, appId);
+        await awaitServicePrincipal(graphFetch, servicePrincipalId);
+      } catch (err) {
+        servicePrincipalError = getErrorMessage(err);
+      }
+
+      // ── Step 3: Add owners to the application and the service principal ──
+      // Entra keeps the two owner lists apart: an owner of the application is
+      // not an owner of its Enterprise App, which then lists no owner and
+      // mails nobody when it is deleted.
+      const ownerTargets = servicePrincipalId
+        ? [`/applications/${objectId}`, `/servicePrincipals/${servicePrincipalId}`]
+        : [`/applications/${objectId}`];
       for (const owner of input.owners) {
-        try {
-          await graphFetch(`/applications/${objectId}/owners/$ref`, {
-            method: "POST",
-            scopes: APP_WRITE_SCOPES,
-            body: JSON.stringify({
-              "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${owner.id}`,
-            }),
-          });
-        } catch {
-          // Continue with remaining owners if one fails
-          // (e.g., the creating user is auto-added as owner and adding them again would 409)
+        for (const target of ownerTargets) {
+          try {
+            await graphFetch(`${target}/owners/$ref`, {
+              method: "POST",
+              scopes: APP_WRITE_SCOPES,
+              body: JSON.stringify({
+                "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${owner.id}`,
+              }),
+            });
+          } catch {
+            // Continue with remaining owners if one fails
+            // (e.g., the creating user is auto-added as owner and adding them again would 409)
+          }
         }
       }
 
-      // ── Step 3: Owner notification via the central mail pipeline ────
+      // ── Step 4: Owner notification via the central mail pipeline ────
       if (input.owners.length > 0) {
         try {
           await postLifecycleNotification("/api/apps/notify-created", {
@@ -119,7 +149,7 @@ export function useCreateAppRegistration() {
         }
       }
 
-      return { objectId, appId, displayName, portalUrl, tenantId };
+      return { objectId, appId, displayName, portalUrl, tenantId, servicePrincipalId, servicePrincipalError };
     },
     [graphFetch, postLifecycleNotification]
   );

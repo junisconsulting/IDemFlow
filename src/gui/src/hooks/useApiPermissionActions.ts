@@ -78,7 +78,7 @@ function isNotFound(error: unknown): boolean {
  * success for our purposes, so the id is re-read rather than treated as an
  * error.
  */
-async function createServicePrincipal(
+export async function createServicePrincipal(
   graphFetch: GraphFetch,
   appId: string,
 ): Promise<string> {
@@ -115,7 +115,7 @@ async function createServicePrincipal(
  * rather than adding a retry wrapper around every subsequent call — the
  * operations after this one are not idempotent.
  */
-async function awaitServicePrincipal(graphFetch: GraphFetch, id: string): Promise<void> {
+export async function awaitServicePrincipal(graphFetch: GraphFetch, id: string): Promise<void> {
   for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       await graphFetch(`/servicePrincipals/${id}?$select=id`, { scopes: APP_READ_SCOPES });

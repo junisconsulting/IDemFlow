@@ -536,11 +536,30 @@ export function useAppRegistrations() {
   /**
    * Targeted refresh after IDemFlow created an app registration: fetch just
    * that application and upsert it into the cached list instead of
-   * re-querying the whole tenant.
+   * re-querying the whole tenant. A service principal created with it is
+   * patched into the activity entry, which the row reads it from, and the
+   * Enterprise Apps reads are marked stale so they show it on their next mount.
    */
   const addAppById = useCallback(
-    async (appObjectId: string) => {
+    async (appObjectId: string, servicePrincipalId: string | null) => {
       const fresh = await fetchOneAppRegistration(graphFetch, appObjectId);
+      if (servicePrincipalId) {
+        const activityKey = [...queryKey, "activity"];
+        queryClient.setQueryData<SignInActivityResult>(
+          activityKey,
+          (prev) => {
+            if (!prev) return prev;
+            const spByAppId = new Map(prev.spByAppId);
+            // A new service principal is enabled.
+            spByAppId.set(fresh.appId, { id: servicePrincipalId, accountEnabled: true });
+            return { ...prev, spByAppId };
+          },
+          { updatedAt: queryClient.getQueryState(activityKey)?.dataUpdatedAt }
+        );
+        // refetchType "none": the grants read on this page is one of them, and
+        // a full service principal sweep now would buy nothing it shows.
+        queryClient.invalidateQueries({ queryKey: ["enterpriseApps", tenantKey], refetchType: "none" });
+      }
       queryClient.setQueryData<FetchResult>(queryKey, (prev) => {
         if (!prev) return prev;
         const exists = prev.apps.some((a) => a.id === fresh.id);
@@ -552,7 +571,7 @@ export function useAppRegistrations() {
         };
       });
     },
-    [graphFetch, queryClient, queryKey]
+    [graphFetch, queryClient, queryKey, tenantKey]
   );
 
   /**

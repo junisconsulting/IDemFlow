@@ -15,6 +15,7 @@
 
 ## Fixed
 - **Fix on a setting that needs Microsoft Entra ID P1 or P2 now says so in a tenant without that license.** The Authentication Methods baseline's password setting answered *An unexpected error occurred*; it now says that the tenant has no P1 or P2 license, which the action needs. The same applies to every other page that shows such a refusal.
+- **Creating an App Registration in IDemFlow now creates its Enterprise App (service principal) too.** Until now only the application object was created, so nobody could sign in to the app and it was missing from the Enterprise Apps list. The owners picked in the dialog now become owners of both the App Registration and the Enterprise App. If the service principal cannot be created, IDemFlow says so and names where to create it by hand.
 
 ## Notes
 

@@ -120,9 +120,12 @@ export function AppRegistrationsPage() {
       setCreatedResult(result);
       setSuccessDialogOpen(true);
       toast.success(`App Registration "${result.displayName}" created. Owner notification sent.`);
+      if (result.servicePrincipalError) {
+        toast.warning(`The Enterprise App (service principal) for "${result.displayName}" could not be created: ${result.servicePrincipalError} Create it in the Microsoft Entra admin center: App Registration → Overview → "Create Service Principal".`);
+      }
       // Targeted refresh: pull only the new app into the cached list. If
       // that read fails (rare replication lag), fall back to a full reload.
-      addAppById(result.objectId).catch(() => refetch());
+      addAppById(result.objectId, result.servicePrincipalId).catch(() => refetch());
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
