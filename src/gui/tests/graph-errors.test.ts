@@ -128,6 +128,30 @@ describe("premium license errors", () => {
   });
 });
 
+describe("a licence refusal under a generic code", () => {
+  /** The real PATCH answer of the password policy in a tenant without P1 (seen live 2026-12-16). */
+  const passwordPolicyUnlicensed = new GraphApiError(400, {
+    error: {
+      code: "badRequest",
+      message:
+        "The Password policy property 'allowPasswordChangeAfterSecureSignIn' requires an active Microsoft Entra ID P1 or P2 license.",
+    },
+  });
+
+  it("says P1 or P2 is missing, not 'unexpected error'", () => {
+    expect(isPremiumLicenseError(passwordPolicyUnlicensed)).toBe(true);
+    expect(licenseRequiredOf(passwordPolicyUnlicensed)).toEqual({ licenseRequired: "P1" });
+    expect(mapGraphError(400, passwordPolicyUnlicensed.body)).toBe(
+      "This tenant has no Microsoft Entra ID P1 or P2 license, which this action needs.",
+    );
+  });
+
+  it("leaves a plain bad request alone", () => {
+    const plain = { error: { code: "badRequest", message: "Invalid value for property 'state'." } };
+    expect(mapGraphError(400, plain)).toContain("unexpected error");
+  });
+});
+
 describe("licenseRequiredOf", () => {
   /** A licence error with only a message to go by (spec decision 47). */
   const byMessage = (message: string) => new GraphApiError(403, { error: { code: "Forbidden", message } });

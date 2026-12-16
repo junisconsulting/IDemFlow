@@ -13,6 +13,9 @@
 - **T0 Protection explains why an unprotected admin account synced from on-premises is still a finding.** Its password cannot be reset in Microsoft Entra ID without password writeback, so the old sentence read as wrong for such accounts. The finding now says that an Authentication Administrator can still issue the account a Temporary Access Pass, which signs in at Microsoft Entra ID even past a federated identity provider such as Okta. The start page's *T0 accounts without protection* explanation names the Temporary Access Pass too. What is counted is unchanged.
 - **The Tenant Documentation's run history names two Foundry causes it used to miss.** A backend identity without the role Cognitive Services User, which Foundry answers with 401 `PermissionDenied`, is now named as the missing role instead of a refused token. A 429 from Foundry now adds that a deployment refusing every run needs more capacity.
 
+## Fixed
+- **Fix on a setting that needs Microsoft Entra ID P1 or P2 now says so in a tenant without that license.** The Authentication Methods baseline's password setting answered *An unexpected error occurred*; it now says that the tenant has no P1 or P2 license, which the action needs. The same applies to every other page that shows such a refusal.
+
 ## Notes
 
 - Permissions: No new delegated scopes or application permissions.

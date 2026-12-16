@@ -55,6 +55,13 @@ export function mapGraphError(
     return ERROR_MAP[code];
   }
 
+  // A licence refusal under a generic code (e.g. 400 badRequest on a P1/P2 policy property).
+  if (namesPremiumLicense(errorBody)) {
+    return licenseOfBody(errorBody) === "P1"
+      ? "This tenant has no Microsoft Entra ID P1 or P2 license, which this action needs."
+      : "This tenant has no Microsoft Entra ID P2 license, which this action needs.";
+  }
+
   // Fall back to HTTP status-based mapping
   if (status === 401) return ERROR_MAP.Authentication_ExpiredToken;
   if (status === 403) return ERROR_MAP.Authorization_RequestDenied;
@@ -67,37 +74,50 @@ export function mapGraphError(
   return "An unexpected error occurred. Please try again or contact the IAM team.";
 }
 
+/** Whether a Graph error body says the tenant lacks a premium (P1/P2) license. */
+function namesPremiumLicense(body: GraphErrorResponse | null): boolean {
+  const code = body?.error?.code ?? "";
+  const msg = (body?.error?.message ?? "").toLowerCase();
+  return (
+    code === "AadPremiumLicenseRequired" ||
+    code === "Authentication_RequestFromNonPremiumTenantOrB2CTenant" ||
+    (msg.includes("premium") && msg.includes("license")) ||
+    (msg.includes("b2c tenant") && msg.includes("premium")) ||
+    // "requires an active Microsoft Entra ID P1 or P2 license" (password policy PATCH, 2026-12-16)
+    (/\bp[12]\b/.test(msg) && msg.includes("license"))
+  );
+}
+
+/**
+ * Which licence a premium-licence body names: P1 when P1 is enough (the
+ * non-premium-tenant code, a B2C or non-premium tenant, or "P1" in the
+ * message), else P2.
+ */
+function licenseOfBody(body: GraphErrorResponse | null): "P1" | "P2" {
+  const msg = (body?.error?.message ?? "").toLowerCase();
+  const p1 =
+    body?.error?.code === "Authentication_RequestFromNonPremiumTenantOrB2CTenant" ||
+    msg.includes("b2c") ||
+    /\bp1\b/.test(msg) ||
+    /non-?premium|doesn't have premium|does not have premium/.test(msg);
+  return p1 ? "P1" : "P2";
+}
+
 /** Checks if a Graph API error indicates a missing premium (P1/P2) license */
 export function isPremiumLicenseError(error: unknown): boolean {
-  if (error instanceof GraphApiError) {
-    const code = error.body?.error?.code ?? "";
-    const msg = (error.body?.error?.message ?? "").toLowerCase();
-    return (
-      code === "AadPremiumLicenseRequired" ||
-      code === "Authentication_RequestFromNonPremiumTenantOrB2CTenant" ||
-      (msg.includes("premium") && msg.includes("license")) ||
-      (msg.includes("b2c tenant") && msg.includes("premium"))
-    );
-  }
-  return false;
+  return error instanceof GraphApiError && namesPremiumLicense(error.body);
 }
 
 /**
  * The `licenseRequired` field of a baseline verify error: which licence a
  * premium-licence error names (P1 for the non-premium-tenant code or a
- * message naming a non-premium or B2C tenant, P2 for every other match), so
+ * message naming P1, a non-premium or a B2C tenant, P2 for every other match), so
  * the tenant documentation can record the resource as "not available".
  * Empty for any other error, a missing scope included.
  */
 export function licenseRequiredOf(error: unknown): { licenseRequired?: "P1" | "P2" } {
-  if (!isPremiumLicenseError(error)) return {};
-  const body = error instanceof GraphApiError ? error.body?.error : undefined;
-  const msg = (body?.message ?? "").toLowerCase();
-  const p1 =
-    body?.code === "Authentication_RequestFromNonPremiumTenantOrB2CTenant" ||
-    msg.includes("b2c") ||
-    /non-?premium|doesn't have premium|does not have premium/.test(msg);
-  return { licenseRequired: p1 ? "P1" : "P2" };
+  if (!(error instanceof GraphApiError) || !namesPremiumLicense(error.body)) return {};
+  return { licenseRequired: licenseOfBody(error.body) };
 }
 
 /**
