@@ -221,11 +221,24 @@ const EMAIL = {
   odataType: "#microsoft.graph.emailAuthenticationMethodConfiguration",
 };
 
+const PASSWORD = {
+  displayName: "Password",
+  graphEndpoint:
+    "/policies/authenticationMethodsPolicy/authenticationMethodConfigurations/Password",
+  // allowPasswordChangeAfterSecureSignIn exists on beta only: v1.0 answers this endpoint 200 with an empty body (DEV 2026-12-16).
+  beta: true as const,
+  readScopes: ["Policy.Read.AuthenticationMethod"],
+  writeScopes: ["Policy.ReadWrite.AuthenticationMethod"],
+  resourceType: "microsoft.entra.authenticationMethodPolicyPassword",
+  portalUrl: AUTH_METHODS_PORTAL,
+  odataType: "#microsoft.graph.passwordAuthenticationMethodConfiguration",
+};
+
 const AUTH_METHODS_CATEGORY: BaselineCategory = {
   id: "auth-methods",
   displayName: "Authentication Methods",
   summary:
-    "Tenant-wide authentication method policies for FIDO2, Authenticator, Temporary Access Pass (TAP) and the legacy SMS, Voice and Email OTP methods.",
+    "Tenant-wide authentication method policies for FIDO2, Authenticator, Temporary Access Pass (TAP), password change and the legacy SMS, Voice and Email OTP methods.",
   tier: "T0",
   icon: "Fingerprint",
   defaultPostureId: "phishing-resistant",
@@ -241,6 +254,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
         "• FIDO2: state=enabled, isAttestationEnforced=true. Users can register their keys themselves.",
         "• TAP: lifetime capped at 60 to 480 minutes (8 hours). The policy does not enforce one-time use (isUsableOnce=false), so a TAP that the helpdesk issues by hand can be multi-use. IDemFlow always creates the TAPs of admin onboarding as single-use, because the passkeys-only bootstrap needs a TAP exactly once.",
         "• Authenticator: state=enabled, isSoftwareOathEnabled=false. This avoids the weaker software OATH path.",
+        "• Password: allowPasswordChangeAfterSecureSignIn=true. A user who signed in with a strong method can change the password without the current one. This removes the reason to reset a forgotten password through SSPR or the helpdesk. The setting is in preview and needs Entra ID P1 or P2.",
         "• SMS, Voice and Email OTP: state=disabled. SMS is a known weak factor. If your organization needs one of these for break-glass accounts, scope it with a separate policy. Keep this category on the hardened defaults.",
       ].join("\n"),
       references: [
@@ -283,6 +297,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
             maximumLifetimeInMinutes: 480,
           },
         },
+        { ...PASSWORD, desired: { allowPasswordChangeAfterSecureSignIn: true } },
         { ...SMS, desired: { state: "disabled" } },
         { ...VOICE, desired: { state: "disabled" } },
         { ...EMAIL, desired: { state: "disabled" } },
@@ -332,6 +347,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
             maximumLifetimeInMinutes: 480,
           },
         },
+        { ...PASSWORD, desired: { allowPasswordChangeAfterSecureSignIn: true } },
         { ...SMS, desired: { state: "disabled" } },
         { ...VOICE, desired: { state: "disabled" } },
         { ...EMAIL, desired: { state: "disabled" } },

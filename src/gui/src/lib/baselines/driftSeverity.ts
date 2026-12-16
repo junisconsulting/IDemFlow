@@ -176,6 +176,13 @@ const DRIFT_RULES: Record<string, DriftRule> = {
     rationale: "Temporary Access Pass minimum lifetime changed.",
   },
 
+  // ── Password — change without the current password after a strong sign-in ──
+  "microsoft.entra.authenticationmethodpolicypassword::allowpasswordchangeaftersecuresignin": {
+    severity: "medium",
+    tier: "T1",
+    rationale: "Password change after a strong sign-in changed — off, users need the current password or a reset again.",
+  },
+
   // ── SMS / Voice / Email OTP — weak auth methods, enabling = regression ─────────
   "microsoft.entra.authenticationmethodpolicysms::state": {
     severity: "medium",

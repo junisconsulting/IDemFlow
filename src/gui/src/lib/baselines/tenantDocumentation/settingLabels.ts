@@ -155,6 +155,9 @@ export const SETTING_LABELS: Readonly<Record<string, Readonly<Record<string, Set
     minimumLifetimeInMinutes: { label: "Temporary Access Pass: Minimum lifetime (minutes)" },
     maximumLifetimeInMinutes: { label: "Temporary Access Pass: Maximum lifetime (minutes)" },
   },
+  "microsoft.entra.authenticationMethodPolicyPassword": {
+    allowPasswordChangeAfterSecureSignIn: { label: "Password: Change without the current password after a strong sign-in" },
+  },
   "microsoft.entra.authenticationMethodPolicySms": {
     state: { label: "SMS: Enable", values: ENABLE },
   },

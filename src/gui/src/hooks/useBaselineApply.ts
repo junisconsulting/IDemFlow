@@ -70,6 +70,7 @@ async function applyResource(
     // 1. Re-read the current state of the endpoint the PATCH targets.
     const fresh = await graphFetch(resource.graphEndpoint, {
       scopes: resource.readScopes,
+      beta: resource.beta,
     });
     const current = (await fresh.json()) as Record<string, unknown>;
 
@@ -89,6 +90,7 @@ async function applyResource(
     await graphFetch(resource.graphEndpoint, {
       method: "PATCH",
       scopes: resource.writeScopes,
+      beta: resource.beta,
       body: JSON.stringify(patchBody),
     });
 

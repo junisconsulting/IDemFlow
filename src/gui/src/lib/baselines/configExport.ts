@@ -26,6 +26,8 @@ export interface ConfigExportEntry {
   posture: string;
   displayName?: string;
   graphEndpoint?: string;
+  /** `graphEndpoint` lives on Graph beta, so `patch` goes there too. */
+  beta?: true;
   odataType?: string;
   /** `graph`: `desired` is a Graph resource body. `idemflow`: IDemFlow's own rule. */
   desiredSchema?: "graph" | "idemflow";
@@ -126,6 +128,7 @@ function entryOf(
     posture: postureId,
     displayName: resource.displayName,
     graphEndpoint: resource.graphEndpoint,
+    ...(resource.beta ? { beta: true as const } : {}),
     ...(resource.odataType ? { odataType: resource.odataType } : {}),
     desiredSchema,
     status: r.status,

@@ -216,7 +216,7 @@ describe("tenant documentation", () => {
     );
     expect(files[`${FOLDER}/Conditional-Access/.order`]).toBe(`${CA001_FILE}\nCA002-Require-MFA\nNamed-locations\n`);
     const home = files[`${FOLDER}.md`];
-    expect(home).toContain("\n\n**⚠️ 22 deviations** — 5 of 7 areas deviate from the desired state, 22 settings in total.\n\n");
+    expect(home).toContain("\n\n**⚠️ 23 deviations** — 5 of 7 areas deviate from the desired state, 23 settings in total.\n\n");
     expect(home).toContain(`| Tenant ID | ${TENANT_ID} |`);
     expect(home).toContain("| Category | Status | What it covers |");
     expect(home).toContain(
@@ -439,7 +439,7 @@ describe("tenant documentation", () => {
     expect(TENANT_DOC_LAYOUT_VERSION).toBe(7);
     // The PIM page names how many roles the tier data puts into each tier; the weekly tier data refresh changes that count.
     const stable = JSON.stringify(files).replace(/any of the \d+ roles classified/g, "any of the N roles classified");
-    expect(createHash("sha256").update(stable).digest("hex")).toBe("6ea7dcf8257a3a94f64d02fcb366ef452c6cd016396c2bc0c71d04acdc1863ef");
+    expect(createHash("sha256").update(stable).digest("hex")).toBe("230ee6be9bcc6b9a547d5f9aabbd22091461c30cbcdc4cdf51156068ac0c4f4a");
     expect(renderTenantDocumentation(await read(fakeGraph()), { ...RUN, folder: FOLDER, pictures: {}, platform: "azure-devops" })).toEqual(
       render(await read(fakeGraph())),
     );

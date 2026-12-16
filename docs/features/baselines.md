@@ -35,7 +35,9 @@ Apply hold.
 
 - **Phishing-resistant:** FIDO2 passkeys on, with attestation enforced; Microsoft
   Authenticator on, without software OATH codes; Temporary Access Pass on, valid for 1
-  to 8 hours; SMS, voice call and email one-time passcode off.
+  to 8 hours; SMS, voice call and email one-time passcode off; a user who signed in with
+  a strong method may change the password without the current one (preview, needs Entra
+  ID P1 or P2, read and fixed on Graph beta).
 - **Modern:** the same, but Authenticator may also be used for software OATH codes.
 
 ### External Collaboration · T1 · verifies and fixes

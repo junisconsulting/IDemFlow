@@ -36,6 +36,7 @@ interface ApplyBaselineDialogProps {
 interface ResourcePreview {
   displayName: string;
   graphEndpoint: string;
+  beta?: true;
   driftedPropertyNames: string[];
   willApply: boolean;
   skipReason?: string;
@@ -56,6 +57,7 @@ function buildPreview(verifyResult: BaselineVerifyResult): ResourcePreview[] {
       return {
         displayName: r.resource.displayName,
         graphEndpoint: r.resource.graphEndpoint,
+        beta: r.resource.beta,
         driftedPropertyNames: r.driftedProperties.map((p) => p.propertyName),
         willApply: writable,
         skipReason: writable
@@ -226,7 +228,7 @@ export function ApplyBaselineDialog({
                 )}
               </div>
               <div className="mt-1 font-mono text-[10px] text-muted-foreground">
-                PATCH {p.graphEndpoint}
+                PATCH {p.beta ? "beta " : ""}{p.graphEndpoint}
               </div>
               {p.willApply && (
                 <ul className="mt-1.5 flex flex-wrap gap-1">

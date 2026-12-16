@@ -512,7 +512,7 @@ export function CustomizePostureSheet({
                   {isExpanded && (
                     <div className="space-y-2 border-t p-3">
                       <div className="font-mono text-[10px] text-muted-foreground">
-                        PATCH {resource.graphEndpoint}
+                        PATCH {resource.beta ? "beta " : ""}{resource.graphEndpoint}
                       </div>
 
                       {/* Recommendation reference (always shown for context) */}

@@ -127,6 +127,14 @@ describe.skipIf(!configured)("baseline drift report — app-only verify against 
     expect((await appOnly("/policies/appManagementPolicies", { beta: true })).status).toBe(200);
   });
 
+  it("reads the password setting on beta: v1.0 does not return it", async () => {
+    const config = (await (await appOnly(
+      "/policies/authenticationMethodsPolicy/authenticationMethodConfigurations/Password",
+      { beta: true },
+    )).json()) as { allowPasswordChangeAfterSecureSignIn?: unknown };
+    expect(config.allowPasswordChangeAfterSecureSignIn).toEqual(expect.any(Boolean));
+  });
+
   it("reads user consent capitalised, as the case-insensitive comparison expects", async (ctx) => {
     const body = (await (await appOnly("/policies/authorizationPolicy?$select=defaultUserRolePermissions")).json()) as {
       defaultUserRolePermissions: { permissionGrantPoliciesAssigned: string[] };
