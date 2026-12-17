@@ -216,7 +216,10 @@ each list already filtered: [dashboard.md](dashboard.md).
   collected value for it, which was seen ten days behind the user sign-ins in the log.
   Last Usage still shows the newest date of any type.
 - **An app with a credential can show user sign-ins as *App-only auth* too.** IDemFlow
-  can tell them apart only for an app without any credential.
+  can tell them apart only for an app without any credential. To check one app, look at
+  its service principal sign-ins in the Entra admin center (Sign-in logs → *Service
+  principal sign-ins*, filtered by the application ID): none on that day means the
+  app-only value was a user's sign-in. The logs reach back 30 days.
 - **A credential deleted after the sign-in is not noticed.** The tooltip reads the
   credentials an app holds now, so an app that signed in as itself with a secret that is
   gone since shows that sign-in as *Delegated*.
