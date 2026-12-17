@@ -19,6 +19,7 @@ Add the resource to every posture of its category (postures are mutually exclusi
 - `comparison` — compare by a rule in `appPolicyComparison.ts` instead of the generic diff (per-type restriction lists, allowlists, stricter is compliant). The resource stays an overridable `singleton`; a 404 becomes an error, because such a resource always exists. A new rule is a code change there, with its own tests.
 - `readScopes` — least privilege, delegated. They decide whether the delegated integration suite runs the category (`INTEGRATION_SCOPES`), and the drift report reads it app-only with exactly its four permissions.
 - `writeScopes` — **omit entirely to make the resource verify-only.** Apply must then skip it with a reason; never add writeScopes "so apply works" without deciding that writing is actually safe.
+- `requiresLicense` (`"P1"` / `"P2"`) — for a setting a tenant without the licence still reads (as its default) but cannot write. Verify reads the tenant's plans first and reports the resource "Not available", neither drift nor error. Check how an unlicensed tenant answers before relying on a read failure instead.
 - `odataType` — the `@odata.type` apply sends for a polymorphic endpoint (e.g. one authentication method configuration); omit it for a single concrete type.
 
 ## 2. Desired payload
