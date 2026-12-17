@@ -84,6 +84,10 @@ function fakeGraph(overrides: Record<string, unknown | Error> = {}, policies = c
       keyRestrictions: { isEnforced: false, enforcementType: "allow", aaGuids: ["cb69481e-8ff7-4039-93ec-0a2729a154a8"] },
       includeTargets: [{ id: "all_users", targetType: "group" }],
     },
+    // A tenant with Entra ID P1, so the password setting is read.
+    "/organization?$select=assignedPlans": {
+      value: [{ assignedPlans: [{ servicePlanId: "41781fb2-bc02-4b7c-bd55-b576c07bb09d", capabilityStatus: "Enabled" }] }],
+    },
     "/policies/authenticationStrengthPolicies/00000000-0000-0000-0000-000000000004": {
       displayName: "Phishing-resistant MFA",
       allowedCombinations: ["windowsHelloForBusiness", "fido2", "x509CertificateMultiFactor"],
@@ -331,6 +335,25 @@ describe("tenant documentation", () => {
     expect(page(render(model), "PIM-Tier-Compliance")).toContain(
       "> ⛔ **Not available: Entra ID P2 is missing, so the settings that need it could not be read.**",
     );
+  });
+
+  it("keeps a page's own status when the licence rules out only one of its settings", async () => {
+    // Every other authentication method matches the default posture, so the page is in sync apart from Password.
+    const model = await read(
+      fakeGraph({
+        "/organization?$select=assignedPlans": { value: [{ assignedPlans: [] }] },
+        "/policies/authenticationMethodsPolicy/authenticationMethodConfigurations/MicrosoftAuthenticator": { state: "enabled", isSoftwareOathEnabled: false },
+        "/policies/authenticationMethodsPolicy/authenticationMethodConfigurations/TemporaryAccessPass": {
+          state: "enabled",
+          isUsableOnce: false,
+          minimumLifetimeInMinutes: 60,
+          maximumLifetimeInMinutes: 480,
+        },
+      }),
+    );
+    expect(model.readErrors).toEqual([]);
+    expect(model.pages.find((p) => p.id === "auth-methods")?.status).toBe("In sync");
+    expect(page(render(model), "Authentication-Methods")).toContain("Not available: Entra ID P1 missing");
   });
 
   it("names the tenant by its organization, and falls back to IDemFlow's label when that read fails", async () => {

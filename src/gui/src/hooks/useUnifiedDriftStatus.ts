@@ -113,7 +113,7 @@ export function useUnifiedDriftStatus() {
             if (r.status === "drifts") acc.drifts++;
             else if (r.status === "matches") acc.matches++;
             else if (r.status === "missing") acc.missing++;
-            else if (r.status === "error") acc.errors++;
+            else if (r.status === "error" && !r.licenseRequired) acc.errors++;
           }
           acc.driftedProperties += entry.result.totalDriftedProperties;
           return acc;

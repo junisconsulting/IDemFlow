@@ -93,7 +93,7 @@ export function useCaGovernanceVerify(): CaGovernanceStatus {
       if (resource.status === "matches") tally.matches += 1;
       else if (resource.status === "drifts") tally.drift += 1;
       else if (resource.status === "missing") tally.missing += 1;
-      else tally.errors += 1;
+      else if (!resource.licenseRequired) tally.errors += 1;
     }
     return tally;
   }, [result]);

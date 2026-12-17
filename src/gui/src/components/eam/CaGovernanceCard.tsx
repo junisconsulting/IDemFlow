@@ -19,6 +19,7 @@ import { useIsIdemflowAdmin } from "@/hooks/useIsIdemflowAdmin";
 import { useActiveTenantId } from "@/contexts/TenantContext";
 import { classifyDrift } from "@/lib/baselines/driftSeverity";
 import { resourceKey } from "@/lib/baselines/resourceKey";
+import { unavailableText } from "@/lib/baselines/verifyPosture";
 import { inventoryExcludedPrincipals } from "@/lib/eam/caBreakGlass";
 import { parseCaSnapshotUpload } from "@/lib/eam/caSnapshot";
 import { getErrorMessage } from "@/lib/errors";
@@ -79,6 +80,12 @@ const STATUS_PRESENTATION = {
     icon: XCircle,
     tone: "text-red-600 dark:text-red-400",
     label: "Check failed",
+  },
+  // The tenant's licence rules the check out: nothing to read or fix.
+  unavailable: {
+    icon: Info,
+    tone: "text-muted-foreground",
+    label: "Not available",
   },
 } as const;
 
@@ -166,7 +173,7 @@ export function CaGovernanceCard({
     <div className="space-y-4">
       {/* ── Findings, one block per check ─────────────────────── */}
       {result?.resources.map((resourceResult) => {
-        const presentation = STATUS_PRESENTATION[resourceResult.status];
+        const presentation = STATUS_PRESENTATION[resourceResult.licenseRequired ? "unavailable" : resourceResult.status];
         const Icon = presentation.icon;
         return (
           <Card key={resourceKey(resourceResult.resource)}>
@@ -190,7 +197,9 @@ export function CaGovernanceCard({
               </div>
               {resourceResult.errorMessage && (
                 <CardDescription className="pt-1">
-                  {resourceResult.errorMessage}
+                  {resourceResult.licenseRequired
+                    ? unavailableText(resourceResult.licenseRequired)
+                    : resourceResult.errorMessage}
                 </CardDescription>
               )}
             </CardHeader>

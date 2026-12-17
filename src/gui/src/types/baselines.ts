@@ -129,11 +129,18 @@ export interface BaselineResource {
    */
   aggregateCheck?: BaselineAggregateCheck;
   /**
-   * Read `graphEndpoint` from Graph beta instead of v1.0 (the session's
+   * Read and PATCH `graphEndpoint` on Graph beta instead of v1.0 (the session's
    * cloud in the browser, the global cloud in the backend). The endpoint
    * itself stays relative: it is the override, resource and fingerprint key.
    */
   beta?: true;
+  /**
+   * The Entra ID licence the setting needs. A tenant without it can read the
+   * setting but not change it, so verify checks the tenant's plans first and,
+   * without the licence, reports the resource as not available instead of
+   * reading it.
+   */
+  requiresLicense?: "P1" | "P2";
   /**
    * Compare with an IDemFlow rule instead of the generic diff. Such a
    * resource is a tenant singleton that always exists, so a 404 is a read
@@ -261,10 +268,10 @@ export interface BaselineResourceVerifyResult {
   /** Mapped error message (only when status is `error`) */
   errorMessage?: string;
   /**
-   * Set on an `error` whose cause is the tenant's licence (see
-   * `premiumLicenseRequired`): the resource is permanently unreadable here,
-   * which the tenant documentation records as "not available" instead of
-   * failing its run.
+   * Set on an `error` whose cause is the tenant's licence: Graph refused the
+   * read for it, or the resource's `requiresLicense` is missing from the
+   * tenant's plans. The resource is not available here: it counts neither as
+   * a drift nor as an error anywhere.
    */
   licenseRequired?: "P1" | "P2";
   /**
@@ -286,7 +293,7 @@ export interface BaselineVerifyResult {
   resources: BaselineResourceVerifyResult[];
   /** Sum of drifted properties across all resources */
   totalDriftedProperties: number;
-  /** Count of resources that ended in `error` status */
+  /** Count of resources that ended in `error` status, not counting those the licence makes unavailable */
   errorCount: number;
   /** Timestamp at which the verify ran (ISO-8601) */
   verifiedAt: string;

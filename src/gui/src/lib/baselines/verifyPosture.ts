@@ -1,5 +1,6 @@
 import type { GraphFetch } from "@/lib/graph/executeGraphFetch";
 import { GraphApiError, getErrorMessage, licenseRequiredOf } from "@/lib/errors";
+import { LICENSE_READ_SCOPES } from "@/config/authConfig";
 import { diffBaseline } from "@/lib/baselines/baselineDiff";
 import { compareByRule } from "@/lib/baselines/appPolicyComparison";
 import { verifyPimTierCompliance } from "@/lib/baselines/pimAggregateVerifier";
@@ -11,6 +12,52 @@ import type {
   BaselineResourceVerifyResult,
   BaselineVerifyResult,
 } from "@/types/baselines";
+
+/** Service plan ids of Entra ID P1 (AAD_PREMIUM) and P2 (AAD_PREMIUM_P2); P2 includes P1. */
+const PLANS_FOR: Record<"P1" | "P2", string[]> = {
+  P1: ["41781fb2-bc02-4b7c-bd55-b576c07bb09d", "eec0eb4f-6444-4f95-aba0-50c24d67f998"],
+  P2: ["eec0eb4f-6444-4f95-aba0-50c24d67f998"],
+};
+
+/** One entry of `/organization.assignedPlans`. */
+interface AssignedPlan {
+  servicePlanId?: string;
+  capabilityStatus?: string;
+}
+
+/**
+ * Whether the tenant's assigned plans hold the licence: an active plan
+ * (`Enabled`, or `Warning` during the grace period) of that licence or a
+ * higher one. No matching plan means no licence.
+ */
+export function plansHoldLicense(plans: AssignedPlan[], license: "P1" | "P2"): boolean {
+  return plans.some(
+    (p) =>
+      PLANS_FOR[license].includes((p.servicePlanId ?? "").toLowerCase()) &&
+      (p.capabilityStatus === "Enabled" || p.capabilityStatus === "Warning"),
+  );
+}
+
+/** What the UI says about such a result. */
+export function unavailableText(license: "P1" | "P2"): string {
+  return license === "P1"
+    ? "Not available — needs Microsoft Entra ID P1 or P2"
+    : "Not available — needs Microsoft Entra ID P2";
+}
+
+/**
+ * Read whether the tenant holds the licence a resource requires. Throws on
+ * a failed read, which the caller reports as an ordinary read error.
+ */
+async function tenantHoldsLicense(graphFetch: GraphFetch, license: "P1" | "P2"): Promise<boolean> {
+  // User.Read leaves assignedPlans null; Directory.Read.All returns them.
+  const response = await graphFetch("/organization?$select=assignedPlans", { scopes: LICENSE_READ_SCOPES });
+  const body = (await response.json()) as { value?: { assignedPlans?: AssignedPlan[] | null }[] };
+  const plans = body.value?.[0]?.assignedPlans;
+  // A projection Graph did not return is unread, not a tenant without plans.
+  if (!Array.isArray(plans)) throw new Error("Could not read the tenant's licence plans.");
+  return plansHoldLicense(plans, license);
+}
 
 /**
  * Verify a single baseline resource against the live tenant state.
@@ -50,6 +97,28 @@ async function verifyResource(
       driftedProperties: [],
       errorMessage: `Unknown aggregateCheck.type="${declaredType}" — fix the catalog entry.`,
     };
+  }
+
+  if (resource.requiresLicense) {
+    let licensed: boolean;
+    try {
+      licensed = await tenantHoldsLicense(graphFetch, resource.requiresLicense);
+    } catch (err) {
+      // An unread licence is never "not available": an ordinary read error.
+      return { resource, status: "error", driftedProperties: [], errorMessage: getErrorMessage(err) };
+    }
+    if (!licensed) {
+      return {
+        resource,
+        status: "error",
+        driftedProperties: [],
+        errorMessage:
+          resource.requiresLicense === "P1"
+            ? "Needs Microsoft Entra ID P1 or P2. This tenant has neither."
+            : "Needs Microsoft Entra ID P2. This tenant does not have it.",
+        licenseRequired: resource.requiresLicense,
+      };
+    }
   }
 
   try {
@@ -117,7 +186,7 @@ export async function verifyPosture(
     (sum, r) => sum + r.driftedProperties.length,
     0,
   );
-  const errorCount = results.filter((r) => r.status === "error").length;
+  const errorCount = results.filter((r) => r.status === "error" && !r.licenseRequired).length;
   return {
     posture,
     category,

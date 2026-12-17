@@ -33,7 +33,7 @@ export function DriftCategorySummaryList({
           for (const r of entry.result.resources) {
             if (r.status === "drifts") result.drifts++;
             else if (r.status === "matches") result.matches++;
-            else if (r.status === "error") result.error++;
+            else if (r.status === "error" && !r.licenseRequired) result.error++;
             else if (r.status === "missing") result.missing++;
           }
           return result;

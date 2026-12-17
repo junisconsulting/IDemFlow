@@ -222,9 +222,11 @@ export async function buildDriftReport(
     for (const result of entry.result.resources) {
       const key = resourceKey(result.resource);
       const prior = before?.resources[key];
-      // Carry-forward: a failed check keeps what the last run saw.
-      const findings =
-        result.status === "error"
+      // Carry-forward: a failed check keeps what the last run saw. A licence-unavailable
+      // resource has nothing to look at, so its earlier findings go.
+      const findings = result.licenseRequired
+        ? []
+        : result.status === "error"
           ? (prior?.findings ?? [])
           : await findingHashes(key, result);
       nextResources[key] = { status: result.status, findings };
@@ -255,7 +257,7 @@ export async function buildDriftReport(
       failed: false,
       resources: nextResources,
     };
-    const errorCount = resources.filter((r) => r.status === "error").length;
+    const errorCount = resources.filter((r) => r.status === "error" && !r.licenseRequired).length;
     const driftCount = resources.reduce((sum, r) => sum + r.driftCount, 0);
     categories.push({
       categoryId: entry.categoryId,

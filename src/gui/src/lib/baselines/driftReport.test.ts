@@ -235,3 +235,26 @@ describe("buildDriftReport — nothing tenant-specific leaves the module", () =>
     expect(report.categories[0].worstSeverity).toBe("critical");
   });
 });
+
+describe("buildDriftReport — a resource the licence makes unavailable", () => {
+  /** The tenant-authz entry, its resource not available for want of P1 */
+  function unavailable(): UnifiedCategoryDriftEntry {
+    const entry = authz("error");
+    const r = entry.result!.resources[0];
+    entry.result!.resources[0] = { ...r, errorMessage: "Needs Microsoft Entra ID P1 or P2.", licenseRequired: "P1" };
+    entry.result!.errorCount = 0;
+    return entry;
+  }
+
+  it("is neither a drift nor an error, and drops the earlier drift once", async () => {
+    const first = await run(authz("drifts", [APPS]), null);
+    const gone = await run(unavailable(), first.nextState);
+    const again = await run(unavailable(), gone.nextState);
+
+    expect(gone.changed).toBe(true);
+    expect(gone.totals.errors).toBe(0);
+    expect(gone.totals.drifts).toBe(0);
+    expect(gone.categories[0].status).toBe("ok");
+    expect(again.changed).toBe(false);
+  });
+});

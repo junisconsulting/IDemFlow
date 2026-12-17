@@ -1617,7 +1617,7 @@ function describeDriftCategory(category, initial) {
 function driftFailureDetail(category) {
   if (category.errorMessage) return category.errorMessage;
   return category.resources
-    .filter((r) => r.status === "error")
+    .filter((r) => r.status === "error" && !r.licenseRequired)
     .map((r) => `${r.name}: ${r.message || "check failed"}`)
     .join("; ");
 }
@@ -1695,7 +1695,8 @@ function buildDriftCategoriesHtml(report, driftResult) {
     const name = `<b>${escapeHtml(c.categoryName)}</b>`;
     const drifting = c.resources.filter((r) => r.status === "drifts").sort((a, b) => rank(a.severity) - rank(b.severity));
     const missing = c.resources.filter((r) => r.status === "missing");
-    const errors = c.resources.filter((r) => r.status === "error");
+    // A check the tenant's licence makes unavailable is no failure: never listed as "could not be read".
+    const errors = c.resources.filter((r) => r.status === "error" && !r.licenseRequired);
 
     const needsAction = drifting.length > 0 || missing.length > 0;
     if (needsAction) {

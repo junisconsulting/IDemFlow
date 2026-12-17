@@ -49,6 +49,7 @@ import { isResourceWritable } from "@/lib/baselines/baselineApply";
 import { resourceKey, isAggregateKind } from "@/lib/baselines/resourceKey";
 import { countOverrideLeaves } from "@/lib/baselines/postureOverrides";
 import { POSTURE_CATALOG } from "@/lib/baselines/postureCatalog";
+import { unavailableText } from "@/lib/baselines/verifyPosture";
 import {
   postureChoicesHold,
   postureChoicesUnreadable,
@@ -155,7 +156,7 @@ function CategoryDriftPanel({
   const drifts = sortByResourceSeverity(result.resources);
   const matches = result.resources.filter((r) => r.status === "matches").length;
   const missing = result.resources.filter((r) => r.status === "missing").length;
-  const errors = result.resources.filter((r) => r.status === "error").length;
+  const errors = result.resources.filter((r) => r.status === "error" && !r.licenseRequired).length;
   const hasApplicable = drifts.some((r) => isResourceWritable(r.resource.writeScopes));
 
   const categoryClassification =
@@ -343,15 +344,20 @@ function CategoryDriftPanel({
 
         {/* Per-resource error rows — separate from drifts because the
             admin's action item is different (fix the read, not the value) */}
+        {/* A check the tenant's licence rules out has nothing to read or fix, so it stays neutral */}
         {result.resources
           .filter((r) => r.status === "error")
           .map((r) => (
             <div
               key={resourceKey(r.resource)}
-              className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300"
+              className={
+                r.licenseRequired
+                  ? "rounded-md border p-3 text-xs text-muted-foreground"
+                  : "rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300"
+              }
             >
               <div className="font-medium">{r.resource.displayName}</div>
-              <p className="mt-0.5">{r.errorMessage}</p>
+              <p className="mt-0.5">{r.licenseRequired ? unavailableText(r.licenseRequired) : r.errorMessage}</p>
             </div>
           ))}
 

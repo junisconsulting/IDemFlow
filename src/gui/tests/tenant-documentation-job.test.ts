@@ -729,10 +729,13 @@ describe("runTenantDocumentation — against a bare repository", () => {
   });
 
   it("commits a tenant without P2 through the real reader, with PIM marked not available", async () => {
-    // Every read answers an empty body; the PIM policy read is refused for the licence.
+    // Every read answers an empty body; the PIM policy read is refused for the licence, and the tenant holds no plans.
     const graphFetch = async (endpoint: string) => {
       if (endpoint.startsWith("/policies/roleManagementPolicies")) {
         throw new GraphApiError(403, { error: { code: "AadPremiumLicenseRequired", message: "P2 required" } });
+      }
+      if (endpoint === "/organization?$select=assignedPlans") {
+        return new Response(JSON.stringify({ value: [{ assignedPlans: [] }] }), { status: 200 });
       }
       return new Response(JSON.stringify({ value: [] }), { status: 200 });
     };

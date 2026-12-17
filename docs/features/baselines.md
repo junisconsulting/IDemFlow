@@ -37,7 +37,8 @@ Apply hold.
   Authenticator on, without software OATH codes; Temporary Access Pass on, valid for 1
   to 8 hours; SMS, voice call and email one-time passcode off; a user who signed in with
   a strong method may change the password without the current one (preview, needs Entra
-  ID P1 or P2, read and fixed on Graph beta).
+  ID P1 or P2, read and fixed on Graph beta; IDemFlow reads the tenant's plans first and,
+  without that licence, shows the setting as *Not available* instead of reading it).
 - **Modern:** the same, but Authenticator may also be used for software OATH codes.
 
 ### External Collaboration · T1 · verifies and fixes
@@ -82,7 +83,8 @@ Every Entra role's PIM settings are checked against its tier. Fix them on Tierin
 
 Which roles each tier holds comes from IDemFlow's tier data
 ([tiering best practices](../eam/README.md)); a role the data does not list is not checked.
-Without P2 the area shows an error instead of a result, never "no drift". The first drift
+Without P2 the area shows *Not available — needs Microsoft Entra ID P2*: neither a drift
+nor an error. The first drift
 report after the update to the new tiers mails the moved PIM results once.
 
 ### Application Policies · T1 · verifies only
@@ -243,5 +245,6 @@ only.
 - **The drift report runs in the global Microsoft cloud only.**
 - **A posture changed after the last scheduled run** is not marked in the Drift Overview's
   scheduled block: the next run brings it up to date.
-- **A check that needs a licence the tenant lacks** (PIM without Entra ID P2) is left out of
-  the scheduled result, the start page and the mail.
+- **A check that needs a licence the tenant lacks** (PIM without Entra ID P2, the password
+  setting without P1 or P2) is left out of the scheduled result, the start page, the mail and
+  every error count; the Drift Overview and the verify dialog show it as *Not available*.

@@ -216,14 +216,15 @@ function settingCell(resourceType: string, path: string): DocCell {
 const NOT_FULLY_CHECKED = "Not fully checked";
 
 /**
- * A page's status (spec 43): deviations first, then a missing licence, then
+ * A page's status (spec 43): deviations first, then a licence missing for every check, then
  * "Not fully checked" when a check reported "missing" (no snapshot, no
  * break-glass account, no CA policy, a 404 singleton), else in sync.
  */
 function pageStatus(result: BaselineVerifyResult): string {
   if (result.totalDriftedProperties > 0) return deviations(result.totalDriftedProperties);
   const license = missingLicense(result);
-  if (license) return notAvailable(license);
+  // Only when the licence rules out every check: a single unavailable setting shows on its own row.
+  if (license && result.resources.every((r) => r.licenseRequired)) return notAvailable(license);
   return result.resources.some((r) => r.status === "missing") ? NOT_FULLY_CHECKED : "In sync";
 }
 

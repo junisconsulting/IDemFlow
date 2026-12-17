@@ -227,6 +227,8 @@ const PASSWORD = {
     "/policies/authenticationMethodsPolicy/authenticationMethodConfigurations/Password",
   // allowPasswordChangeAfterSecureSignIn exists on beta only: v1.0 answers this endpoint 200 with an empty body (DEV 2026-12-16).
   beta: true as const,
+  // Without P1 or P2 the GET answers false and a PATCH 400 badRequest (seen live 2026-12-16).
+  requiresLicense: "P1" as const,
   readScopes: ["Policy.Read.AuthenticationMethod"],
   writeScopes: ["Policy.ReadWrite.AuthenticationMethod"],
   resourceType: "microsoft.entra.authenticationMethodPolicyPassword",

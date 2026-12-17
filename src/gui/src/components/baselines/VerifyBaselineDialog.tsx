@@ -46,6 +46,7 @@ import {
 import { useCaGovernance } from "@/hooks/useCaGovernance";
 import { useActiveTenantId } from "@/contexts/TenantContext";
 import { isAggregateKind, resourceKey } from "@/lib/baselines/resourceKey";
+import { unavailableText } from "@/lib/baselines/verifyPosture";
 import { getErrorMessage } from "@/lib/errors";
 import type {
   BaselineCategory,
@@ -82,9 +83,12 @@ function formatChipValue(value: unknown): string {
   }
 }
 
-/** Colour + icon for a per-resource verify status */
-function statusPresentation(status: BaselineResourceVerifyResult["status"]) {
-  switch (status) {
+/** Colour + icon for a per-resource verify result */
+function statusPresentation(result: BaselineResourceVerifyResult) {
+  if (result.licenseRequired) {
+    return { Icon: CircleHelp, tone: "text-muted-foreground", label: "Not available" };
+  }
+  switch (result.status) {
     case "matches":
       return {
         Icon: CircleCheck,
@@ -122,7 +126,7 @@ function ResourceResultBlock({
 }: {
   result: BaselineResourceVerifyResult;
 }) {
-  const presentation = statusPresentation(result.status);
+  const presentation = statusPresentation(result);
   const { Icon } = presentation;
 
   const classification =
@@ -217,10 +221,14 @@ function ResourceResultBlock({
           </p>
         )}
 
-        {result.status === "error" && (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
-            {result.errorMessage}
-          </p>
+        {result.licenseRequired ? (
+          <p className="text-xs text-muted-foreground">{unavailableText(result.licenseRequired)}</p>
+        ) : (
+          result.status === "error" && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              {result.errorMessage}
+            </p>
+          )
         )}
       </CardContent>
     </Card>

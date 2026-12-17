@@ -40,6 +40,8 @@ export interface ConfigExportEntry {
   /** The body Apply would PATCH to `graphEndpoint` to fix every drift. */
   patch?: Record<string, unknown>;
   error?: string;
+  /** The tenant lacks this licence, so the check could not run; not counted as unreadable. */
+  licenseRequired?: "P1" | "P2";
 }
 
 /** The file as a whole. */
@@ -137,6 +139,7 @@ function entryOf(
     ...(r.status === "drifts" ? { drifts: r.driftedProperties } : {}),
     ...(patch ? { patch } : {}),
     ...(r.status === "error" ? { error: r.errorMessage ?? "Unknown error" } : {}),
+    ...(r.licenseRequired ? { licenseRequired: r.licenseRequired } : {}),
   };
 }
 
@@ -170,7 +173,7 @@ export function buildConfigExport(
     }
   }
 
-  const failed = resources.filter((e) => e.status === "error");
+  const failed = resources.filter((e) => e.status === "error" && !e.licenseRequired);
   if (failed.length === resources.length) {
     return {
       kind: "nothing-read",
