@@ -516,7 +516,22 @@ export function getAppRegistrationColumns(
               </span>
             );
           }
-          if (app.lastActivity) return <LastUsageValue activity={app.lastActivity} />;
+          if (app.lastActivity) {
+            return (
+              <LastUsageValue
+                activity={app.lastActivity}
+                // The row shows no credential on the application: the tooltip
+                // reads the service principal's too before it rebooks. Its type
+                // is known: servicePrincipalId comes only from the list's read of
+                // servicePrincipalType 'Application' (none found = unknown).
+                credentialCheck={
+                  app.credentials.length === 0
+                    ? { servicePrincipalId: app.servicePrincipalId, appId: app.appId, servicePrincipalType: "Application" }
+                    : undefined
+                }
+              />
+            );
+          }
 
           // Show diagnostic warning when sign-in data retrieval failed
           if (activityDiagnostics.some((d) => d.status === "error")) {

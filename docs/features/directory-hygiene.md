@@ -160,6 +160,19 @@ each list already filtered: [dashboard.md](dashboard.md).
   keep using the newest value, so an app never looks less used than the report says.
   The check runs once the whole report is read and marks nothing if the read failed. A
   report row without a date (`0001-01-01`) reads *Never*.
+- **Last Usage shows an app-only value as *Delegated* when the app holds no credential.**
+  Microsoft's sign-in report also books user sign-ins as app-only sign-ins of the app
+  itself (seen live: the app-only value carried the request of a user's sign-in). An app
+  with no secret, certificate or federated credential cannot sign in as itself, so for
+  such an app the tooltip shows that value as *Delegated*, with the note that Microsoft
+  books it as app-only; if a *Delegated* value exists, the newer of the two stays. This
+  applies to apps registered in your tenant that are ordinary applications, not managed
+  identities or agent identities. When you open the tooltip, IDemFlow reads the
+  credentials of the app registration and the enterprise app, federated credentials
+  included, once per app and session (`Application.Read.All`, which the lists already
+  use); an expired credential counts. While that read runs, and when it fails, the
+  tooltip keeps Microsoft's label and says so. The date itself does not change: sorting,
+  filters, the dashboard, exports and scheduled jobs use it as before.
 - **Lists load once per session.** Changes made outside IDemFlow appear after
   **Refresh**.
 
@@ -199,6 +212,16 @@ each list already filtered: [dashboard.md](dashboard.md).
   large tenant the sign-in report held almost no app-only sign-ins for that period, so
   such an app shows an earlier date. That matters for inactivity thresholds of 180 days
   and more.
+- **The *Delegated* date can lag behind the sign-in log.** Microsoft's report carries a
+  collected value for it, which was seen ten days behind the user sign-ins in the log.
+  Last Usage still shows the newest date of any type.
+- **An app with a credential can show user sign-ins as *App-only auth* too.** IDemFlow
+  can tell them apart only for an app without any credential.
+- **A credential deleted after the sign-in is not noticed.** The tooltip reads the
+  credentials an app holds now, so an app that signed in as itself with a secret that is
+  gone since shows that sign-in as *Delegated*.
+- **A SAML app is never shown as *Delegated* this way:** its token-signing certificates
+  on the enterprise app count as credentials.
 - **"Disabled since" reaches back only as far as the audit log**: 30 days with Entra ID
   P1/P2. A change appears there a few minutes after it was made, and an object whose
   disabling change is not among its newest 150 audit events reads *unknown*. Deleted

@@ -134,3 +134,30 @@ export function buildCredentials(
 
   return creds;
 }
+
+/**
+ * Whether an app provably holds no credential and so cannot sign in as
+ * itself: the decision behind showing the sign-in report's "App-only auth"
+ * value as "Delegated" (rebookAppOnlyAsDelegated). Only an ordinary
+ * application service principal qualifies: a managed identity's certificate
+ * is never readable, and an agent identity signs in with its blueprint's
+ * credential, so an empty list proves nothing for either, nor for a type
+ * Microsoft adds later. `read` is the credentials of the service principal
+ * AND its application, federated ones included, or null when that read
+ * failed; an application that could not be read (another tenant's, or any
+ * error) proves nothing either. An expired credential still counts: it may
+ * have signed the app in before it expired.
+ */
+export function holdsNoCredential(
+  servicePrincipalType: string | undefined,
+  appId: string | undefined,
+  read: { credentials: readonly AppCredential[]; applicationUnreadable: boolean } | null,
+): boolean {
+  return (
+    servicePrincipalType === "Application" &&
+    !!appId &&
+    read !== null &&
+    !read.applicationUnreadable &&
+    read.credentials.length === 0
+  );
+}

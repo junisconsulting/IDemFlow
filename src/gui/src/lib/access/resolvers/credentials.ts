@@ -16,10 +16,11 @@
  * legitimately 404s. That is a known-unknown the footnote states, not an error.
  */
 
+import type { QueryClient } from "@tanstack/react-query";
 import type { GraphFetchFn } from "@/lib/graphHelpers";
 import { APP_READ_SCOPES } from "@/config/authConfig";
 import { GraphApiError, getErrorMessage } from "@/lib/errors";
-import { buildCredentials } from "@/lib/apps/credentials";
+import { buildCredentials, holdsNoCredential } from "@/lib/apps/credentials";
 import type {
   GraphKeyCredential,
   GraphPasswordCredential,
@@ -120,4 +121,38 @@ export function mapCredentialError(err: unknown): string {
       "registration needs Application.Read.All with admin consent."
     );
   return `Couldn't load credentials: ${getErrorMessage(err)}`;
+}
+
+/** Session cache key of one app's "does it hold a credential" check, read from the Last Usage tooltip. */
+export const CREDENTIAL_CHECK_KEY = "credentialCheck";
+
+/**
+ * Whether one app holds a credential, for the Last Usage tooltip: "none"
+ * lets it show the report's "App-only auth" value as "Delegated"
+ * (holdsNoCredential), "has" keeps Microsoft's label, and "unknown" (the
+ * application unreadable, any failure) keeps it too, because unknown is never
+ * none. Never throws, since a tooltip is no place for an error toast, and
+ * acquires its token silently only, so a hover never redirects.
+ */
+export async function readCredentialCheck(
+  graphFetch: GraphFetchFn,
+  servicePrincipalId: string,
+  appId: string,
+  servicePrincipalType: string,
+): Promise<"none" | "has" | "unknown"> {
+  try {
+    const read = await resolveCredentials(
+      (url, options) => graphFetch(url, { ...options, interactive: false }),
+      { id: servicePrincipalId, appId, displayName: appId, kind: "servicePrincipal" },
+    );
+    if (read.applicationUnreadable) return "unknown";
+    return holdsNoCredential(servicePrincipalType, appId, read) ? "none" : "has";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** Drop the tenant's cached credential checks, when a list is read afresh. */
+export function forgetCredentialChecks(queryClient: QueryClient, tenantKey: string): void {
+  queryClient.removeQueries({ queryKey: [CREDENTIAL_CHECK_KEY, tenantKey] });
 }

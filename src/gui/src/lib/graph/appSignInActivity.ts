@@ -292,6 +292,30 @@ export function markSharedSignInWindows(
   return result;
 }
 
+/**
+ * Show an app's "App-only auth" value as "Delegated", for an app that
+ * provably holds no credential and so cannot sign in as itself. The report
+ * books non-interactive user sign-ins as app-only client sign-ins (seen live
+ * 2026-12-15: its app-only value carried the request id of a user sign-in),
+ * so for such an app the value is a user's. Merged into an existing
+ * "Delegated" entry, the newer date wins and keeps its shared-window mark;
+ * the breakdown stays newest first and lastActivityDateTime cannot change.
+ * Display only, on a new object: run after markSharedSignInWindows, never on
+ * cached activity data.
+ */
+export function rebookAppOnlyAsDelegated(summary: AppActivitySummary): AppActivitySummary {
+  const appOnly = summary.breakdown.find((b) => b.type === "App-only auth");
+  if (!appOnly) return summary;
+  const delegated = summary.breakdown.find((b) => b.type === "Delegated");
+  const winner =
+    delegated && new Date(delegated.lastDateTime) >= new Date(appOnly.lastDateTime) ? delegated : appOnly;
+  const breakdown = [
+    ...summary.breakdown.filter((b) => b !== appOnly && b !== delegated),
+    { ...winner, type: "Delegated" as const },
+  ].sort((a, b) => new Date(b.lastDateTime).getTime() - new Date(a.lastDateTime).getTime());
+  return { ...summary, breakdown };
+}
+
 // ── The two activity sources ────────────────────────────────────────────
 
 /**

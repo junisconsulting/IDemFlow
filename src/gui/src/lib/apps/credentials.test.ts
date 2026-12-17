@@ -3,6 +3,7 @@ import {
   credentialStatus,
   buildCredentials,
   federatedSubjectLabel,
+  holdsNoCredential,
 } from "@/lib/apps/credentials";
 import type {
   GraphKeyCredential,
@@ -178,5 +179,37 @@ describe("federatedSubjectLabel", () => {
     expect(federatedSubjectLabel("system:serviceaccount:ns:sa")).toBeNull();
     expect(federatedSubjectLabel("")).toBeNull();
     expect(federatedSubjectLabel("https://example.com/whatever")).toBeNull();
+  });
+});
+
+describe("holdsNoCredential", () => {
+  const APP = "11111111-1111-1111-1111-111111111111";
+  const none = { credentials: [], applicationUnreadable: false };
+  const one = (type: "Secret" | "FederatedIdentity", status: "active" | "expired") => ({
+    credentials: [
+      { type, displayName: null, keyId: "k", startDateTime: null, expiryDateTime: null, status },
+    ],
+    applicationUnreadable: false,
+  });
+
+  it("is true for an application principal whose full read found nothing", () => {
+    expect(holdsNoCredential("Application", APP, none)).toBe(true);
+  });
+
+  it("is false for a managed identity, an agent identity or an unknown type", () => {
+    expect(holdsNoCredential("ManagedIdentity", APP, none)).toBe(false);
+    expect(holdsNoCredential("ServiceIdentity", APP, none)).toBe(false);
+    expect(holdsNoCredential(undefined, APP, none)).toBe(false);
+  });
+
+  it("is false when the read failed, the application was unreadable or the appId is missing", () => {
+    expect(holdsNoCredential("Application", APP, null)).toBe(false);
+    expect(holdsNoCredential("Application", APP, { credentials: [], applicationUnreadable: true })).toBe(false);
+    expect(holdsNoCredential("Application", undefined, none)).toBe(false);
+  });
+
+  it("counts an expired credential and a federated credential as present", () => {
+    expect(holdsNoCredential("Application", APP, one("Secret", "expired"))).toBe(false);
+    expect(holdsNoCredential("Application", APP, one("FederatedIdentity", "active"))).toBe(false);
   });
 });

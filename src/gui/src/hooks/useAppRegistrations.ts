@@ -5,6 +5,7 @@ import { toAppOwners, useEnterpriseApps } from "@/hooks/useEnterpriseApps";
 import { useActiveTenantKey } from "@/contexts/TenantContext";
 import { getErrorMessage } from "@/lib/errors";
 import { forgetDisabledSince } from "@/lib/lifecycle/disabledSince";
+import { forgetCredentialChecks } from "@/lib/access/resolvers/credentials";
 import { fetchAllPages, type GraphFetchFn } from "@/lib/graphHelpers";
 import { EXPAND_CAP, graphBatch, readFullCollections } from "@/lib/graph/graphBatch";
 import {
@@ -440,8 +441,9 @@ export function useAppRegistrations() {
   const { data, isLoading, isRefetching, error, dataUpdatedAt } = useQuery({
     queryKey,
     queryFn: () => {
-      // A list read afresh (Refresh) must not keep "disabled since" times read before it.
+      // A list read afresh (Refresh) must not keep "disabled since" times or credential checks read before it.
       forgetDisabledSince(queryClient, tenantKey);
+      forgetCredentialChecks(queryClient, tenantKey);
       return fetchAppRegistrations(graphFetch);
     },
     staleTime: Infinity,

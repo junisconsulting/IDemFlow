@@ -36,6 +36,12 @@ use [Permission Check](permission-check.md).
 A section is left out only where it cannot apply to that kind, never because it is
 likely to be empty.
 
+Sign-in activity shows Microsoft's *App-only auth* value as *Delegated*, with a note,
+for an application registered in your tenant that holds no credential: such an app
+cannot sign in as itself, and Microsoft's report also books user sign-ins as app-only.
+The rule and its limits are the same as for Last Usage in the app lists
+([directory hygiene](directory-hygiene.md)).
+
 ## What each section needs from you
 
 Everything is read as you, so each service also checks your own rights:

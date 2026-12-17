@@ -61,6 +61,9 @@ import { useAccessAnalysis } from "@/hooks/useAccessAnalysis";
 import { useAccessPrincipalSearch } from "@/hooks/useAccessPrincipalSearch";
 import { useGraphFetch } from "@/hooks/useGraphFetch";
 import { visibleSections } from "@/lib/access/principal";
+import { holdsNoCredential } from "@/lib/apps/credentials";
+import { rebookAppOnlyAsDelegated } from "@/lib/graph/appSignInActivity";
+import { REBOOKED_NOTE } from "@/components/apps/LastUsageValue";
 import { sharePointReachFromPermissions } from "@/lib/access/sharePointReach";
 import { highestTierText } from "@/lib/access/accessExport";
 import { tierText } from "@/lib/tiers";
@@ -215,7 +218,27 @@ export function AccessAnalyzerPage() {
     [result],
   );
   const credentials = useMemo(() => result?.credentials ?? [], [result]);
-  const signInActivity = result?.signInActivity ?? null;
+  // An application that provably holds no credential cannot sign in as
+  // itself, so the report's "App-only auth" value is a user's: shown as
+  // "Delegated", with a note (spec app-usage-rebooking). Same rule as the
+  // Last Usage tooltip, from the credentials this analysis already read.
+  const signInRebooked = useMemo(
+    () =>
+      !!result?.signInActivity?.breakdown.some((b) => b.type === "App-only auth") &&
+      result.principal.kind === "servicePrincipal" &&
+      holdsNoCredential(
+        result.principal.servicePrincipalType,
+        result.principal.appId,
+        // A run in flight has cleared the old result's section errors, so a
+        // failed credential read would look like "none" until it ends.
+        sectionErrors.credentials || isLoading ? null : result,
+      ),
+    [result, sectionErrors.credentials, isLoading],
+  );
+  const signInActivity = useMemo(() => {
+    const activity = result?.signInActivity ?? null;
+    return activity && signInRebooked ? rebookAppOnlyAsDelegated(activity) : activity;
+  }, [result, signInRebooked]);
   const ownership = useMemo(() => result?.ownership ?? [], [result]);
   const groupMemberships = useMemo(
     () => result?.groupMemberships ?? [],
@@ -1508,11 +1531,14 @@ export function AccessAnalyzerPage() {
                   No sign-in recorded for this principal.
                 </p>
               )}
+              {signInRebooked && (
+                <p className="text-xs text-muted-foreground">{REBOOKED_NOTE}</p>
+              )}
               <p className="text-xs text-muted-foreground">
                 When this principal last actually authenticated.{" "}
-                <strong>App-only auth</strong> is the number that matters for an
-                application: the principal signing in as itself with a
-                credential, no user involved.{" "}
+                <strong>App-only auth</strong> should be the principal signing
+                in as itself with a credential, no user involved, but
+                Microsoft&apos;s report also books some user sign-ins there.{" "}
                 <strong>A blank result is not proof of disuse</strong> — the
                 report covers a limited retention window, is unavailable in the
                 US Government and 21Vianet clouds, and needs the signed-in

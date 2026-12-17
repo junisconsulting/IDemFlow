@@ -479,7 +479,20 @@ export function getEnterpriseAppColumns(
             );
           }
 
-          if (app.lastActivity) return <LastUsageValue activity={app.lastActivity} />;
+          if (app.lastActivity) {
+            return (
+              <LastUsageValue
+                activity={app.lastActivity}
+                // Only this tenant's own apps (never a managed identity) whose
+                // row shows no credential; the tooltip read decides.
+                credentialCheck={
+                  app.appType === "myOrg" && app.earliestCredentialExpiry === null && !app.hasExpiredCredentials
+                    ? { servicePrincipalId: app.id, appId: app.appId, servicePrincipalType: app.servicePrincipalType }
+                    : undefined
+                }
+              />
+            );
+          }
 
           if (activityDiagnostics.some((d) => d.status === "error")) {
             return (

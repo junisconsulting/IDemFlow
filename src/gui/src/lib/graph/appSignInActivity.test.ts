@@ -15,6 +15,7 @@ import {
   fetchAppSignInActivity,
   fetchSignInActivityForApp,
   markSharedSignInWindows,
+  rebookAppOnlyAsDelegated,
   type AppActivitySnapshot,
 } from "@/lib/graph/appSignInActivity";
 import type { GraphFetchFn } from "@/lib/graphHelpers";
@@ -345,5 +346,65 @@ describe("fetchAppSignInActivity — diagnostics", () => {
     expect(report.status).toBe("error");
     expect(report.hint).toContain("Reports Reader");
     expect(provisioning.hint).toBe(report.hint);
+  });
+});
+
+describe("rebookAppOnlyAsDelegated", () => {
+  const WINDOW = { count: 120, start: "2026-12-14T12:00:00Z", end: "2026-12-14T12:20:00Z" };
+
+  it("returns the summary itself when it holds no App-only auth value", () => {
+    const summary: AppActivitySummary = {
+      lastActivityDateTime: "2026-12-04T13:11:45Z",
+      breakdown: [{ type: "Delegated", lastDateTime: "2026-12-04T13:11:45Z" }],
+    };
+    expect(rebookAppOnlyAsDelegated(summary)).toBe(summary);
+  });
+
+  it("renames a lone App-only auth value to Delegated, keeping its date and mark", () => {
+    const result = rebookAppOnlyAsDelegated({
+      lastActivityDateTime: "2026-12-14T12:05:04Z",
+      breakdown: [
+        { type: "App-only auth", lastDateTime: "2026-12-14T12:05:04Z", sharedWindow: WINDOW },
+        { type: "Provisioning", lastDateTime: "2026-12-01T00:00:00Z" },
+      ],
+    });
+    expect(result).toEqual({
+      lastActivityDateTime: "2026-12-14T12:05:04Z",
+      breakdown: [
+        { type: "Delegated", lastDateTime: "2026-12-14T12:05:04Z", sharedWindow: WINDOW },
+        { type: "Provisioning", lastDateTime: "2026-12-01T00:00:00Z" },
+      ],
+    });
+  });
+
+  it("merges into an older Delegated value: the newer date wins, newest first, date unchanged", () => {
+    // The case seen live: report app-only 14 Dec, delegated ("Aggregated") 4 Dec.
+    const summary: AppActivitySummary = {
+      lastActivityDateTime: "2026-12-14T12:05:04Z",
+      breakdown: [
+        { type: "App-only auth", lastDateTime: "2026-12-14T12:05:04Z", sharedWindow: WINDOW },
+        { type: "App-only resource", lastDateTime: "2026-12-10T00:00:00Z" },
+        { type: "Delegated", lastDateTime: "2026-12-04T13:11:45Z" },
+      ],
+    };
+    const before = structuredClone(summary);
+    const result = rebookAppOnlyAsDelegated(summary);
+    expect(result.lastActivityDateTime).toBe(summary.lastActivityDateTime);
+    expect(result.breakdown).toEqual([
+      { type: "Delegated", lastDateTime: "2026-12-14T12:05:04Z", sharedWindow: WINDOW },
+      { type: "App-only resource", lastDateTime: "2026-12-10T00:00:00Z" },
+    ]);
+    expect(summary).toEqual(before);
+  });
+
+  it("keeps a newer Delegated value and drops the older App-only auth one", () => {
+    const result = rebookAppOnlyAsDelegated({
+      lastActivityDateTime: "2026-12-14T00:00:00Z",
+      breakdown: [
+        { type: "Delegated", lastDateTime: "2026-12-14T00:00:00Z" },
+        { type: "App-only auth", lastDateTime: "2026-12-01T00:00:00Z", sharedWindow: WINDOW },
+      ],
+    });
+    expect(result.breakdown).toEqual([{ type: "Delegated", lastDateTime: "2026-12-14T00:00:00Z" }]);
   });
 });
