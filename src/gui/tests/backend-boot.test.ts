@@ -827,7 +827,9 @@ describe("with ENTRA_TENANT_ID / ENTRA_CLIENT_ID set", () => {
     const from = gatedOut.length;
     expect((await call("/api/health")).status).toBe(200);
     expect((await call("/api/tenants?tenant=secret-query")).status).toBe(401);
-    const lines = () => gatedOut.slice(from).split("\n").filter((line) => line.startsWith('{"audit"'));
+    // Only this test's routes: an earlier test's audit line may still arrive after `from`.
+    const lines = () => gatedOut.slice(from).split("\n")
+      .filter((line) => line.startsWith('{"audit"') && /"route":"[A-Z]+ \/api\/(tenants|health)"/.test(line));
     await vi.waitFor(() => expect(lines()).toHaveLength(1));
     expect(JSON.parse(lines()[0])).toEqual({
       audit: "api",
