@@ -25,7 +25,7 @@ export function TakeoverPreconditionsSection({ preconditions }: { preconditions:
   return (
     <section className="space-y-4" aria-labelledby="takeover-preconditions">
       <div className="space-y-1">
-        <h2 id="takeover-preconditions" className="text-lg font-semibold">
+        <h2 id="takeover-preconditions" tabIndex={-1} className="text-lg font-semibold">
           Takeover preconditions
         </h2>
         <p className="max-w-3xl text-sm text-muted-foreground">

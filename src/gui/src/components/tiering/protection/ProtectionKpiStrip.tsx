@@ -4,7 +4,7 @@ import { protectionKpis, type KpiCount, type T0Protection } from "@/lib/tiering/
 import { preconditionKpi } from "@/lib/tiering/takeoverPreconditions";
 
 /** A count, or "≥ N" while some of it is unknown: never a plain number that might be too low. */
-function value(k: KpiCount | undefined): string | number {
+export function kpiValue(k: KpiCount | undefined): string | number {
   if (!k) return "…";
   return k.complete && k.unknown === 0 ? k.count : `≥ ${k.count}`;
 }
@@ -17,9 +17,9 @@ function subtitle(k: KpiCount | undefined, known: string): string {
 }
 
 /**
- * Decision 36: the three T0 Protection values, and beside them the takeover preconditions as a
- * number of their own (they are no T0 objects, ADR 0014) — on the Tiering overview and on T0
- * Protection itself. `protection` is undefined while the first read runs.
+ * T0 Protection decision 36: the three T0 Protection values, and beside them the takeover preconditions as a
+ * number of their own (they are no T0 objects, ADR 0014), on the Tiering overview. T0
+ * Protection shows a task list in their place. `protection` is undefined while the first read runs.
  */
 export function ProtectionKpiStrip({ protection }: { protection: T0Protection | undefined }) {
   const kpis = protection && protectionKpis(protection);
@@ -28,25 +28,25 @@ export function ProtectionKpiStrip({ protection }: { protection: T0Protection | 
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard
         title="T0 objects without role protection"
-        value={value(kpis?.t0WithoutRoleAssignment)}
+        value={kpiValue(kpis?.t0WithoutRoleAssignment)}
         subtitle={subtitle(kpis?.t0WithoutRoleAssignment, "Not role-assignable, or an account outside every role-assignable group")}
         icon={ShieldAlert}
       />
       <KpiCard
         title="T0 objects without Hard Deletion Protection"
-        value={value(kpis?.t0WithoutHardDeletion)}
+        value={kpiValue(kpis?.t0WithoutHardDeletion)}
         subtitle={subtitle(kpis?.t0WithoutHardDeletion, "Can be deleted for good right after a soft delete")}
         icon={ArchiveRestore}
       />
       <KpiCard
         title="Unprotected admin accounts"
-        value={value(kpis?.unprotectedAccounts)}
+        value={kpiValue(kpis?.unprotectedAccounts)}
         subtitle={subtitle(kpis?.unprotectedAccounts, "T0 and T1 accounts")}
         icon={UserX}
       />
       <KpiCard
         title="Takeover preconditions"
-        value={value(preconditions)}
+        value={kpiValue(preconditions)}
         subtitle={subtitle(preconditions, "Gaps that turn a T1 role into a takeover path")}
         icon={Route}
       />

@@ -150,7 +150,8 @@ Learn.
 ## T0 Protection
 
 T0 Protection lists the objects whose control leads to Global Administrator, with a
-**Listed because** column:
+**Listed because** column (up to three reasons; with more, two and *+N more* to open the
+rest):
 
 | Listed | Because |
 | --- | --- |
@@ -163,7 +164,7 @@ T0 Protection lists the objects whose control leads to Global Administrator, wit
 Each row has two protection columns; app registrations and service principals show only
 the second:
 
-- **Protected by role assignment.** A group is protected when it is role-assignable. An
+- **Protected by role assignment.** *No* is red: a takeover path is open. A group is protected when it is role-assignable. An
   admin account is protected only when it is a member or owner of a role-assignable group,
   or holds a permanently active role. Eligible roles and time-bound activations never
   count. A member or owner who is also eligible for that same group through PIM for Groups
@@ -171,14 +172,36 @@ the second:
   role-holding groups are protected by Entra itself.
 - **Hard Deletion Protection**, read from the preview property
   `isHardDeleteProtectionEnabled`. Required for every T0 object in the list; for T1 admin
-  accounts it shows as a hint, not a finding. Users and groups synced from on-premises
+  accounts it shows as a hint, not a finding. *No* is amber: the object cannot be restored
+  after a deletion, but nobody can take it over through this gap. Users and groups synced from on-premises
   show *Not applicable*: the protection covers cloud-only users and groups. They raise no
   finding and are not counted as missing it. An account whose sync state IDemFlow could
-  not read is judged like a cloud-only one. The page links to the Microsoft Entra admin
-  center, where the protection is set under *Backup and recovery* → *Hard deletion
-  protection*, up to 20 objects per operation.
+  not read is judged like a cloud-only one.
 
-Every finding says in one sentence what to do. A group that is not role-assignable has to
+The table lists open takeover paths first, then rows with a check that could not be read,
+then rows that miss only Hard Deletion Protection, then protected rows.
+
+Above the table, **What to do** says once per fix what to do and for how many objects, as
+"N of M": M counts the rows the fix's check applies to. The fixes, in this order: admin
+accounts without protection by role assignment, T0 groups that are not role-assignable,
+dynamic T0 groups, the takeover preconditions (below), T0 objects without Hard Deletion
+Protection, and, as a hint, T1 admin accounts without it. The first four are marked
+critical, Hard Deletion Protection amber. A last line counts the objects whose every check
+is met. While a source is still being read or could not be read, every fix whose objects it could
+hide stays in the list as "≥ N", so the list never reads as all clear before every source is
+in. *Show* filters the table to a fix's objects (one fix at a time; a chip above the
+table removes the filter), and *Go to section* jumps to the takeover preconditions. For
+Hard Deletion Protection, *Copy* puts the object ids of one type on the clipboard, at most
+20 per block, one per line: the Microsoft Entra admin center protects up to 20 objects of
+one type per operation, under *Backup and recovery* → *Hard deletion protection* → *Add
+protection*, whose object picker has a field for object ids. Whether that field takes a
+whole block at once is not verified yet. Only objects known to miss the protection are
+copied.
+
+The banner above is red while any object lacks protection by role assignment, and amber
+while only T0 objects miss Hard Deletion Protection.
+
+A group that is not role-assignable has to
 be created again as role-assignable, with its members and assignments moved over. A
 dynamic group cannot become role-assignable at all: it is listed as unprotected, with the
 advice to replace it with an assigned, role-assignable group or to accept the risk
@@ -195,7 +218,8 @@ account onboarding does not add accounts to it.
   the rows of the other reads intact: Azure not readable, the preview property missing,
   a group read refused. A read that decides which objects are listed at all becomes a
   note above the table instead, and the counts read "≥ N" while anything is unknown or
-  unread.
+  unread. A fix whose objects could not all be judged shows "≥ N" and how many more are
+  unknown.
 - **Custom roles that cannot be judged are named.** When the custom roles could not be
   read, a note says that the holders of a T0 custom role may be missing; a custom role
   whose verdict is Unknown and that has holders gets a note of its own with the reason,
@@ -328,8 +352,8 @@ Privileged Role Administrator adds the account.
 ## Limits
 
 - **Read-only.** T0 Protection never creates, recreates or changes a group, and never
-  sets Hard Deletion Protection: that is done in the portal. The summary banner above the
-  list shows its **Remediate** button disabled, with the reason.
+  sets Hard Deletion Protection: that is done in the portal. The banner offers no
+  remediation button.
 - **Hard Deletion Protection is a preview**, read from a beta property.
 - **Azure levels appear only** on Role Classification and the Access Analyzer's Azure
   rows; T0 Protection counts Azure rights that control access or take over an identity.

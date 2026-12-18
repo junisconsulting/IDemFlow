@@ -219,10 +219,8 @@ export interface ProtectionRow {
   /** Null: the column does not apply (applications and service principals, decision 27). */
   roleAssignment: Check | null;
   hardDeletion: Check;
-  /** One sentence each, saying what to do (decision 32). */
-  findings: string[];
-  /** Not findings: Hard Deletion Protection on a T1 account (decision 30). */
-  hints: string[];
+  /** Groups only: dynamic membership, so it can never become role-assignable (decision 62). */
+  dynamic?: boolean;
 }
 
 /** A source that could not be read in full (decision 33), or is still being read. */
@@ -248,20 +246,17 @@ export interface T0Protection {
   preconditions: TakeoverPreconditions;
 }
 
-/** What each finding asks the admin to do (decisions 32, 35, 62). */
-export const FIX = {
-  group: "Create the group again as role-assignable, then move its members and assignments over to it.",
-  dynamicGroup:
-    "Dynamic group: it cannot become role-assignable, and its rule reads attributes User Administrators can change. Replace it with an assigned, role-assignable group, or accept the risk deliberately.",
-  account:
-    "Add the account to a role-assignable group, best the one role-assignable group without a role that holds every T0 and T1 admin account (grp-protect-adminaccounts in IDemFlow's default naming convention).",
-  // Microsoft Learn (TAP how-to): "For federated domains, a TAP is preferred over federation."
-  syncedAccount:
-    "Synced from on-premises: without password writeback its password cannot be reset in Microsoft Entra ID, but an Authentication Administrator can still issue it a Temporary Access Pass, which signs in at Microsoft Entra ID even past a federated identity provider. Add the account to a role-assignable group, best the one role-assignable group without a role that holds every T0 and T1 admin account (grp-protect-adminaccounts in IDemFlow's default naming convention).",
-  hardDeletion:
-    "Turn on Hard Deletion Protection for it in the Microsoft Entra admin center under Backup and recovery, Hard deletion protection.",
-  hardDeletionHint: "Hard Deletion Protection is not on; consider it for this T1 admin account too.",
-} as const;
+/**
+ * The table's default order (spec t0-protection-tasks, decision 20): an open takeover path first,
+ * then a check that could not be read, then a missing Hard Deletion Protection alone, then
+ * protected rows.
+ */
+function severityRank(r: ProtectionRow): number {
+  if (r.roleAssignment?.state === "no") return 0;
+  if (r.roleAssignment?.state === "unknown" || r.hardDeletion.state === "unknown") return 1;
+  if (r.hardDeletion.state === "no") return 2;
+  return 3;
+}
 
 // ── Selections the reads use to bound their fan-out ─────────────────────
 
@@ -602,7 +597,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
   ];
   rows.sort(
     (a, b) =>
-      b.findings.length - a.findings.length ||
+      severityRank(a) - severityRank(b) ||
       a.tier.localeCompare(b.tier) ||
       (a.displayName ?? a.id).localeCompare(b.displayName ?? b.id),
   );
@@ -648,10 +643,6 @@ function groupRow(lookup: GroupLookup, listedBecause: string[], facts: Directory
       ? YES
       : NO;
   const hd = hardDeletion(facts, "groups", lookup.id, readable && lookup.onPremisesSyncEnabled === true);
-  const findings: string[] = [];
-  if (roleAssignment.state === "no")
-    findings.push(readable && lookup.groupTypes?.includes("DynamicMembership") ? FIX.dynamicGroup : FIX.group);
-  if (hd.state === "no") findings.push(FIX.hardDeletion);
   return {
     kind: "group",
     id: lookup.id,
@@ -660,8 +651,7 @@ function groupRow(lookup: GroupLookup, listedBecause: string[], facts: Directory
     listedBecause,
     roleAssignment,
     hardDeletion: hd,
-    findings,
-    hints: [],
+    dynamic: readable && lookup.groupTypes?.includes("DynamicMembership") === true,
   };
 }
 
@@ -682,11 +672,6 @@ function accountRow(
   const roleAssignment = membership === true || account.permanence.includes(true) ? YES : gap ? unknown(gap) : NO;
   const synced = syncedUsers.has(principal.id) || principal.onPremisesSyncEnabled === true;
   const hd = hardDeletion(facts, "users", principal.id, synced);
-  const findings: string[] = [];
-  const hints: string[] = [];
-  if (roleAssignment.state === "no") findings.push(synced ? FIX.syncedAccount : FIX.account);
-  if (hd.state === "no" && tier === "t0") findings.push(FIX.hardDeletion);
-  if (hd.state === "no" && tier === "t1") hints.push(FIX.hardDeletionHint);
   return {
     kind: "user",
     id: principal.id,
@@ -696,8 +681,6 @@ function accountRow(
     listedBecause: account.because,
     roleAssignment,
     hardDeletion: hd,
-    findings,
-    hints,
   };
 }
 
@@ -718,8 +701,6 @@ function appRow(
     listedBecause,
     roleAssignment: null,
     hardDeletion: hd,
-    findings: hd.state === "no" ? [FIX.hardDeletion] : [],
-    hints: [],
   };
 }
 
@@ -732,7 +713,7 @@ export interface KpiCount {
   complete: boolean;
 }
 
-/** The three protection KPIs of the Overview and the T0 Protection page. */
+/** The three protection KPIs of the Tiering Overview. */
 export function protectionKpis(p: T0Protection): {
   t0WithoutRoleAssignment: KpiCount;
   t0WithoutHardDeletion: KpiCount;

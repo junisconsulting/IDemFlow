@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   getCoreRowModel,
   getFilteredRowModel,
@@ -7,41 +7,52 @@ import {
   useReactTable,
   type SortingState,
 } from "@tanstack/react-table";
-import { AlertTriangle, ExternalLink, Info, Loader2, RefreshCw, Search, Wrench } from "lucide-react";
+import { AlertTriangle, Info, Loader2, RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DomainDriftBanner } from "@/components/baselines/DomainDriftBanner";
 import { DataTable, ROW_STEP } from "@/components/data-table/DataTable";
-import { ProtectionKpiStrip } from "@/components/tiering/protection/ProtectionKpiStrip";
 import { protectionBanner } from "@/components/tiering/protection/protectionBanner";
 import { protectionColumns } from "@/components/tiering/protection/protectionColumns";
+import { ProtectionTaskList, TaskFilterChip, type TaskFilter } from "@/components/tiering/protection/ProtectionTaskList";
 import { TakeoverPreconditionsSection } from "@/components/tiering/protection/TakeoverPreconditionsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT0Protection } from "@/hooks/useT0Protection";
+import { protectionTasks } from "@/lib/tiering/protectionTasks";
 import type { ProtectionRow } from "@/lib/tiering/t0Protection";
 
-const ENTRA_ADMIN_CENTER = "https://entra.microsoft.com";
 const NO_ROWS: ProtectionRow[] = [];
 
 /**
  * T0 Protection (/tiering/protection, ADR 0008): the T0-relevant objects of the tenant and,
  * for each, whether a role-assignable group protects it and whether Hard Deletion Protection
- * is set. Below them, as a section of its own, what turns a T1 role into a takeover path in
- * this tenant (ADR 0014). Read-only (decision 25): every finding says what to do, nothing
- * here does it.
+ * is set. Above them a task list says, once per fix, what to do and for how many objects (spec
+ * t0-protection-tasks); below them, as a section of its own, what turns a T1 role into a
+ * takeover path in this tenant (ADR 0014). Read-only (decision 25): nothing here does it.
  */
 export function TieringProtectionPage() {
   const { protection, isLoading, isFetching, refetch } = useT0Protection();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<TaskFilter | null>(null);
 
   const rows = protection?.rows ?? NO_ROWS;
+  const tasks = useMemo(() => protection && protectionTasks(protection), [protection]);
+  // A filter whose task left the list, or has no rows left, after a refresh no longer applies.
+  const taskIds = filter === "protected" ? tasks?.fullyProtected : tasks?.tasks.find((t) => t.id === filter)?.rowIds;
+  const filterIds = taskIds && taskIds.size > 0 ? taskIds : undefined;
+  const activeFilter = filterIds ? filter : null;
+  // Cleared for good, so it cannot come back by itself after a later refresh (decision 33).
+  if (filter !== null && tasks && !filterIds) setFilter(null);
+  const data = useMemo(() => (filterIds ? rows.filter((r) => filterIds.has(r.id)) : rows), [rows, filterIds]);
   const table = useReactTable({
-    data: rows,
+    data,
     columns: protectionColumns,
     state: { sorting, globalFilter: search },
     onSortingChange: setSorting,
     onGlobalFilterChange: setSearch,
+    // Row ids, not indices: an expanded "Listed because" stays with its row when a filter changes the list.
+    getRowId: (r) => r.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -76,16 +87,11 @@ export function TieringProtectionPage() {
         <DomainDriftBanner
           {...protectionBanner(protection)}
           description="Role-assignable groups keep T0 objects out of reach of lower roles; Hard Deletion Protection keeps them restorable for 7 days after a deletion."
-          primaryAction={{
-            label: "Remediate",
-            icon: Wrench,
-            disabledReason:
-              "T0 Protection is read-only: no baseline covers it. Each finding says what to do, in Entra or in the Microsoft Entra admin center.",
-          }}
+          counts={{}}
         />
       )}
 
-      <ProtectionKpiStrip protection={protection} />
+      <ProtectionTaskList list={tasks} active={activeFilter} onShow={setFilter} />
 
       {protection?.activeOnly && (
         <Notice icon={Info}>
@@ -114,26 +120,18 @@ export function TieringProtectionPage() {
         </p>
       ))}
 
-      <Notice icon={Info}>
-        Best practice: one role-assignable group without a role that holds every T0 and T1 admin account, so lower roles
-        cannot reset their credentials. Admin-account onboarding does not add accounts to it. Hard Deletion Protection is
-        set in the{" "}
-        <a href={ENTRA_ADMIN_CENTER} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium underline">
-          Microsoft Entra admin center
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-        </a>{" "}
-        under Backup and recovery, Hard deletion protection: up to 20 objects per operation, and it cannot be undone.
-      </Notice>
-
-      <div className="relative w-64">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        <Input
-          placeholder="Search objects or reasons…"
-          aria-label="Search objects or reasons"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-8"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-64">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Input
+            placeholder="Search objects or reasons…"
+            aria-label="Search objects or reasons"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+        {activeFilter && <TaskFilterChip filter={activeFilter} onClear={() => setFilter(null)} />}
       </div>
 
       {isLoading ? (

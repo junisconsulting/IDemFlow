@@ -3,7 +3,6 @@ import { DEFAULT_GROUP_NAMING_CONVENTION } from "@/lib/naming";
 import { MICROSOFT_GRAPH_APP_ID, openedBy } from "@/lib/tiering/roleTiering";
 import {
   type AppRegistration,
-  FIX,
   azureCountedRows,
   buildT0Protection,
   protectionKpis,
@@ -114,11 +113,26 @@ describe("(a) groups in Conditional Access", () => {
       listedBecause: ["Conditional Access: Block legacy (included)", "Conditional Access: Require MFA (excluded)"],
       roleAssignment: { state: "no" },
       hardDeletion: { state: "no" },
-      findings: [FIX.group, FIX.hardDeletion],
     });
-    expect(row(rows, "g2")).toMatchObject({ roleAssignment: { state: "yes" }, hardDeletion: { state: "yes" }, findings: [] });
+    expect(row(rows, "g2")).toMatchObject({ roleAssignment: { state: "yes" }, hardDeletion: { state: "yes" } });
     // A deleted group a policy still names is nothing to protect.
     expect(row(rows, "gone")).toBeUndefined();
+  });
+
+  it("orders rows by severity: open takeover path, unknown, Hard Deletion Protection only, protected (spec t0-protection-tasks, decision 20)", () => {
+    const { rows } = build({
+      caPolicies: ok([policy("P", ["a-ok", "b-hd", "c-open", "d-unread"])]),
+      caGroups: ok(
+        new Map([
+          ["a-ok", { id: "a-ok", displayName: "A", isAssignableToRole: true }],
+          ["b-hd", { id: "b-hd", displayName: "B", isAssignableToRole: true }],
+          ["c-open", { id: "c-open", displayName: "C", isAssignableToRole: false }],
+          ["d-unread", { id: "d-unread", unreadable: "403" }],
+        ]),
+      ),
+      hdp: { ...facts().hdp, groups: ok(new Set(["a-ok", "c-open", "d-unread"])) },
+    });
+    expect(rows.map((r) => r.id)).toEqual(["c-open", "d-unread", "b-hd", "a-ok"]);
   });
 
   it("gives a dynamic group its own sentence (decision 62)", () => {
@@ -126,7 +140,7 @@ describe("(a) groups in Conditional Access", () => {
       caPolicies: ok([policy("P", ["d"])]),
       caGroups: ok(new Map([["d", { id: "d", displayName: "All staff", groupTypes: ["DynamicMembership"] }]])),
     });
-    expect(row(rows, "d")?.findings[0]).toBe(FIX.dynamicGroup);
+    expect(row(rows, "d")).toMatchObject({ roleAssignment: { state: "no" }, dynamic: true });
   });
 
   it("shows an unreadable group as unknown with its reason, never unprotected", () => {
@@ -135,7 +149,6 @@ describe("(a) groups in Conditional Access", () => {
       caGroups: ok(new Map([["u", { id: "u", unreadable: "Throttled" }]])),
     });
     expect(row(rows, "u")).toMatchObject({ displayName: null, roleAssignment: { state: "unknown", reason: expect.stringContaining("Throttled") } });
-    expect(row(rows, "u")?.findings).not.toContain(FIX.group);
   });
 
   it("turns a failed policy read into a note and keeps the other sources' rows", () => {
@@ -170,7 +183,7 @@ describe("(b) groups with Azure rights that control access or take over an ident
         },
       ]),
     });
-    expect(row(rows, "az1")).toMatchObject({ listedBecause: ["Azure: Owner at Tenant Root Group"], findings: [FIX.group, FIX.hardDeletion] });
+    expect(row(rows, "az1")).toMatchObject({ listedBecause: ["Azure: Owner at Tenant Root Group"], roleAssignment: { state: "no" }, hardDeletion: { state: "no" } });
   });
 
   it("says Azure is still being read, or why it could not be (decision 69)", () => {
@@ -220,7 +233,7 @@ describe("(d) admin accounts", () => {
       subtitle: "e@x",
       listedBecause: ["T0 role Global Administrator (eligible)"],
       roleAssignment: { state: "no" },
-      findings: [FIX.account, FIX.hardDeletion],
+      hardDeletion: { state: "no" },
     });
   });
 
@@ -245,7 +258,6 @@ describe("(d) admin accounts", () => {
       reason:
         "Member of protection-group and eligible for it through PIM for Groups: IDemFlow cannot tell a standing membership from an activation.",
     });
-    expect(row(result.rows, "a")?.findings).not.toContain(FIX.account);
     expect(row(result.rows, "b")?.roleAssignment).toEqual({ state: "yes" });
     // Unknown, never "no": the KPI counts it as unknown.
     expect(protectionKpis(result).unprotectedAccounts).toEqual({ count: 0, unknown: 1, complete: true });
@@ -318,7 +330,6 @@ describe("(d) admin accounts", () => {
 
     const unreadableMemberOf = build({ eligibleRoles: ok([grant(user("e"), T0_ROLE)]), ...groupsOf(["e"]), memberOf: failed("403") });
     expect(row(unreadableMemberOf.rows, "e")?.roleAssignment?.state).toBe("unknown");
-    expect(row(unreadableMemberOf.rows, "e")?.findings).not.toContain(FIX.account);
 
     // Decision 87: one account's failed read leaves the others' verdicts intact.
     const oneUserFailed = build({
@@ -424,8 +435,8 @@ describe("(d) admin accounts", () => {
       eligibleRoles: ok([grant(user("t0"), T0_ROLE), grant(user("t1"), T1_ROLE)]),
       ...groupsOf(["t0", "t1"], { t0: [ra("pg")], t1: [ra("pg")] }),
     });
-    expect(row(rows, "t0")).toMatchObject({ findings: [FIX.hardDeletion], hints: [] });
-    expect(row(rows, "t1")).toMatchObject({ findings: [], hints: [FIX.hardDeletionHint] });
+    expect(row(rows, "t0")).toMatchObject({ tier: "t0", roleAssignment: { state: "yes" }, hardDeletion: { state: "no" } });
+    expect(row(rows, "t1")).toMatchObject({ tier: "t1", roleAssignment: { state: "yes" }, hardDeletion: { state: "no" } });
   });
 });
 
@@ -457,7 +468,7 @@ describe("(e) applications and service principals", () => {
       hdp: { ...facts().hdp, servicePrincipals: ok(new Set(["sp1"])) },
     });
     expect(row(result.rows, "sp1")).toMatchObject({ kind: "servicePrincipal", roleAssignment: null, hardDeletion: { state: "yes" } });
-    expect(row(result.rows, "app1")).toMatchObject({ kind: "application", roleAssignment: null, findings: [FIX.hardDeletion] });
+    expect(row(result.rows, "app1")).toMatchObject({ kind: "application", roleAssignment: null, hardDeletion: { state: "no" } });
     expect(result.rows.filter((r) => r.kind === "application")).toHaveLength(1);
     expect(result.notes).toEqual([{ label: "The app registration of Broken", reason: "500" }]);
   });
@@ -478,9 +489,8 @@ describe("(e) service principals holding a T0 directory role (decision 91)", () 
       listedBecause: ["T0 role Global Administrator (active)"],
       roleAssignment: null,
       hardDeletion: { state: "no" },
-      findings: [FIX.hardDeletion],
     });
-    expect(row(result.rows, "elig")).toMatchObject({ listedBecause: ["T0 role Global Administrator (eligible)"], hardDeletion: { state: "yes" }, findings: [] });
+    expect(row(result.rows, "elig")).toMatchObject({ listedBecause: ["T0 role Global Administrator (eligible)"], hardDeletion: { state: "yes" } });
     expect(row(result.rows, "viagroup")).toMatchObject({
       kind: "servicePrincipal",
       listedBecause: ["Through rg (member): T0 role Global Administrator (active)"],
@@ -516,7 +526,7 @@ describe("(e) service principals holding a T0 directory role (decision 91)", () 
       kind: "servicePrincipal",
       listedBecause: ["Through rg (owner): T0 role Global Administrator (active)", "T0 Graph permission RoleManagement.ReadWrite.Directory"],
       roleAssignment: null,
-      findings: [FIX.hardDeletion],
+      hardDeletion: { state: "no" },
     });
   });
 
@@ -615,7 +625,7 @@ describe("Hard Deletion Protection", () => {
       caGroups: ok(new Map([["g", { id: "g", displayName: "G", isAssignableToRole: true }]])),
       hdp: { ...facts().hdp, groups: failed("beta property missing") },
     });
-    expect(row(rows, "g")).toMatchObject({ hardDeletion: { state: "unknown" }, findings: [] });
+    expect(row(rows, "g")).toMatchObject({ hardDeletion: { state: "unknown" } });
   });
 });
 
@@ -640,26 +650,26 @@ describe("Hard Deletion Protection on objects synced from on-premises (decision 
       // A failed read does not turn a synced object unknown: the protection cannot exist for it.
       hdp: { ...facts().hdp, users: failed("beta property missing") },
     });
-    expect(row(result.rows, "sg")).toMatchObject({ hardDeletion: { state: "notApplicable", reason: SYNCED_REASON }, findings: [] });
-    expect(row(result.rows, "su")).toMatchObject({ hardDeletion: { state: "notApplicable", reason: SYNCED_REASON }, findings: [] });
-    expect(row(result.rows, "cg")).toMatchObject({ hardDeletion: { state: "no" }, findings: [FIX.hardDeletion] });
+    expect(row(result.rows, "sg")).toMatchObject({ hardDeletion: { state: "notApplicable", reason: SYNCED_REASON } });
+    expect(row(result.rows, "su")).toMatchObject({ hardDeletion: { state: "notApplicable", reason: SYNCED_REASON } });
+    expect(row(result.rows, "cg")).toMatchObject({ hardDeletion: { state: "no" } });
     expect(protectionKpis(result).t0WithoutHardDeletion).toEqual({ count: 1, unknown: 0, complete: true });
   });
 
   it("knows a role holder's sync state from its own read, without any group membership", () => {
     const { rows } = build({ eligibleRoles: ok([grant(user("d"), T0_ROLE)]), ...groupsOf(["d"]), syncedRoleUsers: ok(new Set(["d"])) });
-    expect(row(rows, "d")).toMatchObject({ hardDeletion: { state: "notApplicable" }, findings: [FIX.syncedAccount] });
+    expect(row(rows, "d")).toMatchObject({ roleAssignment: { state: "no" }, hardDeletion: { state: "notApplicable" } });
   });
 
   it("keeps today's verdict when the role holders' sync state could not be read", () => {
     const { rows } = build({ eligibleRoles: ok([grant(user("d"), T0_ROLE)]), ...groupsOf(["d"]), syncedRoleUsers: failed("batch failed") });
-    expect(row(rows, "d")).toMatchObject({ hardDeletion: { state: "no" }, findings: [FIX.account, FIX.hardDeletion] });
+    expect(row(rows, "d")).toMatchObject({ roleAssignment: { state: "no" }, hardDeletion: { state: "no" } });
   });
 
   it("judges an account whose sync state was not read like today, never as not applicable", () => {
     // `$expand=principal` carries no sync state; the account is in no members read.
     const { rows } = build({ eligibleRoles: ok([grant(user("e"), T0_ROLE)]), ...groupsOf(["e"]) });
-    expect(row(rows, "e")).toMatchObject({ hardDeletion: { state: "no" }, findings: [FIX.account, FIX.hardDeletion] });
+    expect(row(rows, "e")).toMatchObject({ roleAssignment: { state: "no" }, hardDeletion: { state: "no" } });
   });
 });
 

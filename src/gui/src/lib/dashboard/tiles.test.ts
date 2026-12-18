@@ -107,8 +107,6 @@ function row(overrides: Partial<ProtectionRow>): ProtectionRow {
     listedBecause: [],
     roleAssignment: { state: "yes" },
     hardDeletion: { state: "yes" },
-    findings: [],
-    hints: [],
     ...overrides,
   };
 }
