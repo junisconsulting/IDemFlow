@@ -279,5 +279,5 @@ sign-in frequency *Every time*
   signing in with FIDO2 security keys, excluded from every Conditional Access policy
   through a role-assignable group, with Hard Deletion Protection, and every sign-in raised
   as a critical alert.
-- **At most five Global Administrators**, the break-glass accounts included. Tiering →
-  Role Assignments flags more.
+- **Fewer than five Global Administrators**, the break-glass accounts included. Tiering →
+  Role Assignments flags five or more.

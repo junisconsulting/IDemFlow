@@ -153,6 +153,8 @@ describe("Permission Check — API permissions", () => {
       body: JSON.stringify({ ids: [graphSpId] }),
     });
     const [object] = (await res.json()).value as DirectoryObjectInfo[];
+    // Role Assignments tells a managed identity from an app by it (spec role-assignments-tasks, decision 24).
+    expect(object.servicePrincipalType).toBe("Application");
     expect(toHolder(object)).toMatchObject({
       kind: "servicePrincipal",
       subtitle: GRAPH_APP_ID,

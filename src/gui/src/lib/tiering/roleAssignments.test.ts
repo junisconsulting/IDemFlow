@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   NO_SCHEDULE,
   SCHEDULES_UNREADABLE,
+  ASSIGNED_TO_LABEL,
   activeStateLookup,
+  assignedTo,
   assignmentTierLookup,
-  globalAdminSubtitle,
-  permanentT0T1Subtitle,
-  standingT0T1Warning,
-  summarizeRoleAssignments,
+  principalTypeOf,
+  scopeText,
 } from "@/lib/tiering/roleAssignments";
-import type { AssignmentState, EnrichedRoleAssignment } from "@/types/directoryRole";
 
 const GLOBAL_ADMIN = "62e90394-69f5-4237-9190-012177145e10"; // T0
 const HELPDESK = "729827e3-9c14-49f7-bb1b-9608f156bbb8"; // T1
@@ -87,77 +86,35 @@ describe("activeStateLookup (spec role-assignment-state, decisions 4, 6, 7)", ()
   });
 });
 
-describe("summarizeRoleAssignments, its KPI subtitles and the warning", () => {
-  const PERMANENT: AssignmentState = { kind: "permanent" };
-  const row = (
-    tier: EnrichedRoleAssignment["tier"],
-    over: Partial<EnrichedRoleAssignment> = {},
-  ): EnrichedRoleAssignment =>
-    ({ roleDefinitionId: GLOBAL_ADMIN, principalType: "user", state: PERMANENT, isBreakGlass: false, tier, ...over }) as EnrichedRoleAssignment;
-  const noNotes = { pimUnlicensed: false, breakGlassUnknown: false };
+describe("principalTypeOf, assignedTo and scopeText (spec role-assignments-tasks, decisions 24, 25, 28)", () => {
+  it("maps agent identities to service principal and an agent user to user", () => {
+    expect(principalTypeOf("#microsoft.graph.group")).toBe("group");
+    expect(principalTypeOf("#microsoft.graph.servicePrincipal")).toBe("servicePrincipal");
+    expect(principalTypeOf("#microsoft.graph.agentIdentity")).toBe("servicePrincipal");
+    expect(principalTypeOf("#microsoft.graph.agentIdentityBlueprintPrincipal")).toBe("servicePrincipal");
+    expect(principalTypeOf("#microsoft.graph.agentUser")).toBe("user");
+    expect(principalTypeOf("#microsoft.graph.user")).toBe("user");
+    // Not expanded: counted as a user, never hidden.
+    expect(principalTypeOf(undefined)).toBe("user");
+  });
 
-  it("warns about a user's permanent T0/T1 role only, and not on a declared break-glass account", () => {
-    const summary = summarizeRoleAssignments([
-      row("t0"),
-      row("t1"),
-      row("t2"),
-      row("t0", { isBreakGlass: true }),
-      row("t0", { principalType: "group" }),
-      row("t0", { principalType: "servicePrincipal" }),
-      row("t0", { state: { kind: "eligible" } }),
-      row("t0", { state: { kind: "activated" } }),
-      row("t0", { state: { kind: "until", endDateTime: "2027-01-12T10:00:00Z" } }),
-    ]);
-    expect(summary.permanentT0T1UserCount).toBe(2);
-    expect(summary.groupAssignments).toBe(1);
-    expect(summary.spAssignments).toBe(1);
-    expect(standingT0T1Warning(summary, noNotes)).toBe(
-      "2 T0/T1 role assignments are held permanently by users. Make them PIM-eligible so they are active only when needed.",
+  it("names an app by its kind, and only 'App' while that is not read", () => {
+    expect(ASSIGNED_TO_LABEL[assignedTo({ principalType: "servicePrincipal", appKind: "microsoft" })]).toBe("App · Microsoft");
+    expect(ASSIGNED_TO_LABEL[assignedTo({ principalType: "servicePrincipal", appKind: "ownerUnknown" })]).toBe("App · owner unknown");
+    expect(ASSIGNED_TO_LABEL[assignedTo({ principalType: "servicePrincipal" })]).toBe("App");
+    expect(assignedTo({ principalType: "group", appKind: "microsoft" })).toBe("group");
+  });
+
+  it("shows names for scopes, the id only beside an unreadable one", () => {
+    expect(scopeText({ directoryScopeId: "/" })).toEqual({ label: "Tenant-wide" });
+    expect(scopeText({ directoryScopeId: "/administrativeUnits/au1", scopeName: "Berlin" })).toEqual({
+      label: "Administrative unit: Berlin",
+      id: "au1",
+    });
+    expect(scopeText({ directoryScopeId: "/administrativeUnits/au1", scopeName: null }).label).toBe(
+      "Administrative unit: name not readable",
     );
-  });
-
-  it("counts break-glass accounts while their list is not known, and says so", () => {
-    const summary = summarizeRoleAssignments([row("t0", { isBreakGlass: undefined })]);
-    expect(summary.permanentT0T1UserCount).toBe(1);
-    expect(standingT0T1Warning(summary, { pimUnlicensed: true, breakGlassUnknown: true })).toBe(
-      "1 T0/T1 role assignment is held permanently by users. Making them PIM-eligible needs Entra ID P2, which this tenant does not have. Break-glass accounts are counted too, because the declared ones are not known (CA governance, readable with IDemFlow Operator).",
-    );
-  });
-
-  it("counts an Unknown state or tier as unknown, never as none", () => {
-    const unknown: AssignmentState = { kind: "unknown", reason: SCHEDULES_UNREADABLE };
-    const onlyUnknown = summarizeRoleAssignments([row("t0", { state: unknown }), row(undefined), row(undefined, { state: { kind: "eligible" } })]);
-    expect(onlyUnknown.permanentT0T1UserCount).toBe(0);
-    expect(onlyUnknown.possiblyPermanentT0T1UserCount).toBe(1);
-    expect(onlyUnknown.unknownTierUserCount).toBe(1);
-    expect(permanentT0T1Subtitle(onlyUnknown)).toBe("None known, plus 1 possibly permanent and 1 with unknown tier");
-    expect(standingT0T1Warning(onlyUnknown, noNotes)).toBe(
-      "1 T0/T1 role assignment of users may be permanent: whether they are could not be determined. Make them PIM-eligible so they are active only when needed.",
-    );
-
-    const both = summarizeRoleAssignments([row("t0"), row("t1", { state: unknown })]);
-    expect(permanentT0T1Subtitle(both)).toBe("Should be PIM-eligible; plus 1 possibly permanent");
-    expect(standingT0T1Warning(both, noNotes)).toMatch(/^At least 1 T0\/T1 role assignment is held permanently by users\. 1 more may be permanent/);
-  });
-
-  it("gives the all-clear only when nothing is unknown, and warns about nothing then", () => {
-    const clear = summarizeRoleAssignments([row("t2"), row("t0", { state: { kind: "eligible" } })]);
-    expect(permanentT0T1Subtitle(clear)).toBe("None held permanently");
-    expect(standingT0T1Warning(clear, noNotes)).toBeNull();
-  });
-
-  it("counts Global Administrator accounts, not rows: an activated eligibility counts once, as eligible", () => {
-    const { globalAdmin } = summarizeRoleAssignments([
-      row("t0", { principalId: "perm" }),
-      row("t0", { principalId: "bg", isBreakGlass: true }),
-      row("t0", { principalId: "elig", state: { kind: "activated" } }),
-      row("t0", { principalId: "elig", state: { kind: "eligible" } }),
-      row("t0", { principalId: "both", state: { kind: "eligible" } }),
-      row("t0", { principalId: "both" }),
-      row("t0", { principalId: "until", state: { kind: "until", endDateTime: "2027-01-12T10:00:00Z" } }),
-    ]);
-    expect(globalAdmin).toEqual({ total: 5, permanent: 3, eligible: 1 });
-    expect(globalAdminSubtitle(globalAdmin)).toBe("3 permanent, 1 eligible, 1 other active");
-    expect(globalAdminSubtitle({ total: 1, permanent: 1, eligible: 0 })).toBe("1 permanent, 0 eligible");
+    expect(scopeText({ directoryScopeId: "/obj1", scopeName: "Payroll app" })).toEqual({ label: "Payroll app", id: "obj1" });
+    expect(scopeText({ directoryScopeId: "/obj1", scopeName: null })).toEqual({ label: "One object, name not readable", id: "obj1" });
   });
 });

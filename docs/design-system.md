@@ -337,6 +337,12 @@ vertical order so admins do not have to re-learn each layout:
 PageHeader → optional error block → DriftBanner → KPI strip → compliance cards → tabs / detail tables
 ```
 
+A page that judges the tenant puts its findings first (UX rule 8 in `src/gui/CLAUDE.md`): a
+"What to do" task list where the KPI strip stands, one task per fix, most critical first
+(critical red, warning amber, hint muted), each with a count in the unit the admin acts on, what
+to do, where, and "Show" to filter the table; one green line for what is in order. A KPI card
+that judges nothing does not belong there.
+
 ---
 
 ## Component Patterns

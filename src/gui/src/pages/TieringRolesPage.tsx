@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   useReactTable,
   getCoreRowModel,
@@ -163,13 +164,15 @@ function CustomRolesTable({ verdicts }: { verdicts: ReturnType<typeof useCustomR
  * the tenant: its custom roles and the app consent policies they name (ADR 0025).
  */
 export function TieringRolesPage() {
+  const [searchParams] = useSearchParams();
   const verdicts = useCustomRoleVerdicts();
   const customCount = verdicts.data?.ok ? ` (${verdicts.data.value.length})` : "";
   return (
     <div className="space-y-6">
       <PageHeader title="Role Classification" />
 
-      <Tabs defaultValue="entra">
+      {/* ?tab=custom opens the custom roles, as Role Assignments links there (spec role-assignments-tasks, decision 11). */}
+      <Tabs defaultValue={searchParams.get("tab") === "custom" ? "custom" : "entra"}>
         <TabsList>
           <TabsTrigger value="entra">Entra roles ({ENTRIES.entra.length})</TabsTrigger>
           <TabsTrigger value="msgraph">Graph application permissions ({ENTRIES.msgraph.length})</TabsTrigger>

@@ -4,6 +4,7 @@
  * with principal resolution and tier classification.
  */
 
+import type { AppType } from "@/lib/apps/appType";
 import type { Tier } from "@/lib/tiers";
 
 /** An active role assignment (roleAssignments) or an eligibility (roleEligibilityScheduleInstances) */
@@ -50,22 +51,11 @@ export interface EnrichedRoleAssignment extends DirectoryRoleAssignment {
   state: AssignmentState;
   /** A break-glass account declared under CA governance; undefined while that list is unread or unreadable */
   isBreakGlass: boolean | undefined;
+  /** Service principals only: what kind of app holds the role, by its owning tenant (spec role-assignments-tasks, decisions 7, 19, 24) */
+  appKind?: AppKind;
+  /** A scoped assignment only: the administrative unit's or object's name, null when it could not be read (decisions 20, 25) */
+  scopeName?: string | null;
 }
 
-/** Summary statistics for the role assignments overview (active and eligible rows) */
-export interface RoleAssignmentSummary {
-  /** Every row: active and eligible assignments */
-  totalAssignments: number;
-  /** Rows held by groups */
-  groupAssignments: number;
-  /** Rows held by service principals */
-  spAssignments: number;
-  /** Global Administrator accounts, and how many hold it permanently or (only) eligible */
-  globalAdmin: { total: number; permanent: number; eligible: number };
-  /** Permanent T0/T1 rows of users who are not declared break-glass accounts (the warning) */
-  permanentT0T1UserCount: number;
-  /** T0/T1 rows of such users whose state is Unknown: each may be permanent */
-  possiblyPermanentT0T1UserCount: number;
-  /** Rows of such users, Permanent or Unknown, whose role's tier is Unknown: each could be T0/T1 */
-  unknownTierUserCount: number;
-}
+/** The app kinds of the Enterprise Apps page, plus an app whose owning tenant could not be read. */
+export type AppKind = AppType | "ownerUnknown";

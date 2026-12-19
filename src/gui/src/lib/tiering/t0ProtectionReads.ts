@@ -162,6 +162,21 @@ function ownersUrl(collection: "servicePrincipals" | "applications", id: string)
  * Run one source's read; a failure becomes its reason. A missing P2 licence is marked as such,
  * and so is a silent-only ARM read that needs an interactive sign-in (arm.ts `silentOnly`).
  */
+/** The names of administrative units by id; an id whose read failed is left out. Shared with Role Assignments. */
+export async function readAuNames(graphFetch: GraphFetchFn, auIds: string[]): Promise<Map<string, string>> {
+  const results = await graphBatch(
+    graphFetch,
+    auIds.map((id) => ({ id, url: `/directory/administrativeUnits/${id}?$select=id,displayName` })),
+    DIRECTORY_ROLE_READ_SCOPES,
+  );
+  return new Map(
+    auIds.flatMap((id) => {
+      const name = (results.get(id)?.body as { displayName?: string } | undefined)?.displayName;
+      return results.get(id)?.status === 200 && name ? [[id, name] as const] : [];
+    }),
+  );
+}
+
 export async function read<T>(load: () => Promise<T>, reasonOf: (err: unknown) => string = getErrorMessage): Promise<Read<T>> {
   try {
     return { ok: true, value: await load() };
@@ -413,20 +428,7 @@ export async function readDirectoryFacts(graphFetch: GraphFetchFn, betaBase: str
     read(() => readMembershipOnBeta(graphFetch, betaBase, holdingGroupIds, "owners")),
     read(() => readPerObject<GroupEligibility>(graphFetch, holdingGroupIds, groupEligibilityUrl, PIM_GROUP_READ_SCOPES)),
     // Names only label "Listed because"; an unread one says "an administrative unit".
-    graphBatch(
-      graphFetch,
-      auIds.map((id) => ({ id, url: `/directory/administrativeUnits/${id}?$select=id,displayName` })),
-      DIRECTORY_ROLE_READ_SCOPES,
-    ).then(
-      (results) =>
-        new Map(
-          auIds.flatMap((id) => {
-            const name = (results.get(id)?.body as { displayName?: string } | undefined)?.displayName;
-            return results.get(id)?.status === 200 && name ? [[id, name] as const] : [];
-          }),
-        ),
-      () => new Map<string, string>(),
-    ),
+    readAuNames(graphFetch, auIds).catch(() => new Map<string, string>()),
   ]);
 
   let groupEligibility = holdingEligibility;

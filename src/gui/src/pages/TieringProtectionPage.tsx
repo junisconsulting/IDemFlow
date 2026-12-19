@@ -13,7 +13,8 @@ import { DomainDriftBanner } from "@/components/baselines/DomainDriftBanner";
 import { DataTable, ROW_STEP } from "@/components/data-table/DataTable";
 import { protectionBanner } from "@/components/tiering/protection/protectionBanner";
 import { protectionColumns } from "@/components/tiering/protection/protectionColumns";
-import { ProtectionTaskList, TaskFilterChip, type TaskFilter } from "@/components/tiering/protection/ProtectionTaskList";
+import { ProtectionTaskList, taskFilterTitle, type TaskFilter } from "@/components/tiering/protection/ProtectionTaskList";
+import { TaskFilterChip } from "@/components/tiering/TaskList";
 import { TakeoverPreconditionsSection } from "@/components/tiering/protection/TakeoverPreconditionsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,7 +132,7 @@ export function TieringProtectionPage() {
             className="pl-8"
           />
         </div>
-        {activeFilter && <TaskFilterChip filter={activeFilter} onClear={() => setFilter(null)} />}
+        {activeFilter && <TaskFilterChip title={taskFilterTitle(activeFilter)} onClear={() => setFilter(null)} />}
       </div>
 
       {isLoading ? (

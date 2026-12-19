@@ -4,25 +4,23 @@ import { useCaGovernance } from "@/hooks/useCaGovernance";
 import { useCustomRoleVerdicts } from "@/hooks/useCustomRoleVerdicts";
 import { useGraphFetch } from "@/hooks/useGraphFetch";
 import { DIRECTORY_ROLE_READ_SCOPES, PIM_READ_SCOPES } from "@/config/authConfig";
+import { getByIds } from "@/lib/access/resolvers/permissionCheck";
+import { appTypeOf } from "@/lib/apps/appType";
 import { getErrorMessage } from "@/lib/errors";
 import { fetchAllPages } from "@/lib/graphHelpers";
 import { isManagedGroup } from "@/lib/naming";
-import { activeStateLookup, assignmentTierLookup, summarizeRoleAssignments } from "@/lib/tiering/roleAssignments";
-import type { ActiveInstance, DirectoryPrincipal } from "@/lib/tiering/t0Protection";
-import { read } from "@/lib/tiering/t0ProtectionReads";
-import type {
-  AssignmentState,
-  DirectoryRoleAssignment,
-  EnrichedRoleAssignment,
-  RoleAssignmentSummary,
-} from "@/types/directoryRole";
+import { activeStateLookup, assignmentTierLookup, principalTypeOf } from "@/lib/tiering/roleAssignments";
+import type { ReadOutcome, RoleTaskReads } from "@/lib/tiering/roleAssignmentTasks";
+import type { ActiveInstance, DirectoryPrincipal, Read } from "@/lib/tiering/t0Protection";
+import { read, readAuNames } from "@/lib/tiering/t0ProtectionReads";
+import type { AssignmentState, DirectoryRoleAssignment, EnrichedRoleAssignment } from "@/types/directoryRole";
 
-/** What the two PIM reads said about the tenant, for the page's notes. */
-export interface PimReadNotes {
-  /** The tenant has no Entra ID P2, so there is no PIM: every active assignment is permanent */
-  unlicensed: boolean;
-  /** Why the eligibilities could not be read (licence aside), or null */
-  eligibleUnreadable: string | null;
+/** The reads that come with the role reads themselves (the rest join in the hook). */
+type OwnReads = Pick<RoleTaskReads, "schedules" | "eligibilities" | "directoryObjects" | "auNames">;
+
+/** A read's outcome for the task list; a missing P2 licence is an answer, not a failure (decision 15). */
+function outcome(r: Read<unknown>): ReadOutcome {
+  return r.ok || r.unlicensed ? { ok: true } : { ok: false, reason: r.reason };
 }
 
 /** An assignment or eligibility as one of the two reads below returns it. */
@@ -37,24 +35,16 @@ interface RawGrant {
   roleDefinition?: { displayName?: string | null; isBuiltIn?: boolean | null } | null;
 }
 
-/** The principal's kind from its `@odata.type`; a principal that did not expand counts as a user, as before. */
-function principalTypeOf(principal: DirectoryPrincipal | null | undefined): DirectoryRoleAssignment["principalType"] {
-  const odataType = principal?.["@odata.type"] ?? "";
-  if (odataType.includes("group")) return "group";
-  if (odataType.includes("servicePrincipal")) return "servicePrincipal";
-  return "user";
-}
-
 interface DirectoryRoleAssignmentsResult {
-  /** All role assignments and eligibilities, enriched with tier, state and governance data */
+  /** All role assignments and eligibilities, enriched with tier, state, app kind, scope name and governance data */
   assignments: EnrichedRoleAssignment[];
-  /** Summary statistics */
-  summary: RoleAssignmentSummary;
-  /** What the PIM reads said: no P2, or eligibilities unreadable */
-  pim: PimReadNotes;
-  /** The declared break-glass accounts are not known: the CA governance store is unread or unreadable */
-  breakGlassUnknown: boolean;
-  /** Whether the fetch is in progress */
+  /** Every read the task list depends on, or null while one is still loading (spec role-assignments-tasks, decision 16) */
+  reads: RoleTaskReads | null;
+  /** The tenant has no Entra ID P2, so there is no PIM: every active assignment is permanent */
+  pimUnlicensed: boolean;
+  /** How many break-glass accounts the CA governance store declares for this tenant */
+  declaredBreakGlass: number;
+  /** Whether the role reads are in progress */
   isLoading: boolean;
   /** Error message */
   error: string | null;
@@ -83,17 +73,19 @@ interface DirectoryRoleAssignmentsResult {
  */
 export function useDirectoryRoleAssignments(): DirectoryRoleAssignmentsResult {
   const [untiered, setUntiered] = useState<Omit<EnrichedRoleAssignment, "tier" | "isBreakGlass">[]>([]);
-  const [pim, setPim] = useState<PimReadNotes>({ unlicensed: false, eligibleUnreadable: null });
+  const [ownReads, setOwnReads] = useState<OwnReads | null>(null);
+  const [pimUnlicensed, setPimUnlicensed] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const graphFetch = useGraphFetch();
   const verdicts = useCustomRoleVerdicts();
-  const { forTenant, hold: breakGlassHold } = useCaGovernance();
+  const { forTenant, hold: breakGlassHold, isLoading: breakGlassLoading } = useCaGovernance();
   const tenantId = useActiveTenantId();
 
   const fetchAssignments = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setOwnReads(null);
     try {
       // Microsoft Graph v1.0 rejects multi-property $expand on
       // /roleManagement/directory/roleAssignments with
@@ -151,7 +143,7 @@ export function useDirectoryRoleAssignments(): DirectoryRoleAssignmentsResult {
           isBuiltInRole: item.roleDefinition?.isBuiltIn !== false,
           principalId: item.principalId,
           principalDisplayName: principal?.displayName ?? undefined,
-          principalType: principalTypeOf(principal),
+          principalType: principalTypeOf(principal?.["@odata.type"]),
           directoryScopeId: item.directoryScopeId ?? "/",
         };
         return {
@@ -164,22 +156,64 @@ export function useDirectoryRoleAssignments(): DirectoryRoleAssignmentsResult {
 
       const activeState = activeStateLookup(instances);
       const eligible: AssignmentState = { kind: "eligible" };
-      setUntiered([
+      const rows = [
         ...withRoleDef.map((item) => toRow(item, principalById.get(item.id), activeState)),
         ...(eligibilities.ok ? eligibilities.value : [])
           .filter((e) => !e.memberType || e.memberType === "Direct")
           .map((e) => toRow(e, e.principal ?? undefined, () => eligible)),
+      ];
+
+      // The apps' owning tenants and the names of scopes (decisions 7, 19, 20, 25): one getByIds for
+      // the apps and single-object scopes, one batch for the administrative units, as T0 Protection
+      // reads them. Neither fails the page; an unread value shows as "owner unknown" or "not readable".
+      const unique = (xs: string[]) => [...new Set(xs)];
+      const auId = (scope: string) => scope.match(/^\/administrativeUnits\/(.+)$/i)?.[1];
+      const objectId = (scope: string) => (scope !== "/" && !auId(scope) ? scope.slice(1) : undefined);
+      const objectIds = unique([
+        ...rows.filter((r) => r.principalType === "servicePrincipal").map((r) => r.principalId),
+        ...rows.flatMap((r) => objectId(r.directoryScopeId) ?? []),
       ]);
-      setPim({
-        unlicensed: (!instances.ok && instances.unlicensed === true) || (!eligibilities.ok && eligibilities.unlicensed === true),
-        eligibleUnreadable: !eligibilities.ok && !eligibilities.unlicensed ? eligibilities.reason : null,
+      const auIds = unique(rows.flatMap((r) => auId(r.directoryScopeId) ?? []));
+      const [objects, auNames] = await Promise.all([
+        // getByIds leaves out what is not a GUID; both send nothing for an empty list.
+        read(() => getByIds(graphFetch, objectIds, DIRECTORY_ROLE_READ_SCOPES)),
+        read(() => readAuNames(graphFetch, auIds)),
+      ]);
+      const objectById = objects.ok ? objects.value : new Map();
+      const auNameById = auNames.ok ? auNames.value : new Map<string, string>();
+
+      setUntiered(
+        rows.map((r) => {
+          const sp = r.principalType === "servicePrincipal" ? objectById.get(r.principalId) : undefined;
+          const au = auId(r.directoryScopeId);
+          const object = objectId(r.directoryScopeId);
+          return {
+            ...r,
+            ...(r.principalType === "servicePrincipal"
+              ? {
+                  appKind: sp
+                    ? appTypeOf({ servicePrincipalType: sp.servicePrincipalType ?? "", appOwnerOrganizationId: sp.appOwnerOrganizationId ?? null }, tenantId)
+                    : ("ownerUnknown" as const),
+                }
+              : {}),
+            ...(au ? { scopeName: auNameById.get(au) ?? null } : object ? { scopeName: objectById.get(object)?.displayName ?? null } : {}),
+          };
+        }),
+      );
+      setPimUnlicensed((!instances.ok && instances.unlicensed === true) || (!eligibilities.ok && eligibilities.unlicensed === true));
+      setOwnReads({
+        schedules: outcome(instances),
+        eligibilities: outcome(eligibilities),
+        directoryObjects: outcome(objects),
+        // An administrative unit whose name did not come back counts as unread (decision 20).
+        auNames: auNames.ok && auNames.value.size < auIds.length ? { ok: false, reason: "Some names could not be read." } : outcome(auNames),
       });
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
-  }, [graphFetch]);
+  }, [graphFetch, tenantId]);
 
   useEffect(() => {
     fetchAssignments();
@@ -198,7 +232,15 @@ export function useDirectoryRoleAssignments(): DirectoryRoleAssignmentsResult {
     }));
   }, [untiered, verdicts.data, breakGlassIds, breakGlassHold]);
 
-  const summary = useMemo(() => summarizeRoleAssignments(assignments), [assignments]);
+  // The two reads that join here: the CA governance store and the custom-role verdicts.
+  const reads = useMemo((): RoleTaskReads | null => {
+    if (!ownReads || breakGlassLoading || !verdicts.data) return null;
+    return {
+      ...ownReads,
+      breakGlass: breakGlassHold ? { ok: false, reason: breakGlassHold } : { ok: true },
+      verdicts: outcome(verdicts.data),
+    };
+  }, [ownReads, breakGlassLoading, breakGlassHold, verdicts.data]);
 
   const { refetch: refetchVerdicts } = verdicts;
   const refetch = useCallback(async () => {
@@ -206,5 +248,13 @@ export function useDirectoryRoleAssignments(): DirectoryRoleAssignmentsResult {
   }, [fetchAssignments, refetchVerdicts]);
 
   // Built-in roles show at once; a custom role stays Unknown until its verdict is in.
-  return { assignments, summary, pim, breakGlassUnknown: breakGlassHold !== null, isLoading, error, refetch };
+  return {
+    assignments,
+    reads,
+    pimUnlicensed,
+    declaredBreakGlass: breakGlassIds?.length ?? 0,
+    isLoading,
+    error,
+    refetch,
+  };
 }

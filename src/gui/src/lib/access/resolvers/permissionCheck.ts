@@ -346,8 +346,11 @@ async function resolvePaths(
   return { rows: dropGroupActivations(built.rows, groupAssignments), unreadable };
 }
 
-/** Resolve directory objects by id, 1000 per request. Also names the tenant documentation's CA principals. */
-export async function getByIds(graphFetch: GraphFetchFn, ids: string[]): Promise<Map<string, DirectoryObjectInfo>> {
+/**
+ * Resolve directory objects by id, 1000 per request. Also names the tenant documentation's CA
+ * principals, and Role Assignments' apps and scope objects with its own, narrower scopes.
+ */
+export async function getByIds(graphFetch: GraphFetchFn, ids: string[], scopes: string[] = SCOPES): Promise<Map<string, DirectoryObjectInfo>> {
   const objects = new Map<string, DirectoryObjectInfo>();
   // One non-GUID in the list makes Graph reject the whole request.
   const guids = ids.filter(isGuid);
@@ -356,7 +359,7 @@ export async function getByIds(graphFetch: GraphFetchFn, ids: string[]): Promise
       method: "POST",
       // POST only because the id list is long — a read, safe to repeat
       retryThrottled: true,
-      scopes: SCOPES,
+      scopes,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: guids.slice(i, i + GET_BY_IDS_MAX) }),
     });
