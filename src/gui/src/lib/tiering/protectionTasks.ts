@@ -21,6 +21,11 @@ export interface ProtectionTask extends KpiCount {
   synced?: number;
   /** Hard Deletion Protection tasks only. */
   copyBlocks?: CopyBlock[];
+  /**
+   * T0 Hard Deletion Protection only: role-assignable groups among the task's rows, which the Hard
+   * Deletion Protection job leaves to the admin (spec hard-deletion-protection-job, decision 37).
+   */
+  roleAssignable?: number;
 }
 
 export interface ProtectionTaskList {
@@ -63,19 +68,21 @@ export function protectionTasks(p: T0Protection): ProtectionTaskList {
   const complete = p.notes.length === 0;
   // Only a note with `accounts` can leave an admin account out; the others concern groups and apps (decision 7).
   const accountsComplete = !p.notes.some((n) => n.accounts);
+  // T1 objects are accounts and apps (spec hard-deletion-protection-job, decision 35): a gap in either may leave one out.
+  const t1Complete = !p.notes.some((n) => n.accounts || n.apps);
   const ids = (rows: ProtectionRow[]) => new Set(rows.map((r) => r.id));
 
   const accounts = p.rows.filter((r) => r.kind === "user");
   const groups = p.rows.filter((r) => r.kind === "group");
   const withHardDeletion = (rows: ProtectionRow[]) => rows.filter((r) => r.hardDeletion.state !== "notApplicable");
   const t0 = withHardDeletion(p.rows.filter((r) => r.tier === "t0"));
-  const t1Accounts = withHardDeletion(accounts.filter((r) => r.tier === "t1"));
+  const t1 = withHardDeletion(p.rows.filter((r) => r.tier === "t1"));
 
   const unprotectedAccounts = accounts.filter((r) => r.roleAssignment?.state === "no");
   const groupTask = groups.filter((r) => r.roleAssignment?.state === "no" && !r.dynamic);
   const dynamicTask = groups.filter((r) => r.roleAssignment?.state === "no" && r.dynamic);
   const hardDeletionT0 = t0.filter((r) => r.hardDeletion.state === "no");
-  const hardDeletionT1 = t1Accounts.filter((r) => r.hardDeletion.state === "no");
+  const hardDeletionT1 = t1.filter((r) => r.hardDeletion.state === "no");
   const unknownRole = (rows: ProtectionRow[]) => rows.filter((r) => r.roleAssignment?.state === "unknown").length;
   const unknownHardDeletion = (rows: ProtectionRow[]) => rows.filter((r) => r.hardDeletion.state === "unknown").length;
 
@@ -103,13 +110,14 @@ export function protectionTasks(p: T0Protection): ProtectionTaskList {
       of: t0.length,
       rowIds: ids(hardDeletionT0),
       copyBlocks: copyBlocks(hardDeletionT0),
+      roleAssignable: hardDeletionT0.filter((r) => r.kind === "group" && r.roleAssignment?.state === "yes").length,
     },
     {
       id: "hardDeletionT1",
       count: hardDeletionT1.length,
-      unknown: unknownHardDeletion(t1Accounts),
-      complete: accountsComplete,
-      of: t1Accounts.length,
+      unknown: unknownHardDeletion(t1),
+      complete: t1Complete,
+      of: t1.length,
       rowIds: ids(hardDeletionT1),
       copyBlocks: copyBlocks(hardDeletionT1),
     },

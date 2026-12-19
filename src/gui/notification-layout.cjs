@@ -768,6 +768,42 @@ const STANDARD_CONTENT = {
     },
   },
 
+  // ── Hard Deletion Protection (scheduled automation) ──────────
+  // Sent to the job's fixed recipients only when a Live run protected at
+  // least one object or failed (spec hard-deletion-protection-job, decision
+  // 19). Counts per object type only, never a name: the list of T0 objects
+  // is the map of weak spots the drift report keeps out of mailboxes too.
+  // The names stay in the run history, which the button opens.
+  "hard-deletion-protection": {
+    badge: { severity: "info", label: "Hard Deletion Protection" },
+    title: "The Hard Deletion Protection job has a new result",
+    category: "IDemFlow Hard Deletion Protection",
+    greeting: "Hello,",
+    summary:
+      "The scheduled Hard Deletion Protection job ran against <b>{{tenantLabel}}</b>. It sets Hard Deletion Protection on the T0 and T1 objects T0 Protection lists, which blocks their permanent deletion for seven days after a soft delete.",
+    facts: [
+      { label: "Tenant", value: "{{tenantLabel}}" },
+      { label: "Result", value: "{{hdpHeadline}}" },
+    ],
+    // Counts per object type, built per run (buildHdpVariables).
+    detailsHtml: "{{hdpCountsBlock}}",
+    keyMessage: null,
+    action: {
+      heading: "What you need to do",
+      body:
+        "If the run stopped or a write failed, open the job's run history in IDemFlow: it names each object and the reason. Role-assignable groups are left out: protect them in the Microsoft Entra admin center.",
+      cta: {
+        label: "Open the run history",
+        // Built from the "IDemFlow URL" setting; dropped while it is empty.
+        href: "{{jobHistoryUrl}}",
+      },
+    },
+    context: {
+      text: "You receive this mail only when a run protected an object or failed. It names no objects on purpose; the details stay in IDemFlow.",
+      learnMoreUrl: null,
+    },
+  },
+
   // ── Permission Watch (scheduled automation) ──────────────────
   // Sent to a watch's fixed recipients when a watched API permission or
   // Entra role has a new holder — and once when the watch starts, starts

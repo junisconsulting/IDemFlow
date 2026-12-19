@@ -29,6 +29,7 @@ import { WatchRightsField } from "@/components/permission-check/WatchRightsField
 import { parseWatchSelection, serializeWatchSelection } from "@/lib/access/permissionWatch";
 import { useAutomations } from "@/hooks/useAutomations";
 import { useSettings } from "@/contexts/SettingsContext";
+import { HDP_ROLE_ASSIGNABLE_NOTE, HDP_TEMPLATE_ID, hdpFormHolds } from "@/lib/automations/hardDeletionJob";
 import { isAzureDevOpsProjectWiki, isOtherProvidersParameter, repositoryTargetHint } from "@/lib/automations/tenantDocTarget";
 import { TIER_BADGE, TIER_LABEL_SHORT } from "@/lib/tiers";
 import {
@@ -190,6 +191,9 @@ export function TemplateDeployPage() {
   const missingRights = template.parameters.some(
     (p) => p.type === "rights-picker" && parseWatchSelection(params[p.key]).length === 0,
   );
+  // Hard Deletion Protection: a tier to save, T0 for groups (spec hard-deletion-protection-job, decisions 3, 5).
+  const hdpHolds = template.id === HDP_TEMPLATE_ID ? hdpFormHolds(params) : null;
+  const deployHold = missingRights ? "Add at least one right to watch before deploying." : (hdpHolds?.save ?? null);
 
   async function handleDeploy() {
     if (!template) return;
@@ -274,6 +278,7 @@ export function TemplateDeployPage() {
             // Only the chosen illustration provider's fields (Anthropic key spec 4).
             if (template.id === "tenant-documentation" && isOtherProvidersParameter(p.key, params)) return null;
             const isUserPicker = p.type === "user-picker";
+            const groupsHold = p.key === "groups" ? (hdpHolds?.groups ?? null) : null;
             const targetHint =
               template.id === "tenant-documentation" && p.key === "repositoryUrl"
                 ? repositoryTargetHint(String(params[p.key] ?? ""), githubAppConfigured)
@@ -282,9 +287,11 @@ export function TemplateDeployPage() {
               <div key={p.key} className="grid gap-2">
                 {p.type === "boolean" ? (
                   <div className="flex items-center gap-2">
+                    {/* A disabled box shows unchecked: the run protects no groups then, whatever is stored. */}
                     <Checkbox
                       id={`param-${p.key}`}
-                      checked={params[p.key] === true}
+                      checked={!groupsHold && params[p.key] === true}
+                      disabled={groupsHold !== null}
                       onCheckedChange={(checked) =>
                         updateParam(p.key, checked === true)
                       }
@@ -359,6 +366,8 @@ export function TemplateDeployPage() {
                   </>
                 )}
                 {targetHint && <p className="text-xs text-muted-foreground">{targetHint}</p>}
+                {groupsHold && <p className="text-xs text-muted-foreground">{groupsHold}</p>}
+                {hdpHolds && p.key === "groups" && <p className="text-xs text-muted-foreground">{HDP_ROLE_ASSIGNABLE_NOTE}</p>}
                 <p className="text-xs text-muted-foreground">{p.description}</p>
               </div>
             );
@@ -421,6 +430,10 @@ export function TemplateDeployPage() {
                 </SelectItem>
               </SelectContent>
             </Select>
+            {/* A tenant-changing template that names its own effect says it, not the generic wording (decision 32). */}
+            {!template.readOnly && template.liveEffect && (
+              <p className="text-xs text-muted-foreground">In Live mode: {template.liveEffect}</p>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -466,13 +479,11 @@ export function TemplateDeployPage() {
 
       {/* ── Deploy Button ──────────────────────────────────────── */}
       <div className="flex items-center justify-end gap-3">
-        {missingRights && (
-          <p className="text-sm text-muted-foreground">Add at least one right to watch before deploying.</p>
-        )}
+        {deployHold && <p className="text-sm text-muted-foreground">{deployHold}</p>}
         <Button variant="outline" asChild>
           <Link to="/automations">Cancel</Link>
         </Button>
-        <Button onClick={handleDeploy} disabled={isSubmitting || missingRights}>
+        <Button onClick={handleDeploy} disabled={isSubmitting || deployHold !== null}>
           {isSubmitting ? (
             <Loader2 className="mr-1 h-4 w-4 animate-spin" />
           ) : (

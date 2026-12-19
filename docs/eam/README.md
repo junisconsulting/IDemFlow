@@ -175,7 +175,7 @@ restorable with its id and relationships.
 
 - **Set it on every T0 object:** T0 admin accounts including break-glass accounts, the
   groups above, and the applications and service principals that hold T0 permissions.
-  For T1 admin accounts it is recommended, not required.
+  For T1 admin accounts and the apps holding T1 rights it is recommended, not required.
 - **It is not a change guard.** It does not stop changes or soft deletion; it only keeps
   the soft-deleted object restorable for those seven days.
 - **It cannot be undone.** Once set, the protection stays on the object, also after a
@@ -184,6 +184,13 @@ restorable with its id and relationships.
   protection*, up to 20 objects of one type per operation, with the Microsoft Entra Backup
   Administrator role. It supports users, cloud-only groups, applications and service
   principals; users synchronised from on-premises are not supported.
+- **Or let IDemFlow's scheduled job set it:** *Hard Deletion Protection for T0/T1 Objects*
+  sets it on every run on the T0 and T1 objects T0 Protection lists, with the application
+  permission `HardDeletionSetting.ReadWrite.Enable` and no directory role
+  ([Scheduled jobs](../features/scheduled-jobs.md#hard-deletion-protection-for-t0t1-objects)).
+  It leaves role-assignable groups out: app-only, setting the protection on one needs
+  Privileged Role Administrator (verified live 2026-12-19), so protect those in the admin
+  center.
 
 ### Protected action on permanent deletion
 

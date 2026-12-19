@@ -820,6 +820,64 @@ const TEMPLATES = {
     ],
   },
 
+  // ── Hard Deletion Protection for T0/T1 Objects ─────────────
+  // Sets Hard Deletion Protection on the T0 and T1 objects T0 Protection
+  // lists and nothing else (ADR 0031, spec hard-deletion-protection-job):
+  // never the protection group, never isAssignableToRole. The reads and the
+  // selection run in the read-only bundle; the one write, a PATCH per object,
+  // runs in the engine behind Live (runHardDeletionProtection). Backend
+  // identity only: the write must not depend on who clicked Run Now.
+  "hard-deletion-protection": {
+    id: "hard-deletion-protection",
+    name: "Hard Deletion Protection for T0/T1 Objects",
+    tier: "t0",
+    resourceTypeId: "tenant-configuration",
+    operationalCategory: "compliance",
+    requiresBackendIdentity: true,
+    liveEffect: "Sets Hard Deletion Protection on the selected objects. It cannot be undone.",
+    defaultSchedule: { frequency: "daily", timeUtc: 3 },
+    // T0 Protection's app-only reads (directory, CA policies, role assignments
+    // and PIM eligibility, custom roles and their consent policies) plus the
+    // write, which can only switch the protection on (spec decision 34).
+    requiredPermissions: [
+      "Directory.Read.All",
+      "Policy.Read.All",
+      "RoleManagement.Read.Directory",
+      "PrivilegedEligibilitySchedule.Read.AzureADGroup",
+      "Policy.Read.PermissionGrant",
+      "HardDeletionSetting.ReadWrite.Enable",
+    ],
+    parameters: [
+      { key: "includeT0", label: "T0 objects", description: "Protect the T0 objects T0 Protection lists.", type: "boolean", defaultValue: true },
+      {
+        key: "includeT1",
+        label: "T1 objects",
+        description: "Protect the T1 admin accounts and T1 apps T0 Protection lists.",
+        type: "boolean",
+        defaultValue: true,
+      },
+      { key: "users", label: "Users", description: "Admin accounts.", type: "boolean", defaultValue: true },
+      { key: "groups", label: "Groups", description: "Groups that hold T0 rights.", type: "boolean", defaultValue: true },
+      { key: "applications", label: "App registrations", description: "App registrations in this tenant.", type: "boolean", defaultValue: true },
+      { key: "servicePrincipals", label: "Service principals", description: "Enterprise applications.", type: "boolean", defaultValue: true },
+      {
+        key: "recipients",
+        label: "Recipients",
+        description:
+          "Who is told, with counts per object type, when a Live run protected an object or failed. Use a team mailbox or the admins' office addresses — dedicated admin accounts have no mailbox.",
+        type: "user-picker",
+        defaultValue: "",
+      },
+    ],
+    steps: [
+      {
+        type: "action",
+        actionId: "hard-deletion-protection",
+        templateKey: "hard-deletion-protection",
+      },
+    ],
+  },
+
   // ── App Owner Attestation ──────────────────────────────────
   // Asks the owners of every app registration, every few months, whether
   // their apps are still needed. Each owner gets one mail listing all the

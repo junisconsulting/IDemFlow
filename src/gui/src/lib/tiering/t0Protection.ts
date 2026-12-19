@@ -13,7 +13,7 @@
  */
 
 import { parseGroupName } from "@/lib/naming";
-import { parseAzureScope } from "@/lib/graph/arm";
+import { parseAzureScope } from "@/lib/graph/armScope";
 import { highestTier, TIER_LABEL_SHORT, type Tier } from "@/lib/tiers";
 import {
   MICROSOFT_GRAPH_APP_ID,
@@ -125,11 +125,13 @@ export interface GraphPermissionGrant {
   principalDisplayName?: string | null;
 }
 
-/** (e): a service principal holding T0 Microsoft Graph application permissions. */
-export interface T0ServicePrincipal {
+/** (e): a service principal holding T0 or T1 Microsoft Graph application permissions (spec hard-deletion-protection-job, decision 35). */
+export interface GraphPermissionHolder {
   id: string;
   displayName: string;
-  /** Names of its T0 Graph application permissions. */
+  /** T0 when it holds any T0 permission, else T1. */
+  tier: "t0" | "t1";
+  /** Names of its Graph application permissions of that tier. */
   permissions: string[];
 }
 
@@ -168,18 +170,20 @@ export interface DirectoryFacts {
   ownedObjects: Read<GroupsByUser>;
   /** Administrative unit id → display name, for role scopes. */
   scopeNames: ReadonlyMap<string, string>;
-  graphPermissions: Read<T0ServicePrincipal[]>;
+  graphPermissions: Read<GraphPermissionHolder[]>;
   /**
    * Decisions 26 e, 91, 96: the app registration here of every listed service principal (T0 Graph
    * permissions, directory roles held directly or through a role-holding group), by its id.
    */
   servicePrincipalApps: Read<ReadonlyMap<string, AppRegistration>>;
+  /** Whether Microsoft owns each of those service principals (spec hard-deletion-protection-job, decision 36); one whose read failed is absent, all when the whole read failed. */
+  microsoftServicePrincipals: ReadonlyMap<string, boolean>;
   /** The owners of every listed service principal and of its app registration here, by object id. */
   appOwners: Read<OwnersByObject>;
   /** Ids with Hard Deletion Protection, per kind. */
   hdp: Record<HdpKind, Read<ReadonlySet<string>>>;
-  /** The users of `memberOf` who are synced from on-premises (decision 74). */
-  syncedRoleUsers: Read<ReadonlySet<string>>;
+  /** Whether each user of `memberOf` is synced from on-premises (decision 74); a user whose read failed is absent. */
+  roleUserSync: Read<ReadonlyMap<string, boolean>>;
 }
 
 /** All facts; the two Azure ones are undefined while Azure Resource Graph is still being read. */
@@ -212,7 +216,7 @@ export interface ProtectionRow {
   displayName: string | null;
   /** UPN of an account. */
   subtitle?: string;
-  /** T1 only for admin accounts (decision 26 d). */
+  /** T1 only for admin accounts (decision 26 d) and apps (spec hard-deletion-protection-job, decision 35). */
   tier: Extract<Tier, "t0" | "t1">;
   /** Decision 52: why the object is in the list, one line per reason. */
   listedBecause: string[];
@@ -221,6 +225,12 @@ export interface ProtectionRow {
   hardDeletion: Check;
   /** Groups only: dynamic membership, so it can never become role-assignable (decision 62). */
   dynamic?: boolean;
+  /**
+   * What the run could not read about the object, in plain words: an account's sync state, or whether
+   * Microsoft owns a service principal. The page judges the object like any other; the Hard Deletion
+   * Protection job skips it (spec hard-deletion-protection-job, decisions 27, 38).
+   */
+  readUnknown?: string;
 }
 
 /** A source that could not be read in full (decision 33), or is still being read. */
@@ -235,6 +245,8 @@ export interface SourceNote {
    * "unread" lists no account at all, "partial" may leave some out. Absent: no account is missing.
    */
   accounts?: "unread" | "partial";
+  /** The gap may leave application or service principal rows out (the T1 Hard Deletion Protection task counts them). */
+  apps?: true;
 }
 
 export interface T0Protection {
@@ -277,22 +289,26 @@ export function azureCountedRows(rows: readonly AzureRoleRow[]): (AzureRoleRow &
 }
 
 /**
- * Decision 26 e: the service principals holding T0 Microsoft Graph application permissions,
- * with those permissions' names. Matched by appRole id on Microsoft Graph (decision 5).
+ * Decision 26 e: the service principals holding T0 or T1 Microsoft Graph application permissions,
+ * with those permissions' names (spec hard-deletion-protection-job, decision 35). Matched by appRole
+ * id on Microsoft Graph (decision 5). A holder of any T0 permission is T0 and lists its T0 ones only.
  */
-export function t0GraphPermissionHolders(
-  grants: readonly GraphPermissionGrant[],
-): Map<string, { displayName: string; permissions: string[] }> {
-  const holders = new Map<string, { displayName: string; permissions: string[] }>();
+export function graphPermissionHolders(grants: readonly GraphPermissionGrant[]): GraphPermissionHolder[] {
+  const holders = new Map<string, { displayName: string; t0: string[]; t1: string[] }>();
   for (const g of grants) {
     if (g.principalType !== "ServicePrincipal") continue;
     const permission = { id: g.appRoleId };
-    if (applicationPermissionTier(MICROSOFT_GRAPH_APP_ID, permission) !== "t0") continue;
-    const holder = holders.get(g.principalId) ?? { displayName: g.principalDisplayName || g.principalId, permissions: [] };
-    holder.permissions.push(applicationPermissionEntry(MICROSOFT_GRAPH_APP_ID, permission)?.name ?? g.appRoleId);
+    const tier = applicationPermissionTier(MICROSOFT_GRAPH_APP_ID, permission);
+    if (tier !== "t0" && tier !== "t1") continue;
+    const holder = holders.get(g.principalId) ?? { displayName: g.principalDisplayName || g.principalId, t0: [], t1: [] };
+    holder[tier].push(applicationPermissionEntry(MICROSOFT_GRAPH_APP_ID, permission)?.name ?? g.appRoleId);
     holders.set(g.principalId, holder);
   }
-  return holders;
+  return [...holders].map(([id, h]) =>
+    h.t0.length > 0
+      ? { id, displayName: h.displayName, tier: "t0", permissions: h.t0 }
+      : { id, displayName: h.displayName, tier: "t1", permissions: h.t1 },
+  );
 }
 
 // ── The rows ────────────────────────────────────────────────────────────
@@ -415,14 +431,19 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
   };
   let activeOnly = false;
   // Synced users (decision 74): read per listed user, since `$expand=principal` does not
-  // project the sync state; the members and owners reads add theirs below.
-  const syncedUsers = new Set<string>(facts.syncedRoleUsers.ok ? facts.syncedRoleUsers.value : []);
-  // (e) Service principals, one row each whatever the reasons: T0 Graph application permissions,
-  // and T0 directory roles held directly or as a member or owner of a role-assignable group (decisions 91, 96).
-  const servicePrincipals = new Map<string, { displayName: string; because: string[] }>();
-  const addServicePrincipal = (id: string, displayName: string, because: string) => {
-    const sp = servicePrincipals.get(id) ?? { displayName, because: [] };
+  // project the sync state; the members and owners reads add theirs below. `syncKnown`: the
+  // accounts whose sync state any read answered (spec hard-deletion-protection-job, decision 27).
+  const roleUserSync = facts.roleUserSync.ok ? [...facts.roleUserSync.value] : [];
+  const syncedUsers = new Set(roleUserSync.filter(([, synced]) => synced).map(([id]) => id));
+  const syncKnown = new Set(roleUserSync.map(([id]) => id));
+  // (e) Service principals, one row each whatever the reasons: T0 and T1 Graph application permissions,
+  // and T0 and T1 directory roles held directly or as a member or owner of a role-holding group
+  // (decisions 91, 96; spec hard-deletion-protection-job, decision 35). T0 when any reason is T0.
+  const servicePrincipals = new Map<string, { displayName: string; because: string[]; tiers: Tier[] }>();
+  const addServicePrincipal = (id: string, displayName: string, because: string, tier: "t0" | "t1") => {
+    const sp = servicePrincipals.get(id) ?? { displayName, because: [], tiers: [] };
     sp.because.push(because);
+    sp.tiers.push(tier);
     servicePrincipals.set(id, sp);
   };
 
@@ -489,7 +510,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
         holder.tiers.push(tier);
         holder.roles.push(role);
         holders.set(g.principalId, holder);
-      } else if (isServicePrincipal(p) && tier === "t0") addServicePrincipal(p.id, p.displayName || p.id, role);
+      } else if (isServicePrincipal(p)) addServicePrincipal(p.id, p.displayName || p.id, role, tier);
     };
     for (const g of facts.activeRoles.value) take(g, "active");
     if (facts.eligibleRoles.ok) for (const g of facts.eligibleRoles.value) take(g, "eligible");
@@ -497,7 +518,7 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
     else accountNote("Eligible role assignments", facts.eligibleRoles.reason);
 
     for (const [groupId, holder] of holders) {
-      const tier = highestTier(holder.tiers) ?? "t1";
+      const tier = highestTier(holder.tiers) === "t0" ? "t0" : "t1";
       const via = (relation: string) => `Through ${holder.name} (${relation}): ${holder.roles.join("; ")}`;
       for (const [read, relation] of [[facts.members, "member"], [facts.owners, "owner"]] as const) {
         if (!read.ok) continue; // one note for the whole read, below
@@ -505,10 +526,11 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
         if (!Array.isArray(users)) accountNote(`The ${relation}s of ${holder.name}`, users ?? "Not read.");
         else
           for (const u of users) {
-            if (isServicePrincipal(u) && tier === "t0") addServicePrincipal(u.id, u.displayName || u.id, via(relation));
+            if (isServicePrincipal(u)) addServicePrincipal(u.id, u.displayName || u.id, via(relation), tier);
             if (!isUser(u)) continue;
             addAccount(u, tier, via(relation));
             if (u.onPremisesSyncEnabled === true) syncedUsers.add(u.id);
+            if (u.onPremisesSyncEnabled !== undefined) syncKnown.add(u.id);
           }
       }
       if (facts.groupEligibility.ok) {
@@ -566,33 +588,37 @@ export function buildT0Protection(facts: T0ProtectionFacts, naming: NamingInput)
     return gap ?? false;
   };
 
-  // (e) Applications and service principals holding T0 Graph application permissions; the ones
-  // holding T0 directory roles were added under (d).
-  if (!facts.graphPermissions.ok) note("Applications with T0 Graph permissions", facts.graphPermissions.reason);
+  // (e) Applications and service principals holding T0 or T1 Graph application permissions; the
+  // ones holding T0 or T1 directory roles were added under (d).
+  if (!facts.graphPermissions.ok)
+    notes.push({ label: "Applications with T0 or T1 Graph permissions", reason: facts.graphPermissions.reason, apps: true });
   else
     for (const sp of facts.graphPermissions.value)
-      for (const p of sp.permissions) addServicePrincipal(sp.id, sp.displayName, `T0 Graph permission ${p}`);
+      for (const p of sp.permissions) addServicePrincipal(sp.id, sp.displayName, `${TIER_LABEL_SHORT[sp.tier]} Graph permission ${p}`, sp.tier);
 
   const apps: ProtectionRow[] = [];
   const listedApps: ListedApp[] = [];
   const registrations = facts.servicePrincipalApps;
   for (const [id, sp] of servicePrincipals) {
-    apps.push(appRow("servicePrincipal", id, sp.displayName, sp.because, facts));
+    const tier = sp.tiers.includes("t0") ? "t0" : "t1";
+    apps.push(appRow("servicePrincipal", id, sp.displayName, sp.because, tier, facts));
     // Null is "no app registration here", so a missing entry must not read as it.
     const application: AppRegistration = !registrations.ok
       ? { unreadable: registrations.reason }
       : registrations.value.has(id)
         ? (registrations.value.get(id) ?? null)
         : { unreadable: "Not read." };
-    listedApps.push({ id, displayName: sp.displayName, because: sp.because, application });
-    if (application && "unreadable" in application) note(`The app registration of ${sp.displayName}`, application.unreadable);
+    // Owners are read for T0 apps only, so only they are judged for the takeover preconditions (ADR 0012).
+    if (tier === "t0") listedApps.push({ id, displayName: sp.displayName, because: sp.because, application });
+    if (application && "unreadable" in application)
+      notes.push({ label: `The app registration of ${sp.displayName}`, reason: application.unreadable, apps: true });
     else if (application)
-      apps.push(appRow("application", application.id, application.displayName, sp.because.map((b) => `Its service principal: ${b}`), facts));
+      apps.push(appRow("application", application.id, application.displayName, sp.because.map((b) => `Its service principal: ${b}`), tier, facts));
   }
 
   const rows: ProtectionRow[] = [
     ...[...groups.values()].map(({ lookup, because }) => groupRow(lookup, because, facts)),
-    ...[...accounts.values()].map((a) => accountRow(a, facts, membership(a.principal.id), syncedUsers)),
+    ...[...accounts.values()].map((a) => accountRow(a, facts, membership(a.principal.id), syncedUsers, syncKnown)),
     ...apps,
   ];
   rows.sort(
@@ -665,6 +691,7 @@ function accountRow(
   facts: DirectoryFacts,
   membership: boolean | string,
   syncedUsers: ReadonlySet<string>,
+  syncKnown: ReadonlySet<string>,
 ): ProtectionRow {
   const { principal } = account;
   const tier = highestTier(account.tiers) === "t0" ? "t0" : "t1";
@@ -681,26 +708,37 @@ function accountRow(
     listedBecause: account.because,
     roleAssignment,
     hardDeletion: hd,
+    ...(syncKnown.has(principal.id) ? {} : { readUnknown: "Its sync state could not be read." }),
   };
 }
 
-/** An application or service principal row: Hard Deletion Protection only (decision 27). */
+/** Spec hard-deletion-protection-job, decision 36: Microsoft's own service principal, protected by Microsoft's own lifecycle. */
+const MICROSOFT_APP: Check = { state: "notApplicable", reason: "Microsoft's own app" };
+
+/**
+ * An application or service principal row: Hard Deletion Protection only (decision 27), required for
+ * T0 and a hint for T1 (spec hard-deletion-protection-job, decision 35); not applicable to a service
+ * principal owned by Microsoft (decision 36); one whose ownership was not read is marked for the job (decision 38).
+ */
 function appRow(
   kind: "application" | "servicePrincipal",
   id: string,
   displayName: string,
   listedBecause: string[],
+  tier: "t0" | "t1",
   facts: DirectoryFacts,
 ): ProtectionRow {
-  const hd = hardDeletion(facts, kind === "application" ? "applications" : "servicePrincipals", id);
+  const microsoft = kind === "servicePrincipal" ? facts.microsoftServicePrincipals.get(id) : false;
+  const hd = microsoft ? MICROSOFT_APP : hardDeletion(facts, kind === "application" ? "applications" : "servicePrincipals", id);
   return {
     kind,
     id,
     displayName,
-    tier: "t0",
+    tier,
     listedBecause,
     roleAssignment: null,
     hardDeletion: hd,
+    ...(microsoft === undefined ? { readUnknown: "Whether Microsoft owns it could not be read." } : {}),
   };
 }
 

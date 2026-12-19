@@ -419,6 +419,21 @@ const VARIABLE_REGISTRY = {
       "The last run of the Tenant Documentation job failed, so the repository still holds the documentation of the last successful run. You get one more mail when a run succeeds again.",
     description: "What happened, in one or two sentences, for the event of the Tenant Documentation mail. Fixed text, no detail",
   },
+  // ── Hard Deletion Protection ───────────────────────────────
+  hdpHeadline: {
+    sample: "4 objects protected · 1 failure",
+    description: "Result of the Hard Deletion Protection run in one line: how many objects were protected and how many writes failed. Plain text, also used in the subject",
+  },
+  hdpCountsBlock: {
+    sample:
+      '<table style="border-collapse:collapse;font-size:13px;"><tr><th style="text-align:left;padding-right:12px;">Object type</th><th style="padding-right:12px;">Protected</th><th>Failed</th></tr><tr><td>Users</td><td>3</td><td>0</td></tr><tr><td>Service principals</td><td>1</td><td>1</td></tr></table>',
+    description: "Protected and failed objects per object type, pre-rendered as a table. Counts only, never object names",
+  },
+  jobHistoryUrl: {
+    sample: "https://idemflow.contoso.com/automations/auto-1760000000000?tab=history",
+    description:
+      "The job's run history in IDemFlow, built from Settings → Notifications & Communication → Content → IDemFlow URL. Left empty there, the button is dropped",
+  },
   // ── Permission Watch ───────────────────────────────────────
   watchName: { sample: "Graph T0 → Security Team", description: "Name of the Permission Watch automation that sent the mail" },
   watchHeadline: {
@@ -680,6 +695,16 @@ const DEFAULT_TEMPLATES = {
     subject: "[Tenant documentation] {{docsStatusTitle}}",
     content: STANDARD_CONTENT["tenant-documentation-status"],
     body: renderStandardLayout(STANDARD_CONTENT["tenant-documentation-status"]),
+  },
+  "hard-deletion-protection": {
+    key: "hard-deletion-protection",
+    name: "Hard Deletion Protection",
+    category: "Privileged Access",
+    description:
+      "Sent by the 'Hard Deletion Protection for T0/T1 Objects' job to its fixed recipients only when a Live run protected at least one object or failed. Counts per object type only — no object names, which stay in the job's run history. Its button opens that history and comes from Settings → Notifications & Communication → Content → IDemFlow URL; without it the mail has no button.",
+    subject: "[Hard Deletion Protection] {{hdpHeadline}}",
+    content: STANDARD_CONTENT["hard-deletion-protection"],
+    body: renderStandardLayout(STANDARD_CONTENT["hard-deletion-protection"]),
   },
   "app-attestation-start": {
     key: "app-attestation-start",

@@ -6,7 +6,7 @@ import {
   azureCountedRows,
   buildT0Protection,
   protectionKpis,
-  t0GraphPermissionHolders,
+  graphPermissionHolders,
   type DirectoryPrincipal,
   type GroupRef,
   type NamingInput,
@@ -16,6 +16,7 @@ import {
   type T0ProtectionFacts,
 } from "@/lib/tiering/t0Protection";
 import type { CustomRoleVerdict } from "@/lib/tiering/customRoleTier";
+import { selectHdpTargets } from "@/lib/tiering/hdpSelection";
 import type { CaPolicy } from "@/types/conditionalAccess";
 
 // Real ids from the repository's tier data (src/data/tiering).
@@ -31,6 +32,8 @@ const AZ_L0 = "8e3af657-a8ff-443c-a75c-2fe8c4bcb635";
 const AZ_L2 = "acdd72a7-3385-48ef-bd42-f606fba81ae7";
 /** RoleManagement.ReadWrite.Directory, T0. */
 const GRAPH_T0 = "9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8";
+/** Mail.Read, T1. */
+const GRAPH_T1 = "810c84a8-4a9e-49e6-bf7d-12d183f40d01";
 /** User.Read.All, T2. */
 const GRAPH_T2 = "df021288-bdef-4463-88db-98f22de89214";
 
@@ -83,9 +86,10 @@ function facts(over: Partial<T0ProtectionFacts> = {}): T0ProtectionFacts {
     scopeNames: new Map(),
     graphPermissions: ok([]),
     servicePrincipalApps: ok(new Map()),
+    microsoftServicePrincipals: new Map(),
     appOwners: ok(new Map()),
     hdp: { users: ok(new Set()), groups: ok(new Set()), applications: ok(new Set()), servicePrincipals: ok(new Set()) },
-    syncedRoleUsers: ok(new Set()),
+    roleUserSync: ok(new Map()),
     azure: ok([]),
     azurePreconditions: ok({ reaching: [], others: [] }),
     ...over,
@@ -441,22 +445,27 @@ describe("(d) admin accounts", () => {
 });
 
 describe("(e) applications and service principals", () => {
-  it("selects T0 Graph application permissions by appRole id, service principals only", () => {
-    const holders = t0GraphPermissionHolders([
+  it("selects T0 and T1 Graph application permissions by appRole id, service principals only; a T0 one makes the holder T0", () => {
+    const holders = graphPermissionHolders([
       { principalId: "sp1", appRoleId: GRAPH_T0, principalType: "ServicePrincipal", principalDisplayName: "Sync" },
+      { principalId: "sp1", appRoleId: GRAPH_T1, principalType: "ServicePrincipal", principalDisplayName: "Sync" },
       { principalId: "sp2", appRoleId: GRAPH_T2, principalType: "ServicePrincipal" },
+      { principalId: "sp3", appRoleId: GRAPH_T1, principalType: "ServicePrincipal", principalDisplayName: "Mail" },
       { principalId: "u1", appRoleId: GRAPH_T0, principalType: "User" },
     ]);
-    expect([...holders]).toEqual([["sp1", { displayName: "Sync", permissions: ["RoleManagement.ReadWrite.Directory"] }]]);
+    expect(holders).toEqual([
+      { id: "sp1", displayName: "Sync", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] },
+      { id: "sp3", displayName: "Mail", tier: "t1", permissions: ["Mail.Read"] },
+    ]);
     expect(MICROSOFT_GRAPH_APP_ID).toBe("00000003-0000-0000-c000-000000000000");
   });
 
   it("shows only Hard Deletion Protection, for the service principal and its app registration", () => {
     const result = build({
       graphPermissions: ok([
-        { id: "sp1", displayName: "Sync", permissions: ["RoleManagement.ReadWrite.Directory"] },
-        { id: "sp2", displayName: "Vendor", permissions: ["RoleManagement.ReadWrite.Directory"] },
-        { id: "sp3", displayName: "Broken", permissions: ["RoleManagement.ReadWrite.Directory"] },
+        { id: "sp1", displayName: "Sync", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] },
+        { id: "sp2", displayName: "Vendor", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] },
+        { id: "sp3", displayName: "Broken", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] },
       ]),
       servicePrincipalApps: ok(
         new Map<string, AppRegistration>([
@@ -470,12 +479,45 @@ describe("(e) applications and service principals", () => {
     expect(row(result.rows, "sp1")).toMatchObject({ kind: "servicePrincipal", roleAssignment: null, hardDeletion: { state: "yes" } });
     expect(row(result.rows, "app1")).toMatchObject({ kind: "application", roleAssignment: null, hardDeletion: { state: "no" } });
     expect(result.rows.filter((r) => r.kind === "application")).toHaveLength(1);
-    expect(result.notes).toEqual([{ label: "The app registration of Broken", reason: "500" }]);
+    expect(result.notes).toEqual([{ label: "The app registration of Broken", reason: "500", apps: true }]);
+  });
+
+  it("lists a T1 Graph permission holder and its app registration as T1, and leaves its owners out of the preconditions (decision 35)", () => {
+    const result = build({
+      graphPermissions: ok([{ id: "mail", displayName: "Mailer", tier: "t1", permissions: ["Mail.Read"] }]),
+      servicePrincipalApps: ok(new Map([["mail", { id: "mail-app", displayName: "Mailer" }]])),
+      appOwners: ok(new Map()),
+    });
+    expect(row(result.rows, "mail")).toMatchObject({ kind: "servicePrincipal", tier: "t1", listedBecause: ["T1 Graph permission Mail.Read"], hardDeletion: { state: "no" } });
+    expect(row(result.rows, "mail-app")).toMatchObject({ kind: "application", tier: "t1", listedBecause: ["Its service principal: T1 Graph permission Mail.Read"] });
+    // Owners are read for T0 apps only: a T1 app is no "owners not read" finding.
+    expect(result.preconditions.findings).toEqual([]);
+  });
+
+  it("shows Hard Deletion Protection on a Microsoft-owned service principal as not applicable (decision 36)", () => {
+    const { rows } = build({
+      graphPermissions: ok([{ id: "ms", displayName: "Microsoft app", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
+      servicePrincipalApps: ok(new Map([["ms", null]])),
+      microsoftServicePrincipals: new Map([["ms", true]]),
+    });
+    expect(row(rows, "ms")).toMatchObject({ hardDeletion: { state: "notApplicable", reason: "Microsoft's own app" } });
+  });
+
+  it("judges a service principal whose ownership was not read like any other, and the job skips it (decision 38)", () => {
+    const result = build({
+      graphPermissions: ok([{ id: "unread", displayName: "Unread app", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
+      servicePrincipalApps: ok(new Map([["unread", null]])),
+    });
+    expect(row(result.rows, "unread")).toMatchObject({ hardDeletion: { state: "no" }, readUnknown: "Whether Microsoft owns it could not be read." });
+    const all = { tiers: { t0: true, t1: true }, kinds: { user: true, group: true, application: true, servicePrincipal: true } };
+    const selection = selectHdpTargets(result, all);
+    expect(selection.toProtect).toEqual([]);
+    expect(selection.skipped).toMatchObject([{ id: "unread", reason: "unreadable", detail: "Whether Microsoft owns it could not be read." }]);
   });
 });
 
 describe("(e) service principals holding a T0 directory role (decision 91)", () => {
-  it("lists one held directly or through a role-assignable group, Hard Deletion Protection only; not one with a T1 role", () => {
+  it("lists one held directly or through a role-holding group, Hard Deletion Protection only; one with a T1 role as T1 (decision 35)", () => {
     const result = build({
       activeRoles: ok([grant(servicePrincipal("direct"), T0_ROLE), grant(servicePrincipal("t1sp"), T1_ROLE), grant(group("rg"), T0_ROLE), grant(group("t1g"), T1_ROLE)]),
       eligibleRoles: ok([grant(servicePrincipal("elig"), T0_ROLE)]),
@@ -496,8 +538,8 @@ describe("(e) service principals holding a T0 directory role (decision 91)", () 
       listedBecause: ["Through rg (member): T0 role Global Administrator (active)"],
       roleAssignment: null,
     });
-    expect(row(result.rows, "t1sp")).toBeUndefined();
-    expect(row(result.rows, "viat1")).toBeUndefined();
+    expect(row(result.rows, "t1sp")).toMatchObject({ kind: "servicePrincipal", tier: "t1", listedBecause: ["T1 role Helpdesk Administrator (active)"] });
+    expect(row(result.rows, "viat1")).toMatchObject({ tier: "t1", listedBecause: ["Through t1g (member): T1 role Helpdesk Administrator (active)"] });
   });
 
   it("lists one holding a T0 custom role, directly or through a group (ADR 0025)", () => {
@@ -518,7 +560,7 @@ describe("(e) service principals holding a T0 directory role (decision 91)", () 
       activeRoles: ok([grant(group("rg"), T0_ROLE)]),
       members: ok(new Map([["rg", []]])),
       owners: ok(new Map([["rg", [servicePrincipal("owner")]]])),
-      graphPermissions: ok([{ id: "owner", displayName: "owner", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
+      graphPermissions: ok([{ id: "owner", displayName: "owner", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
       servicePrincipalApps: ok(new Map([["owner", null]])),
     });
     expect(result.rows.filter((r) => r.id === "owner")).toHaveLength(1);
@@ -533,7 +575,7 @@ describe("(e) service principals holding a T0 directory role (decision 91)", () 
   it("merges it with its (e) row and lists its app registration once", () => {
     const result = build({
       activeRoles: ok([grant(servicePrincipal("sp1"), T0_ROLE)]),
-      graphPermissions: ok([{ id: "sp1", displayName: "sp1", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
+      graphPermissions: ok([{ id: "sp1", displayName: "sp1", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
       servicePrincipalApps: ok(new Map([["sp1", { id: "app1", displayName: "Sync" }]])),
     });
     expect(result.rows.filter((r) => r.id === "sp1")).toHaveLength(1);
@@ -559,7 +601,7 @@ describe("(e) service principals holding a T0 directory role (decision 91)", () 
     });
     expect(row(result.rows, "app-own")).toMatchObject({ kind: "application", listedBecause: ["Its service principal: T0 role Global Administrator (active)"] });
     expect(result.rows.filter((r) => r.kind === "application")).toHaveLength(1);
-    expect(result.notes).toEqual([{ label: "The app registration of broken", reason: "500" }]);
+    expect(result.notes).toEqual([{ label: "The app registration of broken", reason: "500", apps: true }]);
 
     // The whole read failed: each service principal's app registration is noted, the rows stay.
     const failedRead = build({ activeRoles: grants, servicePrincipalApps: failed("Throttled") });
@@ -571,7 +613,7 @@ describe("(e) service principals holding a T0 directory role (decision 91)", () 
 describe("takeover preconditions: the owners of a listed application (ADR 0012)", () => {
   const app = (owners: DirectoryPrincipal[], over: Partial<T0ProtectionFacts> = {}) =>
     build({
-      graphPermissions: ok([{ id: "sp", displayName: "HR Sync", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
+      graphPermissions: ok([{ id: "sp", displayName: "HR Sync", tier: "t0", permissions: ["RoleManagement.ReadWrite.Directory"] }]),
       servicePrincipalApps: ok(new Map([["sp", { id: "app", displayName: "HR Sync" }]])),
       appOwners: ok(new Map([["sp", []], ["app", owners]])),
       ...over,
@@ -657,13 +699,26 @@ describe("Hard Deletion Protection on objects synced from on-premises (decision 
   });
 
   it("knows a role holder's sync state from its own read, without any group membership", () => {
-    const { rows } = build({ eligibleRoles: ok([grant(user("d"), T0_ROLE)]), ...groupsOf(["d"]), syncedRoleUsers: ok(new Set(["d"])) });
+    const { rows } = build({ eligibleRoles: ok([grant(user("d"), T0_ROLE)]), ...groupsOf(["d"]), roleUserSync: ok(new Map([["d", true]])) });
     expect(row(rows, "d")).toMatchObject({ roleAssignment: { state: "no" }, hardDeletion: { state: "notApplicable" } });
   });
 
-  it("keeps today's verdict when the role holders' sync state could not be read", () => {
-    const { rows } = build({ eligibleRoles: ok([grant(user("d"), T0_ROLE)]), ...groupsOf(["d"]), syncedRoleUsers: failed("batch failed") });
-    expect(row(rows, "d")).toMatchObject({ roleAssignment: { state: "no" }, hardDeletion: { state: "no" } });
+  it("keeps today's verdict when the role holders' sync state could not be read, and marks it unknown for the job", () => {
+    const { rows } = build({ eligibleRoles: ok([grant(user("d"), T0_ROLE)]), ...groupsOf(["d"]), roleUserSync: failed("batch failed") });
+    expect(row(rows, "d")).toMatchObject({ roleAssignment: { state: "no" }, hardDeletion: { state: "no" }, readUnknown: "Its sync state could not be read." });
+  });
+
+  it("marks no account whose sync state a read answered (spec hard-deletion-protection-job, decision 27)", () => {
+    const { rows } = build({
+      eligibleRoles: ok([grant(user("d"), T0_ROLE), grant(group("rg"), T0_ROLE)]),
+      members: ok(new Map([["rg", [{ ...user("m"), onPremisesSyncEnabled: null }, user("noSyncField")]]])),
+      owners: ok(new Map([["rg", []]])),
+      ...groupsOf(["d", "m", "noSyncField"]),
+      roleUserSync: ok(new Map([["d", false]])),
+    });
+    expect(row(rows, "d")?.readUnknown).toBeUndefined();
+    expect(row(rows, "m")?.readUnknown).toBeUndefined();
+    expect(row(rows, "noSyncField")?.readUnknown).toBe("Its sync state could not be read.");
   });
 
   it("judges an account whose sync state was not read like today, never as not applicable", () => {

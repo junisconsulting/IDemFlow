@@ -56,6 +56,7 @@ import { RecipientsPicker } from "@/components/automations/RecipientsPicker";
 import { AppAttestationCampaignTab } from "@/components/automations/AppAttestationCampaignTab";
 import { WatchRightsField } from "@/components/permission-check/WatchRightsField";
 import { parseWatchSelection } from "@/lib/access/permissionWatch";
+import { HDP_ROLE_ASSIGNABLE_NOTE, HDP_TEMPLATE_ID, hdpFormHolds } from "@/lib/automations/hardDeletionJob";
 import { isAzureDevOpsProjectWiki, isOtherProvidersParameter, repositoryTargetHint } from "@/lib/automations/tenantDocTarget";
 import type { WatchState } from "@/lib/access/permissionWatch";
 import { useAutomations } from "@/hooks/useAutomations";
@@ -84,6 +85,7 @@ const TEMPLATE_PARAMETER_JOBS: ReadonlySet<string> = new Set([
   "orphaned-app-cleanup",
   "inactive-app-notifications",
   "t0-rights-watch",
+  HDP_TEMPLATE_ID,
 ]);
 
 /** Shape of a single parameter input definition used by renderParamList */
@@ -469,6 +471,7 @@ export function AutomationDetailPage() {
     // The start page switch: never offered for an Azure DevOps project wiki (start page spec 1).
     const isStartPage = (param: TemplateParamDef) => templateId === "tenant-documentation" && param.key === "startPage";
     const tenantDoc = templateId === "tenant-documentation";
+    const holds = templateId === HDP_TEMPLATE_ID ? hdpHolds : null;
     const shown = params.filter(
       (param) =>
         !(isStartPage(param) && isAzureDevOpsProjectWiki(String(localParams.repositoryUrl ?? ""))) &&
@@ -490,9 +493,11 @@ export function AutomationDetailPage() {
           >
             {param.type === "boolean" ? (
               <div className="flex items-center gap-2">
+                {/* A disabled box shows unchecked: the run protects no groups then, whatever is stored. */}
                 <Checkbox
                   id={param.key}
-                  checked={localParams[param.key] as boolean ?? param.defaultValue}
+                  disabled={param.key === "groups" && holds?.groups != null}
+                  checked={!(param.key === "groups" && holds?.groups) && (localParams[param.key] as boolean ?? param.defaultValue)}
                   onCheckedChange={(checked) =>
                     setLocalParams((prev) => ({ ...prev, [param.key]: !!checked }))
                   }
@@ -606,6 +611,12 @@ export function AutomationDetailPage() {
               </>
             )}
             {targetHint(param)}
+            {holds && param.key === "groups" && (
+              <>
+                {holds.groups && <p className="text-xs text-muted-foreground">{holds.groups}</p>}
+                <p className="text-xs text-muted-foreground">{HDP_ROLE_ASSIGNABLE_NOTE}</p>
+              </>
+            )}
             <p className="text-xs text-muted-foreground">{param.description}</p>
           </div>
         ))}
@@ -656,6 +667,12 @@ export function AutomationDetailPage() {
   const missingWatchRights =
     automation.templateId === "permission-watch" &&
     parseWatchSelection(localParams.rights ?? automation.parameters.rights).length === 0;
+  // Hard Deletion Protection: judged on what the form shows, template defaults included (decisions 3, 5).
+  const hdpHolds =
+    automation.templateId === HDP_TEMPLATE_ID && template
+      ? hdpFormHolds({ ...Object.fromEntries(template.parameters.map((p) => [p.key, p.defaultValue])), ...localParams })
+      : null;
+  const saveHold = missingWatchRights ? "Add at least one right to watch before saving." : (hdpHolds?.save ?? null);
   // The snapshot a watch's next run compares against, in its current mode.
   // A failing first run leaves one without rights — that is no check yet.
   const watchSnapshot =
@@ -892,7 +909,9 @@ export function AutomationDetailPage() {
                       : `Checks the live tenant and ${template?.liveEffect ?? "mails the configured recipients when the result changed"}. Nothing in the tenant is modified.`
                     : (automation.executionMode || "dry-run") === "dry-run"
                       ? "Queries real data from Microsoft Graph but does not execute write actions. Actions are logged as [DRY RUN]. Safe for testing."
-                      : "Queries real data and executes write actions (disable accounts, remove credentials, revoke sessions) against the tenant."}
+                      : template?.liveEffect
+                        ? `Queries real data and changes the tenant: ${template.liveEffect}`
+                        : "Queries real data and executes write actions (disable accounts, remove credentials, revoke sessions) against the tenant."}
                 </p>
               </div>
 
@@ -1015,12 +1034,10 @@ export function AutomationDetailPage() {
               {renderParameters(automation)}
 
               <div className="flex items-center gap-3">
-                <Button onClick={handleSaveParameters} size="sm" disabled={missingWatchRights}>
+                <Button onClick={handleSaveParameters} size="sm" disabled={saveHold !== null}>
                   Save Changes
                 </Button>
-                {missingWatchRights && (
-                  <span className="text-sm text-muted-foreground">Add at least one right to watch before saving.</span>
-                )}
+                {saveHold && <span className="text-sm text-muted-foreground">{saveHold}</span>}
               </div>
             </CardContent>
           </Card>

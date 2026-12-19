@@ -15,7 +15,7 @@ interface RunNowDialogProps {
   automation: Automation;
   /** The template changes nothing in the tenant (e.g. the baseline drift report) */
   readOnly?: boolean;
-  /** What Live mode does for a read-only template, when not the default mailing */
+  /** What Live mode does: for a read-only template when not the default mailing, else the template's own tenant change */
   liveEffect?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -69,9 +69,8 @@ export function RunNowDialog({
                   This automation targets {TIER_LABEL_SHORT[automation.tier]} resources.
                 </p>
                 <p className="mt-1">
-                  Manual execution will immediately affect high-privilege
-                  resources. Make sure you understand the impact before
-                  proceeding.
+                  {liveEffect ?? "Manual execution will immediately affect high-privilege resources."} Make sure you
+                  understand the impact before proceeding.
                 </p>
               </div>
             </div>

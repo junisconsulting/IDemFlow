@@ -110,20 +110,27 @@ function buildAdminAccountSuffixFilters(suffixes, domains) {
 }
 
 /**
+ * Decode the claims of a JWT access token, unverified: the backend acquired
+ * the token itself, so this only reads what it holds. Returns null if the
+ * token cannot be parsed.
+ */
+function decodeTokenClaims(token) {
+  try {
+    const [, payloadB64] = token.split(".");
+    if (!payloadB64) return null;
+    return JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Decode the `tid` (tenant id) claim from a JWT access token, so the
  * headless reports can match the tenant's stored configuration. Returns
  * null if the token cannot be parsed.
  */
 function decodeTenantIdFromToken(token) {
-  try {
-    const [, payloadB64] = token.split(".");
-    if (!payloadB64) return null;
-    const json = Buffer.from(payloadB64, "base64url").toString("utf-8");
-    const claims = JSON.parse(json);
-    return claims.tid || null;
-  } catch {
-    return null;
-  }
+  return decodeTokenClaims(token)?.tid || null;
 }
 
 /**
@@ -2943,6 +2950,250 @@ async function runTenantDocumentation({
   };
 }
 
+// ── Hard Deletion Protection ────────────────────────────────
+
+/** Graph collection and words per object type of the job (spec hard-deletion-protection-job, decision 4) */
+const HDP_KINDS = {
+  user: { path: "users", one: "user", many: "users" },
+  group: { path: "groups", one: "group", many: "groups" },
+  application: { path: "applications", one: "app registration", many: "app registrations" },
+  servicePrincipal: { path: "servicePrincipals", one: "service principal", many: "service principals" },
+};
+
+/** Run-history text of a skipped object; never starts with "Protected" (decision 30) */
+const HDP_SKIP_TEXT = {
+  synced: "Skipped — synced from on-premises, so Hard Deletion Protection does not apply",
+  microsoft: "Skipped — Microsoft's own app",
+  roleAssignable:
+    "Skipped — role-assignable: needs Privileged Role Administrator, which the backend identity does not get. Protect it in the Microsoft Entra admin center",
+  unreadable: "Skipped — source not readable",
+};
+
+/** "3 users, 1 app registration" — the non-zero counts per object type; "" when all are zero */
+function hdpCountsText(counts) {
+  return Object.entries(HDP_KINDS)
+    .filter(([kind]) => counts[kind] > 0)
+    .map(([kind, words]) => `${counts[kind]} ${counts[kind] === 1 ? words.one : words.many}`)
+    .join(", ");
+}
+
+/** Why a run wrote nothing at all (decision 40): the mail headline and the line below the counts */
+const HDP_STOP = {
+  read: {
+    headline: "Run failed before any write: the objects could not be read",
+    text: "The objects T0 Protection lists could not be read, so nothing was protected. The run history names the error.",
+  },
+  permission: {
+    headline: "Run stopped before any write: HardDeletionSetting.ReadWrite.Enable is missing",
+    text: "The backend identity lacks the application permission HardDeletionSetting.ReadWrite.Enable, so nothing was protected. Grant it with admin consent.",
+  },
+};
+
+/**
+ * The job's mail variables (decision 19): counts per object type only, never
+ * a name — the names stay in the run history. The headline is built from
+ * counts and fixed words, because the subject is plain text. `stop` names
+ * why a run wrote nothing (a key of HDP_STOP), null otherwise.
+ */
+function buildHdpVariables({ protectedCounts, failedCounts, stop, mode, tenantLabel, context, tpl }) {
+  const done = Object.values(protectedCounts).reduce((a, b) => a + b, 0);
+  const failed = Object.values(failedCounts).reduce((a, b) => a + b, 0);
+  const verb = mode === "live" ? "protected" : "would be protected";
+  const parts = [stop ? HDP_STOP[stop].headline : `${countOf(done, "object")} ${verb}`];
+  if (failed > 0) parts.push(`${countOf(failed, "failure")}`);
+  const cell = "padding:4px 12px 4px 0;border-bottom:1px solid #e5e7eb;";
+  const rows = Object.entries(HDP_KINDS)
+    .filter(([kind]) => protectedCounts[kind] > 0 || failedCounts[kind] > 0)
+    .map(
+      ([kind, words]) =>
+        `<tr><td style="${cell}">${words.many[0].toUpperCase()}${words.many.slice(1)}</td>` +
+        `<td style="${cell}text-align:right;">${protectedCounts[kind]}</td><td style="${cell}text-align:right;">${failedCounts[kind]}</td></tr>`,
+    );
+  const table = rows.length
+    ? `<table style="border-collapse:collapse;font-size:13px;margin:0 0 12px 0;"><tr><th style="${cell}text-align:left;">Object type</th>` +
+      `<th style="${cell}text-align:right;">${mode === "live" ? "Protected" : "Would protect"}</th><th style="${cell}text-align:right;">Failed</th></tr>${rows.join("")}</table>`
+    : "";
+  const stopped = stop ? `<p style="margin:0;">${HDP_STOP[stop].text}</p>` : "";
+  return {
+    hdpHeadline: parts.join(" · "),
+    hdpCountsBlock: table + stopped,
+    tenantLabel: escapeHtml(tenantLabel),
+    jobHistoryUrl: escapeHtml(watchLinks(context, false).history),
+    teamName: context.teamName || DEFAULT_TEAM_NAME,
+    faqUrl: tpl.faqUrl || "",
+    ...commonMailVars(context.senderMailbox, context.contactBlock, context.contacts, context.logoBlock, context.brandVars),
+  };
+}
+
+/**
+ * Run the Hard Deletion Protection job (spec hard-deletion-protection-job, ADR 0031).
+ *
+ * The bundle reads the objects T0 Protection lists and selects, read only,
+ * which of them to protect; this function writes. In Live it PATCHes
+ * `isHardDeleteProtectionEnabled: true` on each selected object, one after
+ * another; Dry Run writes nothing and lists "would set". Before the first
+ * write it checks the token's `roles` claim and stops without writing when
+ * HardDeletionSetting.ReadWrite.Enable is missing; a failed write, a 403
+ * included, is named and the run goes on (decision 17). Skipped objects, the
+ * already-protected count and the gaps are note rows (decisions 28, 30).
+ * The mail counts per object type, only when something was protected or
+ * failed (decision 19).
+ *
+ * `loadEngine` and `mutate` are injectable because a require() inside
+ * CommonJS cannot be intercepted by the test runner.
+ */
+async function runHardDeletionProtection(parameters, token, mode, context, { loadEngine = loadBaselineEngine, mutate = graphMutate } = {}) {
+  if (context.authMode === "delegated") {
+    return failedDriftRun(
+      "auth",
+      "Backend identity check",
+      "The Hard Deletion Protection job runs with the backend's own identity (Managed Identity or App Registration). In delegated mode there is no identity it could be scheduled with.",
+    );
+  }
+  const tenantId = decodeTenantIdFromToken(token);
+  if (!tenantId) {
+    return failedDriftRun("tenant", "Tenant lookup", "The backend token names no tenant. Nothing was read or protected.");
+  }
+  const tenant = context.readTenantInfo ? context.readTenantInfo(tenantId) : {};
+  if (tenant.cloud && tenant.cloud !== "global") {
+    return failedDriftRun(
+      "cloud",
+      "Cloud check",
+      "The Hard Deletion Protection job is available in the global Microsoft cloud only. This tenant is in a national cloud, so nothing was read rather than reading the wrong endpoints.",
+    );
+  }
+  const options = {
+    tiers: { t0: parameters.includeT0 === true, t1: parameters.includeT1 === true },
+    kinds: {
+      user: parameters.users === true,
+      group: parameters.groups === true,
+      application: parameters.applications === true,
+      servicePrincipal: parameters.servicePrincipals === true,
+    },
+  };
+  if (!options.tiers.t0 && !options.tiers.t1) {
+    return failedDriftRun("tiers", "Tier check", "No tier is selected. Check T0, T1 or both.");
+  }
+  const tpl = getNotificationTemplate("hard-deletion-protection");
+  if (!tpl) {
+    return failedDriftRun("template", "Template lookup", 'Notification template "hard-deletion-protection" not found');
+  }
+  const engine = loadEngine();
+  if (!engine) {
+    return failedDriftRun(
+      "bundle",
+      "Load T0 Protection engine",
+      "The backend bundle dist-server/baselines.cjs is missing. Run `npm run build` (or `npm run build:server`) and restart the backend.",
+    );
+  }
+
+  const rows = [];
+  const protectedCounts = { user: 0, group: 0, application: 0, servicePrincipal: 0 };
+  const failedCounts = { user: 0, group: 0, application: 0, servicePrincipal: 0 };
+  let stop = null;
+  let selection = null;
+  try {
+    selection = await engine.runHeadlessHdpSelection({
+      token,
+      tenantId,
+      armToken: context.acquireToken ? () => context.acquireToken("https://management.azure.com") : null,
+      namingConvention: context.namingConventions?.securityGroup ?? null,
+      options,
+    });
+  } catch (err) {
+    rows.push({ resourceName: "System", resourceIdentifier: "read", action: "Read the objects T0 Protection lists", result: "failed", error: err.message });
+    stop = "read";
+  }
+
+  if (selection) {
+    // Decision 28: one row per source the run could not read — the objects it would list are unknown, so not protected.
+    for (const gap of selection.gaps) {
+      rows.push({ resourceName: gap.label, resourceIdentifier: "not read", action: "Not read — the objects this source lists were left out", result: "failed", error: gap.reason, note: true });
+    }
+    if (selection.activeOnly) {
+      rows.push({
+        resourceName: "Admin accounts",
+        resourceIdentifier: "active only",
+        action: "Read from active role assignments only — without Microsoft Entra ID P2, eligible roles cannot be read",
+        result: "success",
+        note: true,
+      });
+    }
+    for (const s of selection.skipped) {
+      rows.push({
+        resourceName: s.displayName,
+        resourceIdentifier: s.id,
+        action: `${HDP_SKIP_TEXT[s.reason]}${s.detail ? `: ${s.detail}` : ""} (${s.tier.toUpperCase()} ${HDP_KINDS[s.kind].one})`,
+        result: "success",
+        note: true,
+      });
+    }
+    const already = hdpCountsText(selection.alreadyProtected);
+    if (already) {
+      rows.push({ resourceName: "Already protected", resourceIdentifier: "summary", action: `Already had Hard Deletion Protection: ${already}`, result: "success", note: true });
+    }
+
+    // Decision 17: without the permission every write would be refused, so check the token before the first one.
+    // Dry Run writes nothing and stays the preview of what would be protected.
+    const roles = decodeTokenClaims(token)?.roles;
+    if (mode === "live" && selection.toProtect.length > 0 && !(Array.isArray(roles) && roles.includes("HardDeletionSetting.ReadWrite.Enable"))) {
+      stop = "permission";
+      rows.push({
+        resourceName: "Backend identity",
+        resourceIdentifier: "roles",
+        action: "Check the permission to set Hard Deletion Protection",
+        result: "failed",
+        error: `The backend identity's token lacks the application permission HardDeletionSetting.ReadWrite.Enable. Grant it with admin consent. Nothing was written: ${countOf(selection.toProtect.length, "object")} not attempted.`,
+      });
+    }
+    for (const target of stop ? [] : selection.toProtect) {
+      const what = `(${target.tier.toUpperCase()} ${HDP_KINDS[target.kind].one})`;
+      const row = { resourceName: target.displayName, resourceIdentifier: target.id };
+      if (mode !== "live") {
+        rows.push({ ...row, action: `[DRY RUN] Would set Hard Deletion Protection ${what}`, result: "success" });
+        protectedCounts[target.kind] += 1;
+        continue;
+      }
+      let res;
+      try {
+        res = await mutate(
+          "PATCH",
+          `https://graph.microsoft.com/beta/${HDP_KINDS[target.kind].path}/${encodeURIComponent(target.id)}`,
+          token,
+          { isHardDeleteProtectionEnabled: true },
+        );
+      } catch (err) {
+        res = { ok: false, status: 0, body: { error: { message: err.message } } };
+      }
+      if (res.ok) {
+        rows.push({ ...row, action: `Set Hard Deletion Protection ${what}`, result: "success" });
+        protectedCounts[target.kind] += 1;
+        continue;
+      }
+      const graphMessage = res.body?.error?.message || `HTTP ${res.status}`;
+      rows.push({ ...row, action: `Set Hard Deletion Protection ${what}`, result: "failed", error: graphMessage });
+      failedCounts[target.kind] += 1;
+    }
+  }
+
+  // Decision 19: mail only when something was (or, in Dry Run, would be) protected or something failed.
+  const failedRun = rows.some((r) => r.result === "failed" && !r.note);
+  const anyProtected = Object.values(protectedCounts).some((n) => n > 0);
+  const recipients = parseRecipientList(parameters.recipients);
+  if ((anyProtected || failedRun) && recipients.length === 0) {
+    rows.push({ resourceName: "Notification", resourceIdentifier: "recipients", action: "No recipients configured — no mail sent", result: "success", note: true });
+  } else if (anyProtected || failedRun) {
+    const vars = buildHdpVariables({ protectedCounts, failedCounts, stop, mode, tenantLabel: tenant.label || tenantId, context, tpl });
+    const subject = renderTemplate(tpl.subject, vars);
+    const body = injectPoweredByFooter(renderNotificationTemplate(tpl.body, DEFAULT_ENVELOPE_BODY, vars));
+    const sent = await mailReportToRecipients({ ownerLabel: "Hard Deletion Protection", recipients, subject, body, mode, context });
+    rows.push(...sent.rows);
+  }
+  // A stopped run protected nothing, whatever its mail did: failed, not partial.
+  const summary = summarizeRun(rows);
+  return stop ? { ...summary, status: "failed" } : summary;
+}
+
 // ── App Owner Attestation ───────────────────────────────────
 
 /** A page of an app registration in the Entra admin center (same blade as lib/urls.ts), its overview by default */
@@ -3952,6 +4203,13 @@ async function executeAutomation(template, parameters, token, mode = "dry-run", 
     return runAppCredentialExpiry({ actionStep, parameters, token, mode, context });
   }
 
+  // Hard Deletion Protection: the bundle reads and selects, read only; the
+  // one write per object sits behind its own Live check in the runner, so it
+  // never reaches the unfiltered-mutation guard below.
+  if (actionStep.actionId === "hard-deletion-protection") {
+    return runHardDeletionProtection(parameters, token, mode, context);
+  }
+
   // Handle pending-guest cleanup + sponsor notification.
   // Used by the "pending-guest-cleanup" built-in template: for each guest
   // whose invitation has been stuck in PendingAcceptance longer than the
@@ -4530,6 +4788,8 @@ module.exports = {
   runT0RightsWatch,
   // Exported for unit tests — takes injectable bundle, publisher, picture and PDF modules.
   runTenantDocumentation,
+  // Exported for unit tests — takes an injectable bundle and Graph write.
+  runHardDeletionProtection,
   // Exported for unit tests — takes an injectable apps reader.
   runAppOwnerAttestation,
   // Exported for unit tests — takes an injectable apps reader and clock.

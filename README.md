@@ -104,7 +104,8 @@ What each row counts, its thresholds and what it needs:
   own role and permission definitions; one click shows why: the rule and the actions or
   paths it matched, or the reason junis set it by hand.
 - **T0 Protection** shows whether a role-assignable group and Hard Deletion Protection
-  guard each T0 group, admin account and app.
+  guard each T0 group, admin account and app; a scheduled job sets Hard Deletion
+  Protection on the T0 and T1 objects that miss it.
 - **Deviations shown** in the PIM, Conditional Access and role-assignment views.
 
 Where the tiers come from, every page: [docs/features/tiering.md](docs/features/tiering.md).
@@ -239,12 +240,13 @@ The lifecycle, what each page lets you do and the notifications:
 #### Scheduled jobs
 
 <p align="center">
-  <img src="docs/images/strip-scheduled-jobs.svg" alt="Example: Inactive Guest Cleanup, one of eleven templates, starts in Dry Run, which mails a preview and changes nothing; in Live it disables the guests, mails their sponsor and logs every row." width="100%">
+  <img src="docs/images/strip-scheduled-jobs.svg" alt="Example: Inactive Guest Cleanup, one of twelve templates, starts in Dry Run, which mails a preview and changes nothing; in Live it disables the guests, mails their sponsor and logs every row." width="100%">
 </p>
 
 - **Seven cleanup templates:** inactive and pending guests, app credential expiry,
   inactive and orphaned apps, App Owner Attestation and inactive admin sessions. The
-  [watches](#watch) and Tenant Documentation are scheduled jobs too.
+  [watches](#watch), Tenant Documentation and Hard Deletion Protection for T0/T1 Objects
+  are scheduled jobs too.
 - **Every job starts in dry run**, which mails a preview and changes nothing, until you
   switch it to Live.
 - **Runs** every 1, 4 or 12 hours, daily, weekly or monthly; the Baseline Drift Report,

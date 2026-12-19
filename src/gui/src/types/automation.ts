@@ -267,7 +267,9 @@ export interface AutomationTemplateSummary {
   /**
    * What a read-only template's Live mode does, when it is more than mailing
    * the recipients on a changed result (e.g. "commits the documentation to
-   * your repository; …"). Replaces that default wording wherever Live is described.
+   * your repository; …"). On a tenant-changing template, a sentence naming its
+   * own change (e.g. "Sets Hard Deletion Protection …"), shown instead of the
+   * generic write wording. Replaces that default wording wherever Live is described.
    */
   liveEffect?: string;
   /**

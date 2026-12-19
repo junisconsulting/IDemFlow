@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Sets up the identity IDemFlow's backend runs its scheduled reports and the tenant
-    documentation with, and on request App Owner Attestation. Idempotent.
+    documentation with, and on request App Owner Attestation and Hard Deletion Protection. Idempotent.
 
 .DESCRIPTION
     The Baseline Drift Report, the T0 Rights Watch, Permission Watch and Tenant
@@ -31,7 +31,10 @@
     docs/setup/backend-identity.md). App Owner Attestation only when
     named in -Automations: its owner page cannot work without this identity, but the
     job deactivates apps, and its Application.ReadWrite.All can add a password to
-    every app registration and sign in as it, and delete any (T0). The other cleanup automations write to the
+    every app registration and sign in as it, and delete any (T0). Hard Deletion Protection only when
+    named too: its HardDeletionSetting.ReadWrite.Enable can only switch the protection on, but that
+    cannot be undone; the identity gets no directory role for it, and its optional Azure Reader on the
+    tenant root management group stays a manual step. The other cleanup automations write to the
     tenant too; their permissions are a decision per automation, listed on its page.
 
 .PARAMETER TenantId
@@ -52,7 +55,7 @@
     Which backend automations the identity is prepared for. Default: every read-only one
     (the two reports, T0RightsWatch and TenantDocumentation), so a plain re-run after an IDemFlow update
     also covers a job the update added.
-    AppOwnerAttestation only when named here, e.g. -Automations AppOwnerAttestation.
+    AppOwnerAttestation and HardDeletionProtection only when named here, e.g. -Automations AppOwnerAttestation.
     A list (A, B) needs a call inside PowerShell; pwsh -File passes it as one word.
 
 .PARAMETER SenderMailbox
@@ -103,7 +106,7 @@ param(
     [string]$DisplayName = 'IDemFlow Backend',
 
     # No default here on purpose: empty means every entry of the table below that is not OptIn.
-    [ValidateSet('PermissionWatch', 'T0RightsWatch', 'DriftReport', 'TenantDocumentation', 'AppOwnerAttestation')]
+    [ValidateSet('PermissionWatch', 'T0RightsWatch', 'DriftReport', 'TenantDocumentation', 'AppOwnerAttestation', 'HardDeletionProtection')]
     [string[]]$Automations,
 
     [ValidatePattern('^[^\s@]+@[^\s@]+\.[^\s@]+$')]
@@ -188,6 +191,22 @@ $AUTOMATION_PERMISSIONS = @(
         Permissions = @(
             'Application.ReadWrite.All'
             'Directory.Read.All'
+        )
+        OptIn       = $true
+    }
+    @{
+        # No directory role: the permission alone protects users, cloud groups, app registrations and
+        # service principals (DEV 2026-12-19); role-assignable groups would need Privileged Role
+        # Administrator, which the job leaves out instead (ADR 0031).
+        Name        = 'HardDeletionProtection'
+        TemplateId  = 'hard-deletion-protection'
+        Permissions = @(
+            'Directory.Read.All'
+            'Policy.Read.All'
+            'RoleManagement.Read.Directory'
+            'PrivilegedEligibilitySchedule.Read.AzureADGroup'
+            'Policy.Read.PermissionGrant'
+            'HardDeletionSetting.ReadWrite.Enable'
         )
         OptIn       = $true
     }

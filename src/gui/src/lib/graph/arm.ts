@@ -20,15 +20,7 @@ import { AZURE_ARM_SCOPES } from "@/config/authConfig";
 import { GraphApiError } from "@/lib/errors";
 import type { ActiveTenantSession } from "@/contexts/TenantContext";
 import type { GraphErrorResponse } from "@/types/graph";
-import type { AccessScopeLevel } from "@/types/access";
-
-const ARM_BASE = "https://management.azure.com";
-const RESOURCE_GRAPH_ENDPOINT = `${ARM_BASE}/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01`;
-/** The first GA version that takes `options.authorizationScopeFilter` (documented from 2021-06-01-preview). */
-const RESOURCE_GRAPH_SCOPE_FILTER_ENDPOINT = `${ARM_BASE}/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01`;
-
-/** Which inherited role and policy assignments `authorizationresources` returns for the given scopes. */
-export type AuthorizationScopeFilter = "AtScopeAndBelow" | "AtScopeAndAbove" | "AtScopeExact" | "AtScopeAboveAndBelow";
+import { runResourceGraphPages, type AuthorizationScopeFilter } from "@/lib/graph/armScope";
 
 /** A tenant session for ARM; `silentOnly` turns the interactive token fallback off. */
 export type ArmSession = ActiveTenantSession & { silentOnly?: boolean };
@@ -87,12 +79,6 @@ export async function executeArmFetch(
   return response;
 }
 
-/** Top-level shape of an Azure Resource Graph `resources` response. */
-interface ResourceGraphResponse<T> {
-  data?: T[];
-  "$skipToken"?: string;
-}
-
 /** Top-level shape of a paged ARM list response. */
 interface ArmListResponse<T> {
   value?: T[];
@@ -135,94 +121,10 @@ export async function runResourceGraphQuery<T>(
   managementGroups?: string[],
   authorizationScopeFilter?: AuthorizationScopeFilter,
 ): Promise<T[]> {
-  const rows: T[] = [];
-  let skipToken: string | undefined;
-
-  do {
-    const body = JSON.stringify({
-      query,
-      ...(managementGroups && managementGroups.length
-        ? { managementGroups }
-        : {}),
-      options: {
-        resultFormat: "objectArray",
-        $top: 1000,
-        ...(skipToken ? { $skipToken: skipToken } : {}),
-        ...(authorizationScopeFilter ? { authorizationScopeFilter } : {}),
-      },
-    });
-
-    const endpoint = authorizationScopeFilter ? RESOURCE_GRAPH_SCOPE_FILTER_ENDPOINT : RESOURCE_GRAPH_ENDPOINT;
-    const res = await executeArmFetch(session, endpoint, {
-      method: "POST",
-      body,
-    });
-    const data: ResourceGraphResponse<T> = await res.json();
-    rows.push(...(data.data ?? []));
-    skipToken = data["$skipToken"];
-  } while (skipToken);
-
-  return rows;
-}
-
-/** A parsed Azure scope string: its level + the human label to show for it. */
-export interface ParsedAzureScope {
-  level: Extract<
-    AccessScopeLevel,
-    "managementGroup" | "subscription" | "resourceGroup" | "resource" | "other"
-  >;
-  /** Present for subscription/RG/resource scopes — used to resolve the sub name. */
-  subscriptionId?: string;
-  /** Present for management-group scopes — used to resolve the MG display name. */
-  managementGroupId?: string;
-  /** Most-specific human label for the scope (id when no better name exists). */
-  name: string;
-}
-
-/**
- * Parse an ARM scope string into a scope level + its display label. Pure — the
- * Azure counterpart of parseDirectoryScope. Segment matching is case-insensitive
- * because Azure scope casing varies (`resourceGroups` vs `resourcegroups`).
- */
-export function parseAzureScope(scope: string): ParsedAzureScope {
-  const segments = scope.split("/").filter(Boolean);
-  const lower = segments.map((s) => s.toLowerCase());
-
-  // /providers/Microsoft.Management/managementGroups/{mg}
-  if (
-    lower[0] === "providers" &&
-    lower[1] === "microsoft.management" &&
-    lower[2] === "managementgroups" &&
-    segments[3]
-  ) {
-    return {
-      level: "managementGroup",
-      managementGroupId: segments[3],
-      name: segments[3],
-    };
-  }
-
-  // /subscriptions/{sub}[/resourceGroups/{rg}[/providers/.../{resource}]]
-  if (lower[0] === "subscriptions" && segments[1]) {
-    const subscriptionId = segments[1];
-
-    if (segments.length === 2) {
-      return { level: "subscription", subscriptionId, name: subscriptionId };
-    }
-
-    if (lower[2] === "resourcegroups" && segments[3]) {
-      if (segments.length === 4) {
-        return { level: "resourceGroup", subscriptionId, name: segments[3] };
-      }
-      if (lower[4] === "providers") {
-        return {
-          level: "resource",
-          subscriptionId,
-          name: segments[segments.length - 1],
-        };
-      }
-    }
-  }
-
-  return { level: "other", name: scope };
+  return runResourceGraphPages<T>(
+    (endpoint, body) => executeArmFetch(session, endpoint, { method: "POST", body }),
+    query,
+    managementGroups,
+    authorizationScopeFilter,
+  );
 }

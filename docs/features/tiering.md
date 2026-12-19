@@ -159,7 +159,7 @@ rest):
 | Groups holding Azure rights that control access or take over an identity at a management group, the tenant root included | the Azure role and the management group |
 | Groups the naming convention rates T0 | the naming convention |
 | Admin accounts: every user with an eligible or active T0 or T1 directory role, a T0 custom role included, whatever the account is called, also as a member or owner of a group that holds such a role, through PIM for Groups eligibility for that group, or with the role scoped to an administrative unit | each role with its tier and whether it is eligible or active, the group it comes through, and the administrative unit where the role is scoped to one; a custom role adds "custom role, T0 through consent policy <name>"; the account's tier is the highest among its roles |
-| Service principals holding T0 Microsoft Graph application permissions or a T0 directory role (a T0 custom role included), the role directly or as a member or owner of a group that holds it, and their app registrations in your tenant | the T0 permission, or the role and the group it comes through |
+| Service principals holding T0 or T1 Microsoft Graph application permissions or a T0 or T1 directory role (a T0 custom role included), the role directly or as a member or owner of a group that holds it, and their app registrations in your tenant; an app is T1 when it holds no T0 right | the T0 or T1 permission, or the role and the group it comes through |
 
 Each row has two protection columns; app registrations and service principals show only
 the second:
@@ -172,11 +172,12 @@ the second:
   role-holding groups are protected by Entra itself.
 - **Hard Deletion Protection**, read from the preview property
   `isHardDeleteProtectionEnabled`. Required for every T0 object in the list; for T1 admin
-  accounts it shows as a hint, not a finding. *No* is amber: the object cannot be restored
+  accounts and apps it shows as a hint, not a finding. *No* is amber: the object cannot be restored
   after a deletion, but nobody can take it over through this gap. Users and groups synced from on-premises
   show *Not applicable*: the protection covers cloud-only users and groups. They raise no
-  finding and are not counted as missing it. An account whose sync state IDemFlow could
-  not read is judged like a cloud-only one.
+  finding and are not counted as missing it. Service principals of Microsoft's own apps
+  show *Not applicable* too, with the reason *Microsoft's own app*. An account whose sync
+  state IDemFlow could not read is judged like a cloud-only one.
 
 The table lists open takeover paths first, then rows with a check that could not be read,
 then rows that miss only Hard Deletion Protection, then protected rows.
@@ -185,7 +186,7 @@ Above the table, **What to do** says once per fix what to do and for how many ob
 "N of M": M counts the rows the fix's check applies to. The fixes, in this order: admin
 accounts without protection by role assignment, T0 groups that are not role-assignable,
 dynamic T0 groups, the takeover preconditions (below), T0 objects without Hard Deletion
-Protection, and, as a hint, T1 admin accounts without it. The first four are marked
+Protection, and, as a hint, T1 objects (admin accounts and apps) without it. The first four are marked
 critical, Hard Deletion Protection amber. A last line counts the objects whose every check
 is met. While a source is still being read or could not be read, every fix whose objects it could
 hide stays in the list as "≥ N", so the list never reads as all clear before every source is
@@ -196,7 +197,11 @@ Hard Deletion Protection, *Copy* puts the object ids of one type on the clipboar
 one type per operation, under *Backup and recovery* → *Hard deletion protection* → *Add
 protection*, whose object picker has a field for object ids. Whether that field takes a
 whole block at once is not verified yet. Only objects known to miss the protection are
-copied.
+copied. In the home tenant the fix also links to the scheduled job [Hard Deletion Protection for T0/T1
+Objects](scheduled-jobs.md#hard-deletion-protection-for-t0t1-objects), which sets the
+protection on every run, and shows when the job last ran once it is set up. The fix keeps
+counting role-assignable groups and says that the job leaves them out: those stay for you
+to protect in the admin center.
 
 The banner above is red while any object lacks protection by role assignment, and amber
 while only T0 objects miss Hard Deletion Protection.
@@ -352,7 +357,9 @@ Privileged Role Administrator adds the account.
 ## Limits
 
 - **Read-only.** T0 Protection never creates, recreates or changes a group, and never
-  sets Hard Deletion Protection: that is done in the portal. The banner offers no
+  sets Hard Deletion Protection: that is done in the Microsoft Entra admin center, or by
+  the scheduled job [Hard Deletion Protection for T0/T1
+  Objects](scheduled-jobs.md#hard-deletion-protection-for-t0t1-objects). The banner offers no
   remediation button.
 - **Hard Deletion Protection is a preview**, read from a beta property.
 - **Azure levels appear only** on Role Classification and the Access Analyzer's Azure

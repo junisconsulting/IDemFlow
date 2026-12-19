@@ -78,7 +78,7 @@ describe("T0 Protection — every Graph read the page sends", () => {
   }, 120_000);
 
   it("reads every source that needs no licence", () => {
-    const { caPolicies, caGroups, prefixGroups, activeRoles, members, owners, memberOf, ownedObjects, graphPermissions, servicePrincipalApps, appOwners, syncedRoleUsers, hdp } =
+    const { caPolicies, caGroups, prefixGroups, activeRoles, members, owners, memberOf, ownedObjects, graphPermissions, servicePrincipalApps, appOwners, roleUserSync, hdp } =
       facts;
     const reads = {
       caPolicies,
@@ -92,7 +92,7 @@ describe("T0 Protection — every Graph read the page sends", () => {
       graphPermissions,
       servicePrincipalApps,
       appOwners,
-      syncedRoleUsers,
+      roleUserSync,
       ...hdp,
     };
     for (const [name, read] of Object.entries(reads)) expect(read, name).toMatchObject({ ok: true });

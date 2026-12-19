@@ -4,7 +4,8 @@ Template → dry run → action and mail
 
 Scheduled jobs take the recurring chores off an identity admin's desk: guests who never
 came back, invitations nobody accepted, app secrets and certificates about to expire, apps
-nobody uses, admin sessions nobody ends. Each job runs on a schedule in IDemFlow's backend, starts in Dry
+nobody uses, admin sessions nobody ends, T0 and T1 objects nobody protected against
+permanent deletion. Each job runs on a schedule in IDemFlow's backend, starts in Dry
 Run, and changes your tenant only after you switch it to Live. Find them in the sidebar
 under **Scheduled Jobs**.
 
@@ -12,7 +13,7 @@ under **Scheduled Jobs**.
   <img src="../images/scheduled-jobs.svg" alt="From template to Live, with Inactive Guest Cleanup as the example: you set the job up from a template, and it starts in Dry Run. A Dry Run reads the tenant for real, lists what it would disable and mails a preview to your reviewers. Only after you switch it to Live does it disable the matching guests, mail their sponsor or a fallback, and log every row. Scheduled runs are off until you switch them on." width="100%">
 </p>
 
-## The eleven templates
+## The twelve templates
 
 Every template that is not set up yet shows as a row with a **Set Up** button. Unless
 the table says otherwise, a new job runs daily at 03:00 UTC.
@@ -26,6 +27,7 @@ the table says otherwise, a new job runs daily at 03:00 UTC.
 | **Orphaned App Cleanup** (T1) | app registrations without any owner (a service principal owner counts as one), older than 30 days, last used more than 180 days ago, optionally created before a date, minus an exclusion list | disables the app, and deletes it once the date its mail named has passed | your fallback recipients (a Live job cannot be saved without one); the mail names the deletion date (90 days' grace) |
 | **App Owner Attestation** (T1) | every app registration and its owners, minus an exclusion list and apps younger than 30 days; a new campaign every 6 months | asks the owners whether each app is still needed; an owner who answers *Not needed* deactivates the app with their own account, and the day after the deadline the job deactivates the apps nobody answered for (never deletes them) ([see below](#app-owner-attestation)) | each owner who can be reached by mail: one mail with all their apps, reminders and a last call for those not answered, and a mail when the job deactivated one; your identity team: the apps nobody can be asked about, and a report after the deadline |
 | **Revoke Inactive Admin Account Sessions** (T0) | enabled admin accounts (by the UPN suffix under Settings → Governance → Naming Conventions) with no sign-in for 14 days | revokes their sign-in sessions | nobody |
+| **Hard Deletion Protection for T0/T1 Objects** (T0) | the T0 and T1 objects T0 Protection lists, of the tiers and object types you check, that have no Hard Deletion Protection yet ([see below](#hard-deletion-protection-for-t0t1-objects)) | sets Hard Deletion Protection on each of them; it cannot be undone | your recipients, only when a Live run protected an object or failed; counts per object type, no names |
 | **Baseline Drift Report** (T0) | drift of your home tenant against its desired state | nothing: read-only | your recipients, only when the result changes ([Baselines](baselines.md#the-baseline-drift-report)) |
 | **T0 Rights Watch** (T0) | new holders of every T0 Entra role and T0 Microsoft Graph application permission in IDemFlow's tier data, and of every custom role judged T0 in your tenant ([see below](#t0-rights-watch-and-custom-roles)), by every path except delegated grants; every 15 minutes by default | nothing: read-only | your recipients, only when something happened; the start page lists the last 7 days ([Dashboard](dashboard.md#new-t0-holders)) |
 | **Permission Watch** (T0) | new holders of the rights you watch; every 4 hours by default | nothing: read-only | your recipients, only when something happened ([Permission Watch](permission-watch.md)) |
@@ -110,7 +112,7 @@ who a job acts as and who sends its mail:
 | --- | --- | --- | --- |
 | **Managed Identity** (Azure App Service, Functions, Container Apps) | yes | yes | the sender mailbox |
 | **App Registration** (any other host; needs a client secret) | yes | yes | the sender mailbox |
-| **Delegated (signed-in admin)** | skipped | yes, as you, except the two reports, the T0 Rights Watch and Tenant Documentation; App Owner Attestation and App Credential Expiry Notifications in Dry Run only | your own mailbox |
+| **Delegated (signed-in admin)** | skipped | yes, as you, except the two reports, the T0 Rights Watch, Tenant Documentation and Hard Deletion Protection for T0/T1 Objects; App Owner Attestation and App Credential Expiry Notifications in Dry Run only | your own mailbox |
 | **Disabled** | no | no | — |
 
 With a managed identity or an app registration, the job uses that identity's
@@ -127,6 +129,7 @@ hold Microsoft Graph `Mail.Send`: [docs/setup/backend-identity.md](../setup/back
 | Inactive App Lifecycle Notifications, Orphaned App Cleanup | `Application.ReadWrite.All`, `AuditLog.Read.All`, `Directory.Read.All` |
 | App Owner Attestation | `Application.ReadWrite.All`, `Directory.Read.All` (the write deactivates the apps nobody answered for); the [setup script](../setup/backend-identity.md#set-it-up-with-the-script) grants them when `-Automations` names `AppOwnerAttestation`, next to the reports you use |
 | Revoke Inactive Admin Account Sessions | `User.ReadWrite.All`, `AuditLog.Read.All` |
+| Hard Deletion Protection for T0/T1 Objects | `Directory.Read.All`, `Policy.Read.All`, `RoleManagement.Read.Directory`, `PrivilegedEligibilitySchedule.Read.AzureADGroup`, `Policy.Read.PermissionGrant` (the reads of T0 Protection) and `HardDeletionSetting.ReadWrite.Enable` (the write, which can only switch the protection on); optionally Reader on the tenant root management group; the [setup script](../setup/backend-identity.md#hard-deletion-protection) grants the six when `-Automations` names `HardDeletionProtection` |
 | Baseline Drift Report, Permission Watch, T0 Rights Watch | read permissions only, four for the [Drift Report](../setup/backend-identity.md#baseline-drift-report), five for [Permission Watch](permission-watch.md#set-it-up), and six for the T0 Rights Watch: Permission Watch's five plus `Policy.Read.PermissionGrant` ([setup](../setup/backend-identity.md#permission-watch)) |
 | Tenant Documentation | read permissions only: the Drift Report's four plus `Directory.Read.All`; writing to the repository needs Azure DevOps membership or a GitHub App, not a Graph permission ([setup](../setup/backend-identity.md#tenant-documentation)) |
 
@@ -194,6 +197,61 @@ the roles that name a policy read Unknown, and the run history lists each of the
   the watched rights.
 - **Renaming a T0 custom role reports all of its holders as new**, because the watch
   names a role by its display name, as Permission Watch does (backlog I43).
+
+## Hard Deletion Protection for T0/T1 Objects
+
+T0 Protection lists every T0 object without Hard Deletion Protection, and the admin center
+protects at most 20 objects per operation. This job does that work on every run, so a new
+T0 or T1 object does not stay unprotected until somebody works through the list again.
+It sets Hard Deletion Protection (`isHardDeleteProtectionEnabled`) and nothing else: it
+never adds accounts to the protection group and never makes a group role-assignable
+([ADR 0031](../adr/0031-auto-protect-sets-hard-deletion-protection-only.md)).
+
+- **It protects the objects T0 Protection lists**, with no definition of its own
+  ([Tiering](tiering.md#t0-protection)). **T0** is every T0 row. **T1** is the admin
+  accounts with a T1 directory role and no T0 role, and the service principals holding a
+  T1 Microsoft Graph application permission or a T1 directory role and no T0 right, with
+  their app registrations in your tenant. Roles and permissions name no T1 groups, so
+  with only T1 checked the *Groups* box is disabled and says why.
+- **Tiers and object types are checkboxes**, all on by default: T0, T1, users, groups,
+  app registrations and service principals. A job with no tier checked cannot be saved.
+- **Skipped, and named in the run history:** users and groups synced from on-premises
+  (Hard Deletion Protection covers cloud-only users and groups), service principals of
+  Microsoft's own apps, role-assignable groups, and objects the run could not read in
+  full: a user whose sync state, or a group whose own read, failed, and a service
+  principal whose Microsoft ownership could not be read. A skipped object makes
+  the run neither partial nor failed.
+- **Role-assignable groups are left out.** Setting the protection on one needs
+  Privileged Role Administrator, which would give the backend identity Global
+  Administrator's reach for a few groups. Protect them in the Microsoft Entra admin
+  center; the setup page says so under the *Groups* box, and T0 Protection keeps counting
+  them.
+- **It protects only what its own run read as unprotected.** When a source T0 Protection
+  reads could not be read, such as Azure or a role read, the run names it in one row; the
+  objects only that source would have listed are not protected. Objects that already have
+  the protection are counted in one row per run, not listed.
+- **Dry Run lists each object** as *[DRY RUN] Would set Hard Deletion Protection* and
+  writes nothing. **Live** sets the protection on one object after another (*Set Hard
+  Deletion Protection*). Before the first write it checks that its token holds
+  `HardDeletionSetting.ReadWrite.Enable`; without it the run fails before writing
+  anything and names the missing permission. A write that fails for one object, a 403
+  included, is named, and the run goes on with the rest. A read that fails before any
+  write fails the run: *Run failed before any write: the objects could not be read*. The
+  job keeps no records: every run reads the tenant again.
+- **The protection cannot be undone.** It does not stop a soft delete; it blocks the
+  permanent deletion for the first seven days after one. That also bounds the cost of a
+  mistake, which is why the job has no exclusion list.
+- **The mail goes to your recipients**, not to object owners, only when a Live run
+  protected at least one object, or failed in full or for some objects. It carries counts per object type; the names
+  are in the run history only. Dry Run mails the preview recipients, as every job does.
+- **It runs as the backend identity only**, never in the Delegated mode, *Run Now*
+  included. Without Entra ID P2 eligible roles cannot be read: the admin accounts come
+  from active assignments only, and the run says so. Without Reader on the tenant root
+  management group the groups holding Azure rights are not read, and every run names that
+  gap.
+
+T0 Protection's fix *T0 objects without Hard Deletion Protection* links to the job, and
+once the job is set up, it shows when the job last ran.
 
 ## App Credential Expiry Notifications
 

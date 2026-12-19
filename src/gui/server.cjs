@@ -2453,6 +2453,18 @@ function orphanedAppCleanupProblem(templateId, parameters, executionMode) {
   return "Orphaned App Cleanup needs a fallback owner to run in Live: the apps it disables have no owner to tell. Add one under Fallback owners, or keep the job in Dry Run.";
 }
 
+/**
+ * Why a Hard Deletion Protection job may not be saved, or null — also null
+ * for every other template. With neither tier checked it would protect
+ * nothing (spec hard-deletion-protection-job, decision 31); the run refuses
+ * it too, because the scheduler bypasses these routes.
+ */
+function hardDeletionProtectionProblem(templateId, parameters) {
+  if (templateId !== "hard-deletion-protection") return null;
+  if (parameters?.includeT0 === true || parameters?.includeT1 === true) return null;
+  return "Check T0, T1 or both: with no tier selected the Hard Deletion Protection job would protect nothing.";
+}
+
 // ── Automations API — create ─────────────────────────────────
 /** Creates a new automation from a built-in template. The server generates
  *  the id, timestamps, and computes the initial nextRunAt based on the
@@ -2466,6 +2478,7 @@ app.post("/api/automations", requireIdemflowAdmin, (req, res) => {
   const invalid =
     tenantDocParametersProblem(body.templateId, body.parameters) ||
     orphanedAppCleanupProblem(body.templateId, body.parameters, body.executionMode) ||
+    hardDeletionProtectionProblem(body.templateId, body.parameters) ||
     quarterHourlyProblem(body.templateId, body.schedule);
   if (invalid) return res.status(400).json({ error: invalid });
 
@@ -2549,6 +2562,10 @@ app.put("/api/automations/:id", requireIdemflowAdmin, (req, res) => {
   }
   if ("parameters" in updates || "templateId" in updates || "executionMode" in updates) {
     const invalid = orphanedAppCleanupProblem(updated.templateId, updated.parameters, updated.executionMode);
+    if (invalid) return res.status(400).json({ error: invalid });
+  }
+  if ("parameters" in updates || "templateId" in updates) {
+    const invalid = hardDeletionProtectionProblem(updated.templateId, updated.parameters);
     if (invalid) return res.status(400).json({ error: invalid });
   }
   if ("schedule" in updates || "templateId" in updates) {

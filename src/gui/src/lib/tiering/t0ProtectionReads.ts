@@ -16,17 +16,16 @@ import {
   PIM_GROUP_READ_SCOPES,
   PIM_READ_SCOPES,
 } from "@/config/authConfig";
-import { InteractionRequiredAuthError } from "@azure/msal-browser";
-import type { ActiveTenantSession } from "@/contexts/TenantContext";
+import { isMicrosoftOwned } from "@/lib/apps/microsoftTenant";
+import { runPool } from "@/lib/concurrency/runPool";
+import { GraphApiError, getErrorMessage, isPremiumLicenseError } from "@/lib/errors";
 import {
   AZURE_MANAGEMENT_GROUP_QUERY,
   AZURE_SUBSCRIPTION_QUERY,
   type ArgManagementGroupRow,
   type ArgSubscriptionRow,
-} from "@/lib/access/resolvers/azure";
-import { runPool } from "@/lib/concurrency/runPool";
-import { GraphApiError, getErrorMessage, isPremiumLicenseError } from "@/lib/errors";
-import { runResourceGraphQuery, type ArmSession } from "@/lib/graph/arm";
+  type ResourceGraphRunner,
+} from "@/lib/graph/armScope";
 import { graphBatch, type BatchResult } from "@/lib/graph/graphBatch";
 import { fetchAllPages, type GraphFetchFn } from "@/lib/graphHelpers";
 import { GROUP_NAME_PREFIX_FULL } from "@/lib/naming";
@@ -42,7 +41,7 @@ import {
   azureCountedRows,
   isServicePrincipal,
   isUser,
-  t0GraphPermissionHolders,
+  graphPermissionHolders,
   type ActiveInstance,
   type AppRegistration,
   type AzureGroupGrant,
@@ -50,6 +49,7 @@ import {
   type DirectoryFacts,
   type DirectoryPrincipal,
   type GraphPermissionGrant,
+  type GraphPermissionHolder,
   type GroupEligibility,
   type GroupLookup,
   type GroupRef,
@@ -57,7 +57,6 @@ import {
   type ProtectionGroup,
   type Read,
   type RoleGrant,
-  type T0ServicePrincipal,
 } from "@/lib/tiering/t0Protection";
 import type { CaPolicy } from "@/types/conditionalAccess";
 import type { GraphErrorResponse, GraphPagedResponse } from "@/types/graph";
@@ -177,6 +176,11 @@ export async function readAuNames(graphFetch: GraphFetchFn, auIds: string[]): Pr
   );
 }
 
+/** MSAL's InteractionRequiredAuthError, by name: importing MSAL's class would pull the browser library into the backend bundle. */
+function isInteractionRequired(err: unknown): boolean {
+  return err instanceof Error && err.name === "InteractionRequiredAuthError";
+}
+
 export async function read<T>(load: () => Promise<T>, reasonOf: (err: unknown) => string = getErrorMessage): Promise<Read<T>> {
   try {
     return { ok: true, value: await load() };
@@ -185,7 +189,7 @@ export async function read<T>(load: () => Promise<T>, reasonOf: (err: unknown) =
       ok: false,
       reason: reasonOf(err),
       ...(isPremiumLicenseError(err) ? { unlicensed: true } : {}),
-      ...(err instanceof InteractionRequiredAuthError ? { signInRequired: true } : {}),
+      ...(isInteractionRequired(err) ? { signInRequired: true } : {}),
     };
   }
 }
@@ -292,18 +296,18 @@ async function readGroupsById(graphFetch: GraphFetchFn, ids: readonly string[]):
 }
 
 /**
- * Which of these users are synced from on-premises. Batched per user rather than one
+ * Whether each of these users is synced from on-premises. Batched per user rather than one
  * tenant-wide filter: in a hybrid tenant nearly every user is synced. A sub-request that
- * fails leaves its user out, so it is judged like a cloud-only account, never "not applicable".
+ * fails leaves its user out: the page judges it like a cloud-only account, never "not
+ * applicable", and the Hard Deletion Protection job skips it (spec hard-deletion-protection-job, decision 27).
  */
-async function readSyncedUsers(graphFetch: GraphFetchFn, ids: readonly string[]): Promise<ReadonlySet<string>> {
+async function readUserSync(graphFetch: GraphFetchFn, ids: readonly string[]): Promise<ReadonlyMap<string, boolean>> {
   const results = await graphBatch(graphFetch, ids.map((id) => ({ id, url: userSyncUrl(id) })), SCOPES);
-  return new Set(
-    ids.filter(
-      (id) =>
-        results.get(id)?.status === 200 &&
-        (results.get(id)?.body as { onPremisesSyncEnabled?: boolean | null } | undefined)?.onPremisesSyncEnabled === true,
-    ),
+  return new Map(
+    ids.flatMap((id) => {
+      const res = results.get(id);
+      return res?.status === 200 ? [[id, (res.body as { onPremisesSyncEnabled?: boolean | null }).onPremisesSyncEnabled === true] as const] : [];
+    }),
   );
 }
 
@@ -311,23 +315,27 @@ async function readSyncedUsers(graphFetch: GraphFetchFn, ids: readonly string[])
  * Decisions 26 e, 91: each service principal's name and its app registration in this tenant.
  * `/applications(appId=…)` answering 404 means the app is registered in another tenant (or is
  * Microsoft's), and a managed identity has none: no app registration to protect. Every id gets
- * an entry.
+ * an entry. Beside them, whether Microsoft owns each service principal (spec hard-deletion-protection-job,
+ * decision 36), from the same read; one whose read failed is absent, so its ownership stays unknown (decision 38).
  */
 async function readAppRegistrations(
   graphFetch: GraphFetchFn,
   ids: readonly string[],
-): Promise<Map<string, AppRegistration>> {
+): Promise<{ applications: Map<string, AppRegistration>; microsoftOwned: Map<string, boolean> }> {
   const spResults = await graphBatch(
     graphFetch,
-    ids.map((id) => ({ id, url: `/servicePrincipals/${id}?$select=id,appId,displayName,servicePrincipalType` })),
+    ids.map((id) => ({ id, url: `/servicePrincipals/${id}?$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId` })),
     SCOPES,
   );
   const sps = new Map(
     ids.flatMap((id) => {
       const res = spResults.get(id);
-      return res?.status === 200 ? [[id, res.body as { appId?: string; displayName?: string; servicePrincipalType?: string }] as const] : [];
+      return res?.status === 200
+        ? [[id, res.body as { appId?: string; displayName?: string; servicePrincipalType?: string; appOwnerOrganizationId?: string | null }] as const]
+        : [];
     }),
   );
+  const microsoftOwned = new Map([...sps].map(([id, sp]) => [id, isMicrosoftOwned(sp.appOwnerOrganizationId)]));
   // A managed identity has no app registration.
   const withApp = [...sps].filter(([, sp]) => sp.appId && sp.servicePrincipalType !== "ManagedIdentity");
   const apps = await graphBatch(
@@ -336,7 +344,7 @@ async function readAppRegistrations(
     SCOPES,
   );
 
-  return new Map(
+  const applications = new Map(
     ids.map((id) => {
       const sp = sps.get(id);
       const app = apps.get(id);
@@ -344,9 +352,10 @@ async function readAppRegistrations(
       if (!sp) application = { unreadable: getErrorMessage(batchError(spResults.get(id))) };
       else if (app?.status === 200) application = app.body as { id: string; displayName: string };
       else if (app && app.status !== 404) application = { unreadable: getErrorMessage(batchError(app)) };
-      return [id, application];
+      return [id, application] as const;
     }),
   );
+  return { applications, microsoftOwned };
 }
 
 /**
@@ -374,10 +383,11 @@ async function readAppOwners(
 
 /**
  * Decision 26 e: Microsoft Graph's service principal, every app role assignment on it, and
- * the T0 ones. `appRoleId` cannot be filtered by Graph, so the T0 selection happens here; the
- * holders' app registrations are read with every other listed service principal's.
+ * the T0 and T1 ones (spec hard-deletion-protection-job, decision 35). `appRoleId` cannot be
+ * filtered by Graph, so the selection happens here, in one pass; the holders' app registrations
+ * are read with every other listed service principal's.
  */
-async function readT0ServicePrincipals(graphFetch: GraphFetchFn): Promise<T0ServicePrincipal[]> {
+async function readGraphPermissionHolders(graphFetch: GraphFetchFn): Promise<GraphPermissionHolder[]> {
   const res = await graphFetch(GRAPH_SERVICE_PRINCIPAL_URL, { scopes: SCOPES });
   const graphSp = ((await res.json()) as GraphPagedResponse<{ id: string }>).value[0];
   // No Microsoft Graph service principal: nothing here can hold its permissions.
@@ -387,7 +397,7 @@ async function readT0ServicePrincipals(graphFetch: GraphFetchFn): Promise<T0Serv
     `/servicePrincipals/${graphSp.id}/appRoleAssignedTo?$select=appRoleId,principalId,principalType,principalDisplayName&$top=999`,
     SCOPES,
   );
-  return [...t0GraphPermissionHolders(grants)].map(([id, holder]) => ({ id, displayName: holder.displayName, permissions: holder.permissions }));
+  return graphPermissionHolders(grants);
 }
 
 /**
@@ -402,7 +412,7 @@ export async function readDirectoryFacts(graphFetch: GraphFetchFn, betaBase: str
     read(() => fetchAllPages<RoleGrant>(graphFetch, ACTIVE_ROLES_URL, SCOPES)),
     read(() => fetchAllPages<ActiveInstance>(graphFetch, ACTIVE_INSTANCES_URL, PIM_READ_SCOPES)),
     read(() => fetchAllPages<RoleGrant>(graphFetch, ELIGIBLE_ROLES_URL, PIM_READ_SCOPES)),
-    read(() => readT0ServicePrincipals(graphFetch)),
+    read(() => readGraphPermissionHolders(graphFetch)),
     ...HDP_KINDS.map((kind) =>
       read(async (): Promise<ReadonlySet<string>> => {
         const objects = await fetchAllPages<{ id: string }>(graphFetch, hardDeletionUrl(betaBase, kind), SCOPES);
@@ -433,7 +443,7 @@ export async function readDirectoryFacts(graphFetch: GraphFetchFn, betaBase: str
 
   let groupEligibility = holdingEligibility;
 
-  // Third round, per service principal holding a role or a T0 permission: its app registration
+  // Third round, per service principal holding a role or a T0 or T1 Graph permission: its app registration
   // (decisions 91, 96).
   const servicePrincipalIds = unique([
     ...(graphPermissions.ok ? graphPermissions.value.map((sp) => sp.id) : []),
@@ -441,7 +451,11 @@ export async function readDirectoryFacts(graphFetch: GraphFetchFn, betaBase: str
     ...idsIn(members, (u) => u, isServicePrincipal),
     ...idsIn(owners, (u) => u, isServicePrincipal),
   ]);
-  const servicePrincipalApps = await read(() => readAppRegistrations(graphFetch, servicePrincipalIds));
+  const registrationsRead = await read(() => readAppRegistrations(graphFetch, servicePrincipalIds));
+  const servicePrincipalApps: Read<ReadonlyMap<string, AppRegistration>> = registrationsRead.ok
+    ? { ok: true, value: registrationsRead.value.applications }
+    : registrationsRead;
+  const microsoftServicePrincipals: ReadonlyMap<string, boolean> = registrationsRead.ok ? registrationsRead.value.microsoftOwned : new Map();
 
   // Then the owners of the ones the rules can list as T0 (ADR 0012: an unprotected owner of a
   // T0 application is a takeover precondition): a T0 Graph permission, a T0 role held directly,
@@ -460,7 +474,7 @@ export async function readDirectoryFacts(graphFetch: GraphFetchFn, betaBase: str
         })
       : [];
   const t0ServicePrincipalIds = unique([
-    ...(graphPermissions.ok ? graphPermissions.value.map((sp) => sp.id) : []),
+    ...(graphPermissions.ok ? graphPermissions.value.filter((sp) => sp.tier === "t0").map((sp) => sp.id) : []),
     ...t0Grants.filter((g) => isServicePrincipal(g.principal)).map((g) => g.principalId),
     ...inT0Groups(members),
     ...inT0Groups(owners),
@@ -477,10 +491,10 @@ export async function readDirectoryFacts(graphFetch: GraphFetchFn, betaBase: str
     ...idsIn(holdingEligibility, (e) => e.principal, isUser),
   ]);
   const userIds = unique([...roleUserIds, ...idsIn(appOwners, (u) => u, isUser)]);
-  const [memberOf, ownedObjects, syncedRoleUsers] = await Promise.all([
+  const [memberOf, ownedObjects, roleUserSync] = await Promise.all([
     read(() => readPerObject<GroupRef>(graphFetch, userIds, (id) => userGroupsUrl(id, "memberOf"), SCOPES)),
     read(() => readPerObject<GroupRef>(graphFetch, userIds, (id) => userGroupsUrl(id, "ownedObjects"), SCOPES)),
-    read(() => readSyncedUsers(graphFetch, roleUserIds)),
+    read(() => readUserSync(graphFetch, roleUserIds)),
   ]);
 
   // Fifth round (decision 86): PIM for Groups eligibility of the role-assignable groups those
@@ -513,18 +527,19 @@ export async function readDirectoryFacts(graphFetch: GraphFetchFn, betaBase: str
     scopeNames,
     graphPermissions,
     servicePrincipalApps,
+    microsoftServicePrincipals,
     appOwners,
     hdp: { users: hdp[0], groups: hdp[1], applications: hdp[2], servicePrincipals: hdp[3] },
-    syncedRoleUsers,
+    roleUserSync,
   };
 }
 
 /** Why Azure Resource Graph answered nothing usable, in plain words. */
 function azureReason(err: unknown): string {
-  if (err instanceof InteractionRequiredAuthError)
+  if (isInteractionRequired(err))
     return "Azure needs you to sign in, which this page does not ask for: sign in on T0 Protection.";
   if (err instanceof GraphApiError && err.status === 403)
-    return "No read access at the tenant root management group: the signed-in account needs at least Reader there.";
+    return "No read access at the tenant root management group: the account reading it (yours on this page, the backend identity in the scheduled job) needs at least Reader there.";
   return `Azure Resource Graph could not be read: ${getErrorMessage(err)}`;
 }
 
@@ -568,12 +583,12 @@ export interface AzureFacts {
  * so only groups that still exist are kept.
  */
 async function readAzurePreconditions(
-  session: ActiveTenantSession,
+  run: ResourceGraphRunner,
   rootMg: string,
   graphFetch: GraphFetchFn,
 ): Promise<AzurePreconditionFacts> {
   const reach = azureCountedReach(
-    await runResourceGraphQuery<AzureRoleRow>(session, GROUP_TIER0_REACH_QUERY, [rootMg], "AtScopeAndBelow"),
+    (await run(GROUP_TIER0_REACH_QUERY, rootMg, "AtScopeAndBelow")) as AzureRoleRow[],
   );
   if (reach.size === 0) return { reaching: [], others: [] };
   const reachingIds = [...reach].filter(([, r]) => reachesSeveralSubscriptions(r)).map(([id]) => id);
@@ -582,10 +597,10 @@ async function readAzurePreconditions(
     readExistingGroups(graphFetch, [...reach.keys()]),
     // Names only label the rows; without them the id shows.
     reachingIds.length > 0
-      ? runResourceGraphQuery<ArgManagementGroupRow>(session, AZURE_MANAGEMENT_GROUP_QUERY, [rootMg]).catch(() => [])
+      ? (run(AZURE_MANAGEMENT_GROUP_QUERY, rootMg) as Promise<ArgManagementGroupRow[]>).catch(() => [])
       : [],
     needsSubscriptionNames
-      ? runResourceGraphQuery<ArgSubscriptionRow>(session, AZURE_SUBSCRIPTION_QUERY, [rootMg]).catch(() => [])
+      ? (run(AZURE_SUBSCRIPTION_QUERY, rootMg) as Promise<ArgSubscriptionRow[]>).catch(() => [])
       : [],
   ]);
   const mgName = new Map(mgNames.map((m) => [m.mgId, m.displayName]));
@@ -620,20 +635,18 @@ async function readAzurePreconditions(
  * root included. One Resource Graph query at the tenant root management group (its id is the
  * tenant id) with `AtScopeAndBelow`; a refused query is unknown, never "no groups" (decision 69).
  * A principal that is no group (404) or a deleted one is left out. Beside it, with an outcome
- * of their own, the takeover preconditions (ADR 0014).
+ * of their own, the takeover preconditions (ADR 0014). `run` asks Resource Graph: from the
+ * signed-in session in the browser, from an app-only token in the backend.
  */
 export async function readAzureGrants(
-  resolveSession: () => Promise<ActiveTenantSession>,
+  run: ResourceGraphRunner,
+  rootMg: string,
   graphFetch: GraphFetchFn,
-  silentOnly = false,
 ): Promise<Read<AzureFacts>> {
   return read(async () => {
-    // The flag rides on the session down to executeArmFetch (decision 10b: no sign-in prompt).
-    const session: ArmSession = { ...(await resolveSession()), silentOnly };
-    const rootMg = session.account?.tenantId || session.tenant.id;
     const [grants, preconditions] = await Promise.all([
-      readManagementGroupGrants(session, rootMg, graphFetch),
-      read(() => readAzurePreconditions(session, rootMg, graphFetch), azureReason),
+      readManagementGroupGrants(run, rootMg, graphFetch),
+      read(() => readAzurePreconditions(run, rootMg, graphFetch), azureReason),
     ]);
     return { grants, preconditions };
   }, azureReason);
@@ -641,17 +654,17 @@ export async function readAzureGrants(
 
 /** The table's Azure rows (decision 26 b), as they were read before the preconditions existed. */
 async function readManagementGroupGrants(
-  session: ActiveTenantSession,
+  run: ResourceGraphRunner,
   rootMg: string,
   graphFetch: GraphFetchFn,
 ): Promise<AzureGroupGrant[]> {
   const rows = azureCountedRows(
-    await runResourceGraphQuery<AzureRoleRow>(session, MANAGEMENT_GROUP_ROLES_QUERY, [rootMg], "AtScopeAndBelow"),
+    (await run(MANAGEMENT_GROUP_ROLES_QUERY, rootMg, "AtScopeAndBelow")) as AzureRoleRow[],
   );
   if (rows.length === 0) return [];
   const [mgNames, groups] = await Promise.all([
     // Names only label "Listed because"; without them the id shows.
-    runResourceGraphQuery<ArgManagementGroupRow>(session, AZURE_MANAGEMENT_GROUP_QUERY, [rootMg]).catch(() => []),
+    (run(AZURE_MANAGEMENT_GROUP_QUERY, rootMg) as Promise<ArgManagementGroupRow[]>).catch(() => []),
     readGroupsById(graphFetch, unique(rows.map((r) => r.principalId))),
   ]);
   const nameOf = new Map(mgNames.map((m) => [m.mgId, m.displayName]));

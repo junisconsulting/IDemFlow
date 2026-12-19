@@ -6,6 +6,8 @@ import { useGroupNamingConvention } from "@/hooks/useNamingConvention";
 import { useActiveTenantKey, useTenantContext } from "@/contexts/TenantContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { CLOUDS } from "@/config/clouds";
+import { getErrorMessage } from "@/lib/errors";
+import { runResourceGraphQuery, type ArmSession } from "@/lib/graph/arm";
 import { buildT0Protection, type Read, type T0Protection } from "@/lib/tiering/t0Protection";
 import { readAzureGrants, readDirectoryFacts, type AzureFacts } from "@/lib/tiering/t0ProtectionReads";
 
@@ -61,8 +63,19 @@ export function useT0Protection({
   const verdicts = useCustomRoleVerdicts();
   const azure = useQuery({
     queryKey: ["t0Protection", tenantKey, silentAzure ? "azureSilent" : "azure"],
-    queryFn: () =>
-      cloud === "global" ? readAzureGrants(resolveActiveSession, graphFetch, silentAzure) : AZURE_GLOBAL_ONLY,
+    queryFn: async (): Promise<Read<AzureFacts>> => {
+      if (cloud !== "global") return AZURE_GLOBAL_ONLY;
+      let session: ArmSession;
+      try {
+        // The flag rides on the session down to executeArmFetch (decision 10b: no sign-in prompt).
+        session = { ...(await resolveActiveSession()), silentOnly: silentAzure };
+      } catch (err) {
+        return { ok: false, reason: `Azure Resource Graph could not be read: ${getErrorMessage(err)}` };
+      }
+      // The tenant root management group is named with the tenant id.
+      const rootMg = session.account?.tenantId || session.tenant.id;
+      return readAzureGrants((query, mg, filter) => runResourceGraphQuery(session, query, [mg], filter), rootMg, graphFetch);
+    },
     staleTime: (query) => (query.state.data?.ok === false && query.state.data.signInRequired ? 0 : staleTime),
     enabled: !skipAzure,
   });

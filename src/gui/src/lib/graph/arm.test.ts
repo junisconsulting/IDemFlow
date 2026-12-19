@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { parseAzureScope, runResourceGraphQuery } from "@/lib/graph/arm";
+import { InteractionRequiredAuthError } from "@azure/msal-browser";
+import { executeArmFetch, runResourceGraphQuery, type ArmSession } from "@/lib/graph/arm";
+import { parseAzureScope } from "@/lib/graph/armScope";
 import type { ActiveTenantSession } from "@/contexts/TenantContext";
 
 describe("runResourceGraphQuery", () => {
@@ -32,6 +34,30 @@ describe("runResourceGraphQuery", () => {
     const { url, body } = await sent(["root"], "AtScopeAndBelow");
     expect(url).toContain("api-version=2022-10-01");
     expect(body.options.authorizationScopeFilter).toBe("AtScopeAndBelow");
+  });
+});
+
+describe("executeArmFetch", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("never opens a popup for a silent-only session (the start page, decision 10b): MSAL's error reaches the caller", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const acquireTokenPopup = vi.fn();
+    const session = {
+      tenant: { displayName: "Test" },
+      account: { tenantId: "t" },
+      instance: {
+        acquireTokenSilent: async () => {
+          throw new InteractionRequiredAuthError("interaction_required");
+        },
+        acquireTokenPopup,
+      },
+      silentOnly: true,
+    } as unknown as ArmSession;
+    await expect(executeArmFetch(session, "https://management.azure.com/x", {})).rejects.toBeInstanceOf(InteractionRequiredAuthError);
+    expect(acquireTokenPopup).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 

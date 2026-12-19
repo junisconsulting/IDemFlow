@@ -18,7 +18,10 @@ import { TaskFilterChip } from "@/components/tiering/TaskList";
 import { TakeoverPreconditionsSection } from "@/components/tiering/protection/TakeoverPreconditionsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useActiveTenantKey } from "@/contexts/TenantContext";
 import { useT0Protection } from "@/hooks/useT0Protection";
+import { useAutomations } from "@/hooks/useAutomations";
+import { hdpJobLink } from "@/lib/automations/hardDeletionJob";
 import { protectionTasks } from "@/lib/tiering/protectionTasks";
 import type { ProtectionRow } from "@/lib/tiering/t0Protection";
 
@@ -36,6 +39,11 @@ export function TieringProtectionPage() {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<TaskFilter | null>(null);
+  // The Hard Deletion Protection job's line, home tenant only (the job protects nothing else);
+  // a non-Operator's refused read leaves it out silently.
+  const home = useActiveTenantKey() === "home";
+  const automations = useAutomations(home);
+  const hdpJob = home ? hdpJobLink(automations) : null;
 
   const rows = protection?.rows ?? NO_ROWS;
   const tasks = useMemo(() => protection && protectionTasks(protection), [protection]);
@@ -92,7 +100,7 @@ export function TieringProtectionPage() {
         />
       )}
 
-      <ProtectionTaskList list={tasks} active={activeFilter} onShow={setFilter} />
+      <ProtectionTaskList list={tasks} active={activeFilter} onShow={setFilter} hdpJob={hdpJob} />
 
       {protection?.activeOnly && (
         <Notice icon={Info}>

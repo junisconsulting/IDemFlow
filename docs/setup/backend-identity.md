@@ -4,10 +4,12 @@ Every scheduled job runs as the backend identity, and it sends their mail. On Ap
 Functions or Container Apps, make it a managed identity: Azure issues its token, and no
 secret is stored anywhere. Elsewhere it is an app registration with a client secret.
 Without a backend identity, jobs run only on *Run Now*, as you, and the two reports, the
-T0 Rights Watch and Tenant Documentation not at all.
+T0 Rights Watch, Tenant Documentation and Hard Deletion Protection for T0/T1 Objects not
+at all.
 
 The script below grants the permissions of the two reports, the T0 Rights Watch and Tenant
-Documentation, and of App Owner Attestation when you name it. The other jobs need the
+Documentation, and of App Owner Attestation and Hard Deletion Protection for T0/T1 Objects
+when you name them. The other jobs need the
 application permissions listed under
 [Scheduled jobs](../features/scheduled-jobs.md#which-identity-runs-a-job), granted by hand.
 
@@ -62,10 +64,13 @@ default run, because its `Application.ReadWrite.All` can add a password to every
 registration and sign in as it, and delete any, which makes the backend identity a T0
 workload identity (the app cleanup jobs need the same permission, granted by hand):
 name it with `-Automations AppOwnerAttestation`, on every re-run too; a re-run
-without it leaves its permissions alone and lists them as not needed by that run. Several
+without it leaves its permissions alone and lists them as not needed by that run.
+[Hard Deletion Protection](#hard-deletion-protection) is never in a default run either,
+because it writes to the tenant: name it with `-Automations HardDeletionProtection`, on
+every re-run too. Several
 automations are a list, which only a call inside PowerShell passes (`pwsh -File` hands
 `A,B` over as one word):
-`./scripts/Initialize-IdemFlowBackendIdentity.ps1 … -Automations PermissionWatch, DriftReport, TenantDocumentation, AppOwnerAttestation`.
+`./scripts/Initialize-IdemFlowBackendIdentity.ps1 … -Automations PermissionWatch, DriftReport, TenantDocumentation, AppOwnerAttestation, HardDeletionProtection`.
 `-SkipExchange` leaves Exchange alone.
 
 Exchange Online's `Test-ServicePrincipalAuthorization` shows the mailbox scope at once (it
@@ -180,6 +185,42 @@ Save the address IDemFlow is reached at under **Settings → Notifications → C
 IDemFlow URL**: the mail's buttons and links back into IDemFlow (the watch page, the
 holders of a watch, its execution history) come from it, and while it is empty the mails
 carry none. The *Permission Watch* template's document link is not used by this mail.
+
+## Hard Deletion Protection
+
+The **Hard Deletion Protection for T0/T1 Objects** job reads the objects T0 Protection
+lists and, in Live, sets Hard Deletion Protection on those of the checked tiers and object
+types that do not have it yet ([what it does](../features/scheduled-jobs.md#hard-deletion-protection-for-t0t1-objects)).
+It mails its recipients only when a Live run protected an object or failed.
+
+It needs the same setup as the drift report above — points 1, 3, 4, 5 and 7 apply
+unchanged; the mail's button opens the job's run history at the IDemFlow URL (Settings →
+Notifications → Content), and while that is empty the button is dropped — plus:
+
+1. **Six application permissions on the backend identity.** The script grants them when
+   `-Automations` names `HardDeletionProtection`:
+
+   | Permission | Read for |
+   | --- | --- |
+   | `Directory.Read.All` | users, groups, applications and service principals, group members and owners, and their Hard Deletion Protection |
+   | `Policy.Read.All` | the groups Conditional Access policies include or exclude |
+   | `RoleManagement.Read.Directory` | directory role assignments, PIM eligibility and custom roles |
+   | `PrivilegedEligibilitySchedule.Read.AzureADGroup` | PIM for Groups eligibility of role-holding groups |
+   | `Policy.Read.PermissionGrant` | the app consent policies custom roles name, to judge which custom roles are T0 |
+   | `HardDeletionSetting.ReadWrite.Enable` | **the write:** it sets Hard Deletion Protection, and can only switch it on |
+
+   With these alone the backend identity protected users, cloud-only groups, app
+   registrations and service principals, with no directory role (verified live
+   2026-12-19); the script assigns none. A **role-assignable group** answered 403 also
+   with the Microsoft Entra Backup Administrator role and was protected only with
+   Privileged Role Administrator, so the job leaves those groups out: protect them in the
+   admin center. Before its first write the job checks that its token holds
+   `HardDeletionSetting.ReadWrite.Enable`; without it the run stops before writing
+   anything and names the missing permission.
+2. **Optional: Reader on the tenant root management group**, assigned by hand (Azure
+   portal → Management groups → Tenant Root Group → Access control (IAM)). The job reads
+   the groups holding Azure rights through Azure Resource Graph with it; without it every
+   run names that gap and protects no group that only Azure would list.
 
 ## Tenant documentation
 

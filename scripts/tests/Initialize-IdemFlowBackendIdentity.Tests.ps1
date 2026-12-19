@@ -26,8 +26,8 @@
         mailbox at the sender address, stops the run before any write; an alias is scoped by
         the mailbox's primary address; the signed-in accounts are shown
       * -WhatIf writes nothing, to Graph or to Exchange
-      * App Owner Attestation's permissions only when -Automations names it; a re-run
-        that does not name it lists them as not needed by that run
+      * App Owner Attestation's and Hard Deletion Protection's permissions only when
+        -Automations names them; a re-run that does not name them lists them as not needed by that run
 
     Run:  pwsh -NoProfile -File scripts/tests/Initialize-IdemFlowBackendIdentity.Tests.ps1
     Exits non-zero when an assertion fails.
@@ -73,6 +73,7 @@ $table = & ([scriptblock]::Create([regex]::Match((Get-Content $SCRIPT -Raw), '(?
 $declared = @($table | Where-Object { -not $_.OptIn } | ForEach-Object { $_.Permissions } | Select-Object -Unique)
 $all = @($table | ForEach-Object { $_.Permissions } | Select-Object -Unique)
 $attestation = @(($table | Where-Object { $_.Name -eq 'AppOwnerAttestation' }).Permissions)
+$hdp = @(($table | Where-Object { $_.Name -eq 'HardDeletionProtection' }).Permissions)
 Assert-True (@($table).Count -ge 3 -and $declared.Count -ge 9 -and $attestation.Count -eq 2) 'parses the permission table (anchor — an unparsed table would prove nothing)'
 
 <# Microsoft Graph's service principal: every permission of the table, plus two IDemFlow never asks for. #>
@@ -321,7 +322,7 @@ $err = Invoke-Setup (New-ManagedIdentityWorld -Granted $declared) $mi (& $exo "P
 Assert-True ($null -eq $err -and $global:Writes.Count -eq 0 -and $global:ExoWrites.Count -eq 0) "a fully configured identity gets no write at all ($err)"
 $err = Invoke-Setup (New-ManagedIdentityWorld -Granted $all) $mi (& $exo "PrimarySmtpAddress -eq '$SENDER'")
 Assert-True ($null -eq $err -and $global:Writes.Count -eq 0 -and (& $said 'Also held, needed by none of PermissionWatch, T0RightsWatch, DriftReport, TenantDocumentation .*Application\.ReadWrite\.All')) "a re-run that leaves App Owner Attestation out lists its grants as not needed by that run ($err)"
-$err = Invoke-Setup (New-ManagedIdentityWorld -Granted $all) ($mi + @{ Automations = @('PermissionWatch', 'T0RightsWatch', 'DriftReport', 'AppOwnerAttestation') }) (& $exo "PrimarySmtpAddress -eq '$SENDER'")
+$err = Invoke-Setup (New-ManagedIdentityWorld -Granted $all) ($mi + @{ Automations = @('PermissionWatch', 'T0RightsWatch', 'DriftReport', 'AppOwnerAttestation', 'HardDeletionProtection') }) (& $exo "PrimarySmtpAddress -eq '$SENDER'")
 Assert-True ($null -eq $err -and $global:Writes.Count -eq 0 -and -not (& $said 'Also held')) "one that names it reports nothing ($err)"
 Invoke-Setup (New-ManagedIdentityWorld -Granted $declared) $mi (& $exo "(PrimarySmtpAddress -eq '$SENDER')") | Out-Null
 Assert-True ($global:ExoWrites.Count -eq 0) 'leaves a scope alone that Exchange stored in brackets'
@@ -375,6 +376,10 @@ Assert-True ($global:ExoWrites.Count -eq 0) 'and leaves Exchange alone'
 $err = Invoke-Setup (New-ManagedIdentityWorld) @{ IdentityId = $MI_OID; Automations = @('AppOwnerAttestation'); SkipExchange = $true }
 $granted = @(& $grants | ForEach-Object { $_.Body.appRoleId -replace '^role-' })
 Assert-True ($null -eq $err -and $granted.Count -eq 2 -and @($attestation | Where-Object { $_ -notin $granted }).Count -eq 0) "-Automations AppOwnerAttestation grants its two permissions ($($granted -join ', '))"
+$err = Invoke-Setup (New-ManagedIdentityWorld) @{ IdentityId = $MI_OID; Automations = @('HardDeletionProtection'); SkipExchange = $true }
+$granted = @(& $grants | ForEach-Object { $_.Body.appRoleId -replace '^role-' })
+Assert-True ($null -eq $err -and $granted.Count -eq 6 -and 'HardDeletionSetting.ReadWrite.Enable' -in $granted -and @($hdp | Where-Object { $_ -notin $granted }).Count -eq 0) "-Automations HardDeletionProtection grants its six permissions ($($granted -join ', '))"
+Assert-True ('HardDeletionSetting.ReadWrite.Enable' -notin $declared) 'and a run without -Automations does not grant its write'
 $err = Invoke-Setup (New-ManagedIdentityWorld) @{ IdentityId = $MI_OID } -NonInteractive
 Assert-True ($err -match 'No -SenderMailbox given' -and -not $global:Connected) 'requires a sender mailbox unless -SkipExchange (asked; a run that cannot answer stops)'
 

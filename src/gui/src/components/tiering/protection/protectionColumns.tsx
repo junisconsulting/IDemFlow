@@ -20,7 +20,7 @@ const AMBER = "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-70
 /**
  * One protection cell. Unknown and not applicable show their reason (decisions 33, 74). A missing
  * protection by role assignment is red: a takeover path is open. A missing Hard Deletion
- * Protection is amber (spec t0-protection-tasks, decision 18), and on a T1 account only a hint.
+ * Protection is amber (spec t0-protection-tasks, decision 18), and on a T1 object only a hint.
  */
 function CheckCell({ check, tone, hint }: { check: Check | null; tone: "red" | "amber"; hint?: boolean }) {
   if (check === null) return <span className="text-sm text-muted-foreground" title="Does not apply to applications and service principals">—</span>;

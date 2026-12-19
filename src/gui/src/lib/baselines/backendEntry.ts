@@ -4,7 +4,8 @@
  * `npm run build:server` bundles this file (and everything it imports) to
  * `dist-server/baselines.cjs`, which the automation engine requires for
  * the scheduled "Baseline drift report", "Permission Watch", "T0 Rights
- * Watch" and "Tenant Documentation". Bundling
+ * Watch", "Tenant Documentation" and the Hard Deletion Protection job's
+ * selection (its write stays in the engine). Bundling
  * instead of porting keeps ONE engine each: the drift mail can never check a
  * different desired state than the Drift Overview shows, and a watch can
  * never see other holders than the Permission Check page.
@@ -42,6 +43,12 @@ import {
   type T0WatchState,
 } from "@/lib/access/t0RightsWatch";
 import { readCustomRoleVerdicts } from "@/lib/tiering/customRoleReads";
+import { selectHdpTargets, type HdpOptions, type HdpSelection } from "@/lib/tiering/hdpSelection";
+import { buildT0Protection, type Read } from "@/lib/tiering/t0Protection";
+import { readAzureGrants, readDirectoryFacts, type AzureFacts } from "@/lib/tiering/t0ProtectionReads";
+import { runResourceGraphPages, type ResourceGraphRunner } from "@/lib/graph/armScope";
+import { DEFAULT_GROUP_NAMING_CONVENTION } from "@/lib/naming";
+import type { GroupNamingConvention } from "@/types/group";
 import { MICROSOFT_GRAPH_APP_ID } from "@/lib/tiering/roleTiering";
 import type { T0WatchResult } from "@/types/automation";
 import type { ResourceApi } from "@/types/permissionCheck";
@@ -534,4 +541,74 @@ export async function readTenantDocumentation(input: TenantDocumentationInput): 
     namedLocations,
   );
   return { ...model, readErrors: [...model.readErrors, ...errors] };
+}
+
+/** What the backend hands over for one Hard Deletion Protection job run */
+export interface HeadlessHdpInput {
+  /** App-only Graph token of the backend identity */
+  token: string;
+  /** Tenant the token was issued for (its `tid` claim): it names the tenant root management group */
+  tenantId: string;
+  /** App-only token for Azure Resource Manager; null: Azure is not read, and the run names that gap */
+  armToken: (() => Promise<string>) | null;
+  /** The instance's security group naming convention, null for the shipped one */
+  namingConvention: GroupNamingConvention | null;
+  /** The tiers and object types the job protects */
+  options: HdpOptions;
+}
+
+/** Why Azure was not read when the job holds no Azure token (spec decision 21). */
+const AZURE_NOT_READ: Read<AzureFacts> = {
+  ok: false,
+  reason: "Azure Resource Graph was not read, so groups holding Azure rights are not listed.",
+};
+
+/**
+ * Resource Graph over an app-only ARM token, the backend's counterpart of `runResourceGraphQuery`:
+ * same endpoints and options, a fresh token per page, a non-OK answer thrown as `GraphApiError`
+ * so T0 Protection's reasons apply. A query is a read, never a write.
+ */
+function nodeResourceGraphRunner(armToken: () => Promise<string>): ResourceGraphRunner {
+  return (query, managementGroupId, authorizationScopeFilter) =>
+    runResourceGraphPages(
+      async (endpoint, body) => {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          body,
+          headers: { Authorization: `Bearer ${await armToken()}`, "Content-Type": "application/json" },
+        });
+        if (!response.ok) throw new GraphApiError(response.status, await response.json().catch(() => null));
+        return response;
+      },
+      query,
+      [managementGroupId],
+      authorizationScopeFilter,
+    );
+}
+
+/**
+ * Read the objects T0 Protection lists, headless, and select what the Hard Deletion Protection job
+ * protects (spec hard-deletion-protection-job, decisions 6, 12, 33). The same reads and rules as the
+ * page: directory facts, custom-role verdicts and the Azure groups at the tenant root management
+ * group, all read only. Never throws for a failed read: it becomes one of the selection's gaps.
+ */
+export async function runHeadlessHdpSelection(input: HeadlessHdpInput): Promise<HdpSelection> {
+  const graphFetch = createReadOnlyGraphFetch(async () => input.token, "The Hard Deletion Protection job");
+  const run = input.armToken && nodeResourceGraphRunner(input.armToken);
+  const [directory, customRoles, azure] = await Promise.all([
+    readDirectoryFacts(graphFetch, GRAPH_BETA),
+    readCustomRoleVerdicts(graphFetch),
+    run ? readAzureGrants(run, input.tenantId, graphFetch) : AZURE_NOT_READ,
+  ]);
+  const protection = buildT0Protection(
+    {
+      ...directory,
+      customRoles,
+      // A refused Azure read is the outcome of both parts, as on the page (useT0Protection).
+      azure: azure.ok ? { ok: true, value: azure.value.grants } : azure,
+      azurePreconditions: azure.ok ? azure.value.preconditions : azure,
+    },
+    { convention: input.namingConvention ?? DEFAULT_GROUP_NAMING_CONVENTION },
+  );
+  return selectHdpTargets(protection, input.options);
 }

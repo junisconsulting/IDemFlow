@@ -4,10 +4,10 @@
  * every other status stays unknown, never "none". Graph is a fake: plain GETs answer the list
  * reads, `/$batch` answers each sub-request by its URL (the pattern of graphBatch.test.ts).
  */
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { InteractionRequiredAuthError } from "@azure/msal-browser";
-import type { ActiveTenantSession } from "@/contexts/TenantContext";
 import { GraphApiError } from "@/lib/errors";
+import type { ResourceGraphRunner } from "@/lib/graph/armScope";
 import type { GraphFetchFn } from "@/lib/graphHelpers";
 import { MICROSOFT_GRAPH_APP_ID } from "@/lib/tiering/roleTiering";
 import type { DirectoryFacts } from "@/lib/tiering/t0Protection";
@@ -15,6 +15,10 @@ import { readAzureGrants, readDirectoryFacts } from "@/lib/tiering/t0ProtectionR
 
 /** RoleManagement.ReadWrite.Directory: a T0 Microsoft Graph application permission in the tier data. */
 const GRAPH_T0 = "9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8";
+/** Mail.Read: a T1 Microsoft Graph application permission in the tier data. */
+const GRAPH_T1 = "810c84a8-4a9e-49e6-bf7d-12d183f40d01";
+/** The Microsoft Services tenant, which owns Microsoft's first-party apps. */
+const MICROSOFT_TENANT = "f8cdef31-a31e-4b4a-93e4-5f571e91255a";
 /** Directory Readers: a built-in role that is not T0. */
 const NOT_T0_ROLE = "88d8e3e3-8f55-4a1e-953a-9b9898b8876b";
 const BETA = "https://graph.example/beta";
@@ -28,7 +32,10 @@ const PAGES: [string, unknown][] = [
   [
     "/servicePrincipals/graph/appRoleAssignedTo",
     {
-      value: ["sp-404", "sp-0", "sp-429", "sp-gone", "sp-t0"].map((principalId) => ({ principalId, appRoleId: GRAPH_T0, principalType: "ServicePrincipal" })),
+      value: [
+        ...["sp-404", "sp-0", "sp-429", "sp-gone", "sp-t0"].map((principalId) => ({ principalId, appRoleId: GRAPH_T0, principalType: "ServicePrincipal" })),
+        { principalId: "sp-t1", appRoleId: GRAPH_T1, principalType: "ServicePrincipal" },
+      ],
     },
   ],
   ["/identity/conditionalAccess/policies", { value: [{ id: "p", displayName: "P", conditions: { users: { includeGroups: ["g-ok", "g-404", "g-500"] } } }] }],
@@ -65,13 +72,16 @@ function subAnswer(url: string): { status: number; body?: unknown; headers?: Rec
   if (/^\/(servicePrincipals|applications)\/[\w-]+\/owners\?/.test(url)) return { status: 200, body: { value: [] } };
   if (/^\/users\/o[12]\/(memberOf|ownedObjects)\//.test(url)) return { status: 200, body: { value: [] } };
   const sp = url.match(/^\/servicePrincipals\/(sp-[\w-]+)\?/)?.[1];
-  if (sp) return sp === "sp-gone" ? { status: 500 } : { status: 200, body: { appId: `app-${sp}`, displayName: sp } };
+  if (sp)
+    return sp === "sp-gone"
+      ? { status: 500 }
+      : { status: 200, body: { appId: `app-${sp}`, displayName: sp, ...(sp === "sp-member" ? { appOwnerOrganizationId: MICROSOFT_TENANT } : {}) } };
   if (url.startsWith("/applications(appId='app-sp-t0')")) return { status: 200, body: { id: "app-t0", displayName: "T0" } };
   if (url.startsWith("/applications(appId='app-sp-404')")) return { status: 404 };
   if (url.startsWith("/applications(appId='app-sp-0')")) return undefined;
   if (url.startsWith("/applications(appId='app-sp-429')")) return { status: 429, headers: { "Retry-After": "120" } };
   if (url.startsWith("/applications(appId='app-sp-direct')")) return { status: 200, body: { id: "app-direct", displayName: "Direct" } };
-  if (url.startsWith("/applications(appId='app-sp-member')") || url.startsWith("/applications(appId='app-sp-custom')")) return { status: 404 };
+  if (["member", "custom", "t1"].some((sp) => url.startsWith(`/applications(appId='app-sp-${sp}')`))) return { status: 404 };
   if (url.startsWith("/applications(appId='app-sp-owner')")) return { status: 200, body: { id: "app-owner", displayName: "Owner" } };
   const answers: Record<string, { status: number; body?: unknown }> = {
     "/groups/g-ok?": { status: 200, body: { id: "g-ok", displayName: "G", isAssignableToRole: true } },
@@ -162,6 +172,17 @@ describe("readDirectoryFacts: Graph's answers as facts", () => {
     expect(value(facts.ownedObjects).get("o2")).toEqual([]);
   });
 
+  it("selects T0 and T1 Graph permission holders in one pass, reads a T1 one's app registration but not its owners (spec hard-deletion-protection-job, decision 35)", () => {
+    expect(value(facts.graphPermissions)).toContainEqual({ id: "sp-t1", displayName: "sp-t1", tier: "t1", permissions: ["Mail.Read"] });
+    expect(value(facts.graphPermissions).find((h) => h.id === "sp-t0")?.tier).toBe("t0");
+    expect(value(facts.servicePrincipalApps).get("sp-t1")).toBeNull();
+    expect(value(facts.appOwners).has("sp-t1")).toBe(false);
+  });
+
+  it("marks the service principals owned by Microsoft, from the same read (decision 36)", () => {
+    expect([...facts.microsoftServicePrincipals].filter(([, microsoft]) => microsoft).map(([id]) => id)).toEqual(["sp-member"]);
+  });
+
   it("reads the owners of a service principal holding a custom role whatever its verdict, which is read apart (ADR 0025)", () => {
     expect(value(facts.appOwners).get("sp-custom")).toEqual([]);
   });
@@ -183,7 +204,7 @@ describe("readDirectoryFacts: Graph's answers as facts", () => {
     expect(value(facts.ownedObjects)).toEqual(new Map([["u1", []], ["u2", []], ["o1", []], ["o2", []]]));
     // A failed sync read leaves the user out: judged like a cloud-only one (decision 74).
     // … but not their sync state, which matters only for the accounts the table lists.
-    expect(value(facts.syncedRoleUsers)).toEqual(new Set(["u1"]));
+    expect(value(facts.roleUserSync)).toEqual(new Map([["u1", true]]));
   });
 
   it("names the directory roles that may read Conditional Access when Graph refuses the policies (403)", async () => {
@@ -231,12 +252,6 @@ describe("readAzureGrants: the table's groups, and beside them the takeover prec
   /** Owner, Azure Level 0. */
   const OWNER = "8e3af657-a8ff-443c-a75c-2fe8c4bcb635";
   const PLATFORM = "/providers/Microsoft.Management/managementGroups/platform";
-  const session = async () =>
-    ({
-      tenant: { id: "t", displayName: "Test" },
-      account: { tenantId: "t" },
-      instance: { acquireTokenSilent: async () => ({ accessToken: "token" }) },
-    }) as unknown as ActiveTenantSession;
   const atManagementGroups = [
     { principalId: "at-mg", roleDefGuid: OWNER, scope: PLATFORM },
     { principalId: "deleted", roleDefGuid: OWNER, scope: PLATFORM },
@@ -250,27 +265,24 @@ describe("readAzureGrants: the table's groups, and beside them the takeover prec
     { principalId: "below", roleDefGuid: OWNER, scope: "/subscriptions/s1/below" },
   ];
 
-  /** Azure Resource Graph by the query it is asked. A number answers that status. */
-  function stubAzure(answers: { table?: unknown[] | number; reach?: unknown[] | number }): string[] {
+  /** Azure Resource Graph by the query it is asked, at the tenant root "t". A number answers that status. */
+  function fakeAzure(answers: { table?: unknown[] | number; reach?: unknown[] | number }): { run: ResourceGraphRunner; queries: string[] } {
     const queries: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init: { body: string }) => {
-        const { query } = JSON.parse(init.body) as { query: string };
-        queries.push(query);
-        const names = query.includes("resourcecontainers");
-        const answer = names
-          ? query.includes("managementgroups")
-            ? [{ mgId: "platform", displayName: "Platform" }]
-            : [{ subscriptionId: "s1", name: "Prod" }]
-          : query.includes("distinct")
-            ? (answers.reach ?? [])
-            : (answers.table ?? []);
-        if (typeof answer === "number") return new Response(JSON.stringify({ error: { code: "AuthorizationFailed", message: "no" } }), { status: answer });
-        return new Response(JSON.stringify({ data: answer }));
-      }),
-    );
-    return queries;
+    const run: ResourceGraphRunner = async (query, managementGroupId) => {
+      expect(managementGroupId).toBe("t");
+      queries.push(query);
+      const names = query.includes("resourcecontainers");
+      const answer = names
+        ? query.includes("managementgroups")
+          ? [{ mgId: "platform", displayName: "Platform" }]
+          : [{ subscriptionId: "s1", name: "Prod" }]
+        : query.includes("distinct")
+          ? (answers.reach ?? [])
+          : (answers.table ?? []);
+      if (typeof answer === "number") throw new GraphApiError(answer, { error: { code: "AuthorizationFailed", message: "no" } });
+      return answer;
+    };
+    return { run, queries };
   }
 
   /** Microsoft Graph: the table's groups by id through `$batch`, the preconditions' groups through getByIds. */
@@ -298,12 +310,10 @@ describe("readAzureGrants: the table's groups, and beside them the takeover prec
     return { fetch, bodies };
   }
 
-  afterEach(() => vi.unstubAllGlobals());
-
   it("keeps the table's query as it was, and asks for the reach of every group in a query of its own", async () => {
-    const queries = stubAzure({ table: atManagementGroups, reach });
+    const { run, queries } = fakeAzure({ table: atManagementGroups, reach });
     const { fetch, bodies } = graph();
-    const facts = value(await readAzureGrants(session, fetch));
+    const facts = value(await readAzureGrants(run, "t", fetch));
 
     const table = queries.find((q) => q.includes("roleassignments") && !q.includes("distinct"))!;
     expect(table).toContain("scope startswith '/providers/Microsoft.Management/managementGroups/'");
@@ -331,49 +341,33 @@ describe("readAzureGrants: the table's groups, and beside them the takeover prec
   });
 
   it("keeps the table when the reach query or the groups read is refused: only the preconditions are unknown", async () => {
-    stubAzure({ table: atManagementGroups, reach: 400 });
-    const refusedQuery = value(await readAzureGrants(session, graph().fetch));
+    const refusedQuery = value(await readAzureGrants(fakeAzure({ table: atManagementGroups, reach: 400 }).run, "t", graph().fetch));
     expect(refusedQuery.grants).toHaveLength(1);
     expect(refusedQuery.preconditions.ok).toBe(false);
 
-    stubAzure({ table: atManagementGroups, reach });
-    const refusedGroups = value(await readAzureGrants(session, graph(new GraphApiError(403, null)).fetch));
+    const refusedGroups = value(await readAzureGrants(fakeAzure({ table: atManagementGroups, reach }).run, "t", graph(new GraphApiError(403, null)).fetch));
     expect(refusedGroups.grants).toHaveLength(1);
     expect(refusedGroups.preconditions.ok).toBe(false);
   });
 
   it("answers no groups for a tenant without such assignments, without reading any group", async () => {
-    stubAzure({});
     const { fetch, bodies } = graph();
-    expect(value(await readAzureGrants(session, fetch))).toEqual({ grants: [], preconditions: { ok: true, value: { reaching: [], others: [] } } });
+    expect(value(await readAzureGrants(fakeAzure({}).run, "t", fetch))).toEqual({ grants: [], preconditions: { ok: true, value: { reaching: [], others: [] } } });
     expect(bodies).toEqual([]);
   });
 
-  it("silent only (the start page, decision 10b): needing a sign-in is its own outcome, and no popup opens", async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-    const acquireTokenPopup = vi.fn();
-    const signedOut = async () =>
-      ({
-        ...(await session()),
-        instance: {
-          acquireTokenSilent: async () => {
-            throw new InteractionRequiredAuthError("interaction_required");
-          },
-          acquireTokenPopup,
-        },
-      }) as unknown as ActiveTenantSession;
-    const outcome = await readAzureGrants(signedOut, graph().fetch, true);
+  it("silent only (the start page, decision 10b): MSAL's need for a sign-in is its own outcome, recognised by name", async () => {
+    const signedOut: ResourceGraphRunner = async () => {
+      throw new InteractionRequiredAuthError("interaction_required");
+    };
+    const outcome = await readAzureGrants(signedOut, "t", graph().fetch);
     expect(outcome).toMatchObject({ ok: false, signInRequired: true });
-    expect(acquireTokenPopup).not.toHaveBeenCalled();
-    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("answers a refused table query as unknown, never as no groups", async () => {
-    stubAzure({ table: 403, reach });
-    expect(await readAzureGrants(session, graph().fetch)).toEqual({
+    expect(await readAzureGrants(fakeAzure({ table: 403, reach }).run, "t", graph().fetch)).toEqual({
       ok: false,
-      reason: "No read access at the tenant root management group: the signed-in account needs at least Reader there.",
+      reason: "No read access at the tenant root management group: the account reading it (yours on this page, the backend identity in the scheduled job) needs at least Reader there.",
     });
   });
 });

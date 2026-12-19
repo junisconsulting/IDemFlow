@@ -13,7 +13,7 @@
  * Pure. Read-only like the page: nothing here, or in the reads, changes the tenant.
  */
 
-import { parseAzureScope } from "@/lib/graph/arm";
+import { parseAzureScope } from "@/lib/graph/armScope";
 import { azureRoleControlsOrTakesOver, azureRoleEntry, openedBy, type TakeoverPrecondition } from "@/lib/tiering/roleTiering";
 import type {
   AppRegistration,

@@ -2,11 +2,18 @@
  * Azure RBAC resolver for the Access Analyzer (management plane).
  *
  * IMPURE: takes an ActiveTenantSession (ARM token audience) and returns rows.
- * The pure scope parsing lives in `lib/graph/arm.ts` (parseAzureScope).
+ * The pure scope parsing lives in `lib/graph/armScope.ts` (parseAzureScope).
  */
 
 import type { ActiveTenantSession } from "@/contexts/TenantContext";
-import { runResourceGraphQuery, parseAzureScope } from "@/lib/graph/arm";
+import { runResourceGraphQuery } from "@/lib/graph/arm";
+import {
+  AZURE_MANAGEMENT_GROUP_QUERY,
+  AZURE_SUBSCRIPTION_QUERY,
+  parseAzureScope,
+  type ArgManagementGroupRow,
+  type ArgSubscriptionRow,
+} from "@/lib/graph/armScope";
 import { GraphApiError, getErrorMessage } from "@/lib/errors";
 import { buildKeyVaultRows } from "@/lib/access/keyVaultAccess";
 import type { RawKeyVaultPolicyRow } from "@/lib/access/keyVaultAccess";
@@ -24,18 +31,6 @@ interface ArgRoleRow {
 interface ArgRoleDefRow {
   roleDefGuid: string;
   roleName?: string;
-}
-
-/** Subscription id → display-name row from the Resource Graph. */
-export interface ArgSubscriptionRow {
-  subscriptionId: string;
-  name?: string;
-}
-
-/** Management-group id → display-name row from the Resource Graph. */
-export interface ArgManagementGroupRow {
-  mgId: string;
-  displayName?: string;
 }
 
 /**
@@ -62,16 +57,6 @@ const AZURE_ROLE_DEFINITION_QUERY = `authorizationresources
 | where type =~ 'microsoft.authorization/roledefinitions'
 | project roleDefGuid = tolower(tostring(split(id, '/')[-1])), roleName = tostring(properties.roleName)
 | distinct roleDefGuid, roleName`;
-
-/** Subscription id → display name, for scope labelling (also T0 Protection's takeover preconditions). */
-export const AZURE_SUBSCRIPTION_QUERY = `resourcecontainers
-| where type =~ 'microsoft.resources/subscriptions'
-| project subscriptionId = tolower(tostring(subscriptionId)), name`;
-
-/** Management-group id → display name, for scope labelling (also T0 Protection's "Listed because"). */
-export const AZURE_MANAGEMENT_GROUP_QUERY = `resourcecontainers
-| where type =~ 'microsoft.management/managementgroups'
-| project mgId = tolower(tostring(name)), displayName = tostring(properties.displayName)`;
 
 /**
  * Resolve the Azure RBAC role assignments a principal holds — directly or

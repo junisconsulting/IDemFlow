@@ -90,6 +90,23 @@ describe("protectionTasks", () => {
     expect(task(list, "hardDeletionT1")).toMatchObject({ count: 1, of: 2 });
   });
 
+  it("counts T1 accounts and T1 apps in the T1 hint task, incomplete while a gap may hide either (spec hard-deletion-protection-job, decision 35)", () => {
+    const rows = [
+      account("t1", { tier: "t1", hardDeletion: NO }),
+      { ...base, kind: "servicePrincipal" as const, id: "t1-sp", tier: "t1" as const, roleAssignment: null, hardDeletion: NO },
+      { ...base, kind: "application" as const, id: "t1-app", tier: "t1" as const, roleAssignment: null },
+    ];
+    expect(task(tasksOf(rows), "hardDeletionT1")).toMatchObject({ count: 2, of: 3, complete: true, rowIds: new Set(["t1", "t1-sp"]) });
+    expect(task(tasksOf(rows, [{ label: "Applications with T0 or T1 Graph permissions", reason: "403", apps: true }]), "hardDeletionT1")?.complete).toBe(false);
+    // A gap that can hide neither accounts nor apps leaves the T1 count complete.
+    expect(task(tasksOf(rows, [{ label: "Azure groups", reason: "403" }]), "hardDeletionT1")?.complete).toBe(true);
+  });
+
+  it("counts the role-assignable groups among the T0 objects without Hard Deletion Protection (decision 37)", () => {
+    const list = tasksOf([group("ra", { hardDeletion: NO }), group("plain", { roleAssignment: NO, hardDeletion: NO }), account("a", { hardDeletion: NO })]);
+    expect(task(list, "hardDeletion")).toMatchObject({ count: 3, roleAssignable: 1 });
+  });
+
   it("counts as fully protected only rows whose every applicable check is yes (decision 8)", () => {
     const list = tasksOf([
       group("safe"),

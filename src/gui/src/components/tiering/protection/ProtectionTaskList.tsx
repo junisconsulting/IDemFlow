@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import { ArchiveRestore, Copy, Route, UserX, Users, type LucideIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { kpiValue } from "@/components/tiering/protection/ProtectionKpiStrip";
 import { AdminCenterLink, InOrderLine, ShowButton as TaskShowButton, TaskItem, TaskListCard, type TaskSeverity } from "@/components/tiering/TaskList";
+import { formatDateTime } from "@/lib/dateUtils";
+import type { HdpJobLink } from "@/lib/automations/hardDeletionJob";
 import type { CopyBlock, ProtectionTask, ProtectionTaskId, ProtectionTaskList as TaskList } from "@/lib/tiering/protectionTasks";
 
 
@@ -18,7 +21,10 @@ const SYNCED_ACCOUNT =
  * Each task's title, severity, icon and what to do, once per task instead of once per row (decisions 32, 35, 62 of T0 Protection).
  * Critical: a takeover path is open; warning: not restorable after a deletion; hint: optional (decisions 3, 29).
  */
-const TASK: Record<ProtectionTaskId, { title: string; severity: TaskSeverity; icon: LucideIcon; body: (t: ProtectionTask) => ReactNode }> = {
+const TASK: Record<
+  ProtectionTaskId,
+  { title: string; severity: TaskSeverity; icon: LucideIcon; body: (t: ProtectionTask, job: HdpJobLink | null) => ReactNode }
+> = {
   accounts: {
     title: "Admin accounts without protection by role assignment",
     severity: "critical",
@@ -50,21 +56,40 @@ const TASK: Record<ProtectionTaskId, { title: string; severity: TaskSeverity; ic
     title: "T0 objects without Hard Deletion Protection",
     severity: "warning",
     icon: ArchiveRestore,
-    body: () => (
+    body: (t, job) => (
       <>
         Turn on Hard Deletion Protection in the Microsoft Entra admin center under Backup and recovery, Hard deletion protection: up
         to 20 objects of one type per operation, and it cannot be undone.{" "}
         <AdminCenterLink />
+        {job && <HdpJobLine job={job} roleAssignable={t.roleAssignable ?? 0} />}
       </>
     ),
   },
   hardDeletionT1: {
-    title: "T1 admin accounts without Hard Deletion Protection",
+    title: "T1 objects without Hard Deletion Protection",
     severity: "hint",
     icon: ArchiveRestore,
-    body: () => "Not required for T1 admin accounts; consider Hard Deletion Protection for them too.",
+    body: () => "Not required for T1 admin accounts and apps; consider Hard Deletion Protection for them too.",
   },
 };
+
+/**
+ * "…or let the job do it" under the T0 Hard Deletion Protection fix (spec hard-deletion-protection-job,
+ * decisions 23, 37): its setup or the job with its last run, and the role-assignable groups it leaves out.
+ */
+function HdpJobLine({ job, roleAssignable }: { job: HdpJobLink; roleAssignable: number }) {
+  return (
+    <>
+      {" "}Or let the{" "}
+      <Link to={job.to} className="font-medium underline">
+        Hard Deletion Protection job
+      </Link>{" "}
+      do it{job.kind === "job" ? ` (last run: ${formatDateTime(job.lastRunAt)})` : ""}.
+      {roleAssignable > 0 &&
+        ` It leaves out role-assignable groups, ${roleAssignable} here: protect ${roleAssignable === 1 ? "it" : "them"} in the admin center.`}
+    </>
+  );
+}
 
 /** The title of a filter, for the chip and the "Show" buttons' names. */
 export function taskFilterTitle(filter: TaskFilter): string {
@@ -105,10 +130,13 @@ export function ProtectionTaskList({
   list,
   active,
   onShow,
+  hdpJob,
 }: {
   list: TaskList | undefined;
   active: TaskFilter | null;
   onShow: (filter: TaskFilter | null) => void;
+  /** The Hard Deletion Protection job's line; null leaves it out (jobs loading or unreadable). */
+  hdpJob: HdpJobLink | null;
 }) {
   return (
     <TaskListCard loading={!list}>
@@ -141,7 +169,7 @@ export function ProtectionTaskList({
                   )
                 }
               >
-                <p className="text-xs text-muted-foreground">{body(t)}</p>
+                <p className="text-xs text-muted-foreground">{body(t, hdpJob)}</p>
                 {t.copyBlocks && t.copyBlocks.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {t.copyBlocks.map((b) => (
