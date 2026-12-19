@@ -90,7 +90,8 @@ describe.skipIf(!configured)("baseline drift report — app-only verify against 
         c.errorMessage
           ? [`${c.categoryId}: ${c.errorMessage}`]
           : c.resources
-              .filter((r) => r.status === "error")
+              // A missing licence is "Not available", not a failed check (as in driftResult).
+              .filter((r) => r.status === "error" && !r.licenseRequired)
               .map((r) => `${c.categoryId} / ${r.name}: ${r.message}`),
       );
     expect(failures, `failed checks:\n${failures.join("\n")}`).toEqual([]);
