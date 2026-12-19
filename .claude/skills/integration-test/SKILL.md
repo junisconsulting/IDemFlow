@@ -16,7 +16,8 @@ All commands run from `src/gui/`.
    - dedicated app registration "IDemFlow Integration Tests" in the DEV tenant,
    - **Allow public client flows: Yes** (device code flow),
    - delegated Graph scopes from `INTEGRATION_SCOPES` (`tests/integration/auth.mjs`) admin-consented.
-3. Cached session: if `.integration-token-cache.json` is missing/expired, run the login flow (next section) — do not let a test run hang waiting for a device code.
+3. App-only suites (`*-apponly.int.test.ts`) are opt-in: each needs its own DEV app registration's `IDEMFLOW_INT_*_APP_CLIENT_ID` / `_CLIENT_SECRET` (`.env.example` names the app and its exact permissions); unset, they skip with a stderr line, and they need no device code. A missing secret is added to that app as the DEV test account (raw device-code flow + `addPassword`; Graph PowerShell SDK 2.42's `-UseDeviceCode` fails on the first request).
+4. Cached session: if `.integration-token-cache.json` is missing/expired, run the login flow (next section) — do not let a test run hang waiting for a device code.
 
 ## 2. First-time sign-in (interactive)
 
