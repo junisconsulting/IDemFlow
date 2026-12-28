@@ -2395,11 +2395,9 @@
         "matched": [
           "Microsoft.HybridCompute/machines/addExtensions/action",
           "Microsoft.HybridCompute/machines/write",
-          "Microsoft.HybridCompute/settings/write",
-          "Microsoft.Insights/dataCollectionRuleAssociations/delete",
-          "Microsoft.Insights/dataCollectionRuleAssociations/write"
+          "Microsoft.HybridCompute/settings/write"
         ],
-        "matchedCount": 5
+        "matchedCount": 3
       }
     ],
     "description": "Can onboard Azure Connected Machines.",
@@ -5382,9 +5380,9 @@
           "Microsoft.AzureResilienceManagement/recoveryPlans/delete",
           "Microsoft.AzureResilienceManagement/recoveryPlans/failover/action",
           "Microsoft.AzureResilienceManagement/recoveryPlans/failoverCommit/action",
-          "Microsoft.AzureResilienceManagement/recoveryPlans/finalize/action"
+          "Microsoft.AzureResilienceManagement/recoveryPlans/fetchRecoveryPoints/action"
         ],
-        "matchedCount": 24
+        "matchedCount": 29
       }
     ],
     "description": "Contributor Role of Azure Resilience Management Recovery Service",
@@ -7154,13 +7152,13 @@
       {
         "rule": "level1:dataActions",
         "matched": [
+          "Microsoft.CloudDevicePlatform/sandboxPartners/artifacts/read",
+          "Microsoft.CloudDevicePlatform/sandboxPartners/artifacts/write",
           "Microsoft.CloudDevicePlatform/sandboxPartners/images/read",
           "Microsoft.CloudDevicePlatform/sandboxPartners/images/write",
-          "Microsoft.CloudDevicePlatform/sandboxPartners/policies/read",
-          "Microsoft.CloudDevicePlatform/sandboxPartners/policies/write",
-          "Microsoft.CloudDevicePlatform/sandboxPartners/pools/read"
+          "Microsoft.CloudDevicePlatform/sandboxPartners/policies/read"
         ],
-        "matchedCount": 10
+        "matchedCount": 16
       }
     ],
     "description": "Read and manage resources for Cloud Device Platform sandbox partners.",
@@ -8205,10 +8203,11 @@
         "matched": [
           "Microsoft.Web/connectorGateways/connections/*",
           "Microsoft.Web/connectorGateways/customConnectors/*",
+          "Microsoft.Web/connectorGateways/generateTools/action",
           "Microsoft.Web/connectorGateways/mcpserverconfigs/*",
           "Microsoft.Web/connectorGateways/triggerconfigs/*"
         ],
-        "matchedCount": 4
+        "matchedCount": 5
       }
     ],
     "description": "You can create and manage connections, custom connectors, MCP server configurations, and trigger configurations within an existing Connector Namespace. You can't create, modify, or delete the Connector Namespace itself.",
@@ -8248,6 +8247,27 @@
     ],
     "description": "Grants permissions for operators of Artifact Apps, including viewing application logs and running exec commands in a running Artifact App.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#container-apps-artifact-app-operator"
+  },
+  {
+    "id": "6236a244-6661-41a1-bd9b-411633affa66",
+    "name": "Container Apps Artifact Contributor",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.App/artifacts/delete",
+          "Microsoft.App/artifacts/versions/cancel/action",
+          "Microsoft.App/artifacts/versions/disable/action",
+          "Microsoft.App/artifacts/versions/enable/action",
+          "Microsoft.App/artifacts/write"
+        ],
+        "matchedCount": 5
+      }
+    ],
+    "description": "Grants permission to create, update, and delete Container Apps Artifacts, but does not grant access to pull the contents of the Artifact.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#container-apps-artifact-contributor"
   },
   {
     "id": "2aea396c-91f9-444f-a367-6bd94ab9a5cf",
@@ -10912,6 +10932,23 @@
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#dynamics-365-customer-insights-service-role"
   },
   {
+    "id": "2f17ac47-730e-4810-8197-62fe6f215cdf",
+    "name": "EAndM Data User",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:dataActions",
+        "matched": [
+          "Microsoft.HealthBot/healthBots/AIActions/EAndM/Process/Action"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Process health data in E&M service API",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#eandm-data-user"
+  },
+  {
     "id": "bc578a8a-7f30-4777-bc46-55f9058a8388",
     "name": "EBM Calc Data User",
     "level": "1",
@@ -11751,6 +11788,23 @@
     ],
     "description": "Allows interacting with Foundry agents at runtime.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-agent-consumer"
+  },
+  {
+    "id": "9b4783a4-a2b0-49de-abac-91fa7ad9820c",
+    "name": "Foundry Local Contributor",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.FoundryLocal/*"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Manage Foundry Local control-plane resources.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-local-contributor"
   },
   {
     "id": "c883944f-8b7b-4483-af10-35834be79c4a",
@@ -12731,6 +12785,27 @@
     ],
     "description": "Create, read, modify, and delete inference accounts; as well as running inference workloads against those accounts. This role should be assigned to users who need full management capabilities over inference accounts, including the ability to run workloads.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#inference-account-owner"
+  },
+  {
+    "id": "287c0c12-5d8d-46da-abcf-790489280b65",
+    "name": "InfinityDB Contributor",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.InfinityDB/accounts/databases/delete",
+          "Microsoft.InfinityDB/accounts/databases/listCredentials/action",
+          "Microsoft.InfinityDB/accounts/databases/write",
+          "Microsoft.InfinityDB/accounts/delete",
+          "Microsoft.InfinityDB/accounts/integrationTypes/delete"
+        ],
+        "matchedCount": 16
+      }
+    ],
+    "description": "Lets you manage InfinityDB accounts and their resources. This role is in preview and subject to change.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#infinitydb-contributor"
   },
   {
     "id": "2e481b5d-5af3-463b-8b01-f9c948aaf0c5",
@@ -14995,6 +15070,23 @@
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#nginxplus-contributor-service-role"
   },
   {
+    "id": "1d18a0dd-a07b-4dd8-97f7-53ae3de5b894",
+    "name": "ORO Usage Operations Precheck Operator",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:dataActions",
+        "matched": [
+          "Microsoft.UsageBilling/accounts/usageoperations/precheck/action"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Allows an approved service identity to invoke Usage Operations Precheck api.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#oro-usage-operations-precheck-operator"
+  },
+  {
     "id": "ca0835dd-bacc-42dd-8ed2-ed5e7230d15b",
     "name": "Object Anchors Account Owner",
     "level": "1",
@@ -15945,6 +16037,42 @@
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#quantum-workspace-data-reader"
   },
   {
+    "id": "30b3bcf2-670a-4bdc-8669-7e0ae0c0dfda",
+    "name": "Quantum Workspace Owner",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:conditionedAccess",
+        "matched": [
+          "Microsoft.Authorization/roleAssignments/write"
+        ],
+        "matchedCount": 1
+      },
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.Authorization/roleAssignments/delete",
+          "Microsoft.Authorization/roleAssignments/write",
+          "Microsoft.Quantum/Workspaces/*",
+          "Microsoft.Quantum/locations/*",
+          "Microsoft.Quantum/suiteOffers/*"
+        ],
+        "matchedCount": 6
+      },
+      {
+        "rule": "level1:dataActions",
+        "matched": [
+          "Microsoft.Quantum/Workspaces/*",
+          "Microsoft.Quantum/suiteOffers/*"
+        ],
+        "matchedCount": 2
+      }
+    ],
+    "description": "Create, read, and modify Workspace and job data. Make Workspace Data Contributor role assignments.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#quantum-workspace-owner"
+  },
+  {
     "id": "0e5f05e5-9ab9-446b-b98d-1e2157c94125",
     "name": "Quota Request Operator",
     "level": "1",
@@ -16325,10 +16453,11 @@
         "rule": "level1:writes",
         "matched": [
           "Microsoft.App/agentSessions/delete",
+          "Microsoft.App/agentSessions/deprovision/action",
           "Microsoft.App/agentSessions/provision/action",
           "Microsoft.App/agentSessions/write"
         ],
-        "matchedCount": 3
+        "matchedCount": 4
       }
     ],
     "description": "Manage Agent Session resources without granting access to unrelated Microsoft.App resources.",
@@ -16871,6 +17000,26 @@
     ],
     "description": "Execute semantic reranking operations against registered inference accounts. This role should be assigned to users who need to run semantic reranking workloads but do not need to manage the accounts themselves.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#semantic-reranker-user"
+  },
+  {
+    "id": "24a4f4fe-2e18-4dbe-a77a-c0392e0cf51d",
+    "name": "Service Catalog Contributor Role",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:writes",
+        "matched": [
+          "Microsoft.Mission/Locations/OperationStatuses/write",
+          "Microsoft.Mission/register/action",
+          "Microsoft.Mission/serviceCatalogs/delete",
+          "Microsoft.Mission/serviceCatalogs/write"
+        ],
+        "matchedCount": 4
+      }
+    ],
+    "description": "Service Catalog Contributor Role to create, update, delete, and read Microsoft.Mission service catalogs and read catalog services. Does not grant access to Template Specs or other resources in the catalog managed resource group; use native Azure roles (for example, Template Spec Contributor).",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#service-catalog-contributor-role"
   },
   {
     "id": "db7003cd-07a9-490c-bfa5-23e40314f8d7",
@@ -17642,6 +17791,24 @@
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage-blob-delegator"
   },
   {
+    "id": "00a52efa-d2d5-4132-af96-c9dc04ee336d",
+    "name": "Storage Blob Metadata Reader",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:dataActions",
+        "matched": [
+          "Microsoft.Storage/storageAccounts/blobServices/metadata/journal/read",
+          "Microsoft.Storage/storageAccounts/blobServices/metadata/snapshot/read"
+        ],
+        "matchedCount": 2
+      }
+    ],
+    "description": "Allows read access to Azure Storage blob metadata snapshots and journals in the $metadata container.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage-blob-metadata-reader"
+  },
+  {
     "id": "9d819e60-1b9f-4871-b492-4e6cdee0b50a",
     "name": "Storage Connector Contributor",
     "level": "1",
@@ -17696,6 +17863,40 @@
     ],
     "description": "Allows creating and managing storage dataShares to share data from storage accounts in-place. This role is in preview and subject to change.",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage-datashare-contributor"
+  },
+  {
+    "id": "6178c21c-f767-47db-955b-c05330d6e6aa",
+    "name": "Storage Discovery Insights Data Collector",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:dataActions",
+        "matched": [
+          "Microsoft.StorageDiscovery/insights/collect/action"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Authorize Storage Discovery to collect insights from the assigned scope when configuring a workspace root. Does not grant insight reading, workspace management, or access to Storage data.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage-discovery-insights-data-collector"
+  },
+  {
+    "id": "7c009428-7dd2-4018-998e-c8adbf9c0635",
+    "name": "Storage Discovery Insights Data Reader",
+    "level": "1",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level1:dataActions",
+        "matched": [
+          "Microsoft.StorageDiscovery/insights/read"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Read insights from a Storage Discovery workspace. Does not grant workspace management, collection configuration, or access to Storage data.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#storage-discovery-insights-data-reader"
   },
   {
     "id": "c8a487a2-c85b-4487-83a1-9f04cde10293",
@@ -20127,6 +20328,23 @@
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#flex-plan-reader"
   },
   {
+    "id": "0f78a79f-9839-41b4-9e57-1367c03d3fb7",
+    "name": "Foundry Local Reader",
+    "level": "2",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level2:readsMetadata",
+        "matched": [
+          "Microsoft.FoundryLocal/*/read"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Read Foundry Local control-plane resources.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#foundry-local-reader"
+  },
+  {
     "id": "b7b8f583-43d0-40ae-b147-6b46f53661c1",
     "name": "GeoCatalog Reader",
     "level": "2",
@@ -20163,6 +20381,27 @@
     ],
     "description": "Allows read-only access to reported impacts and impact categories",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#impact-reader"
+  },
+  {
+    "id": "d42fe596-4efd-4a5a-b557-8e5f423013cb",
+    "name": "InfinityDB Reader",
+    "level": "2",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level2:readsMetadata",
+        "matched": [
+          "Microsoft.InfinityDB/accounts/availableRegions/read",
+          "Microsoft.InfinityDB/accounts/databases/read",
+          "Microsoft.InfinityDB/accounts/integrationTypes/read",
+          "Microsoft.InfinityDB/accounts/integrations/read",
+          "Microsoft.InfinityDB/accounts/presetTypes/read"
+        ],
+        "matchedCount": 11
+      }
+    ],
+    "description": "Lets you view InfinityDB accounts and their resources. This role is in preview and subject to change.",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#infinitydb-reader"
   },
   {
     "id": "21090545-7ca7-4776-b22c-e363652d74d2",
@@ -20616,6 +20855,27 @@
     ],
     "description": "Lets you read savings plans",
     "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#savings-plan-reader"
+  },
+  {
+    "id": "f50b7c3a-e374-4ba0-8a4b-5fb13a86bd35",
+    "name": "Service Catalog Reader Role",
+    "level": "2",
+    "canTakeOverIdentity": false,
+    "explanation": [
+      {
+        "rule": "level2:readsMetadata",
+        "matched": [
+          "Microsoft.Authorization/*/read",
+          "Microsoft.Features/features/read",
+          "Microsoft.Features/providers/features/read",
+          "Microsoft.Mission/Locations/OperationStatuses/read",
+          "Microsoft.Mission/Operations/read"
+        ],
+        "matchedCount": 11
+      }
+    ],
+    "description": "Service Catalog Reader Role to read Microsoft.Mission service catalogs and catalog services. Does not grant access to Template Specs or other resources in the catalog managed resource group; use native Azure roles (for example, Template Spec Reader).",
+    "documentationUri": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#service-catalog-reader-role"
   },
   {
     "id": "de754d53-652d-4c75-a67f-1e48d8b49c97",
