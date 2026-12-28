@@ -1091,6 +1091,23 @@
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "080b5a9f-6dee-4e28-963e-5f258cc23d1d",
+    "name": "AppRegistration.Create",
+    "tier": "t1",
+    "explanation": [
+      {
+        "rule": "t1:writes",
+        "matched": [
+          "POST /applications"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Allows the app to create new registrations for applications without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#appregistrationcreate"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
     "id": "3be0012a-cc4e-426b-895b-f9c836bf6381",
     "name": "Application-RemoteDesktopConfig.ReadWrite.All",
     "tier": "t1",
@@ -1378,6 +1395,62 @@
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "5ed0170d-8ae2-43f6-a16e-fbc0fd016d17",
+    "name": "AutomationIntegrations.ReadWrite.All",
+    "tier": "t1",
+    "explanation": [
+      {
+        "rule": "t1:writes",
+        "matched": [
+          "DELETE /security/automation/integrations/{id}",
+          "PATCH /security/automation/integrations/{id}",
+          "POST /security/automation/integrations"
+        ],
+        "matchedCount": 3
+      }
+    ],
+    "description": "Allows the app to read, create, update, and delete all security automation integrations without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationintegrationsreadwriteall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "4aef8a20-4652-4d8d-8e04-7b24a298ad65",
+    "name": "AutomationPlaybooks.ReadWrite.All",
+    "tier": "t1",
+    "explanation": [
+      {
+        "rule": "t1:writes",
+        "matched": [
+          "DELETE /security/automation/playbooks/{id}",
+          "PATCH /security/automation/playbooks/{id}",
+          "POST /security/automation/playbooks",
+          "POST /security/automation/playbooks/{playbookId}/executions"
+        ],
+        "matchedCount": 4
+      }
+    ],
+    "description": "Allows the app to list security playbooks and read, create, update, and delete generated playbooks without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationplaybooksreadwriteall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "e5b6e2ad-52f5-4c7b-8adf-44cc872ef2e1",
+    "name": "AutomationPlaybooks.ReadWriteExecutions.All",
+    "tier": "t1",
+    "explanation": [
+      {
+        "rule": "t1:writes",
+        "matched": [
+          "POST /security/automation/playbooks/{playbookId}/executions"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Allows the app to create and read all security playbook executions without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationplaybooksreadwriteexecutionsall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
     "id": "7204d4f0-1c22-42ce-adf2-a9f29db01c68",
     "name": "AutomationRules.ReadWrite.All",
     "tier": "t1",
@@ -1392,7 +1465,7 @@
         "matchedCount": 3
       }
     ],
-    "description": "Allows the app to read and write all security automation rules, and read their runs, without a signed-in user.",
+    "description": "Allows the app to read and write all security automation rules, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationrulesreadwriteall"
   },
   {
@@ -2291,7 +2364,7 @@
           "DELETE /devicemanagement/virtualendpoint/deviceimages/{id}",
           "DELETE /devicemanagement/virtualendpoint/organizationConfiguration"
         ],
-        "matchedCount": 89
+        "matchedCount": 97
       }
     ],
     "description": "Allows the app to read and write the properties of Cloud PCs, without a signed-in user.",
@@ -2499,7 +2572,14 @@
         "reason": "Installs, updates and uninstalls Content Hub security packages and their content items such as analytics rules, workbooks and hunting queries, a write to the security workload that can remove detection content, while Microsoft documents no grant of access or sign-in through it; an exception because the devx file lists no paths for it although Microsoft Learn documents them."
       },
       {
-        "rule": "unclassified:noPaths"
+        "rule": "t1:writes",
+        "matched": [
+          "DELETE /security/contentManagement/installedPackages/{packageId}",
+          "DELETE /security/contentManagement/installedPackages/{packageId}/contents/{contentId}",
+          "PATCH /security/contentManagement/installedPackages/{packageId}",
+          "PATCH /security/contentManagement/installedPackages/{packageId}/contents/{contentId}"
+        ],
+        "matchedCount": 4
       }
     ],
     "description": "Allows the app to read which Content Hub security content packages and content items the organization has installed, and to create, update, and delete installed packages and package-scoped content items in the organization, without a signed-in user.",
@@ -2532,16 +2612,16 @@
       {
         "rule": "t1:writes",
         "matched": [
+          "DELETE /copilot/costManagement/modelTemplates/{id}",
           "DELETE /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings",
           "DELETE /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings/recipients/{userId}/$ref",
-          "PATCH /copilot/costManagement/spendingPolicies/{id}",
-          "PATCH /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings",
-          "PATCH /copilot/costManagement/spendingPolicies/{id}/serviceSettings/{serviceId}"
+          "DELETE /copilot/costManagement/spendingPolicies/{id}/microsoft.graph.selectedEnvironmentsSpendingPolicy/assignedEnvironments/{environmentId}",
+          "DELETE /copilot/costManagement/spendingPolicies/{id}/microsoft.graph.specificPackagesSpendingPolicy/assignedPackages/{packageId}/$ref"
         ],
-        "matchedCount": 8
+        "matchedCount": 16
       }
     ],
-    "description": "Allows the app to read, create, update, and delete Copilot spending policies without a signed-in user. It can set the initial audience, read and change alert recipients, and select a billing method. New or changed policies may take effect immediately and restrict user spending. The app can also see who created and last modified each policy.",
+    "description": "Allows the app to read, create, and update Copilot spending policies without a signed-in user. It can manage alert settings and recipients, set the initial audience, and select a billing method. New or changed policies may take effect immediately and restrict user spending. The app can also see who created and last modified each policy. Deleting a policy requires a signed-in administrator.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#copilotcostmanagementpolicyreadwriteall"
   },
   {
@@ -2555,11 +2635,11 @@
         "matched": [
           "DELETE /copilot/admin/catalog/packages/{packageId}",
           "PATCH /copilot/admin/catalog/packages/{packageId}",
+          "PATCH /copilot/admin/catalog/policyTemplates/{policyTemplateId}",
           "POST /copilot/admin/catalog/packages",
-          "POST /copilot/admin/catalog/packages/{packageId}/activate",
-          "POST /copilot/admin/catalog/packages/{packageId}/approve"
+          "POST /copilot/admin/catalog/packages/{packageId}/activate"
         ],
-        "matchedCount": 11
+        "matchedCount": 14
       }
     ],
     "description": "Allows the app to read and update packages information without a signed-in user.",
@@ -3396,7 +3476,7 @@
           "DELETE /identitygovernance/dynamicpermissionsmanagement/incompatiblepermissionsets/{id}",
           "DELETE /identitygovernance/entitlementmanagement/accesspackageassignmentpolicies/{id}"
         ],
-        "matchedCount": 69
+        "matchedCount": 70
       },
       {
         "rule": "precondition:azureGroup",
@@ -3425,7 +3505,7 @@
           "DELETE /identity/authenticationEventListeners/{id}/microsoft.graph.onAuthenticationMethodLoadStartListener/handler/microsoft.graph.onAuthenticationMethodLoadStartExternalUsersSelfServiceSignUp/identityProviders/{id}/$ref",
           "DELETE /identity/authenticationEventsFlows/{id}"
         ],
-        "matchedCount": 30
+        "matchedCount": 35
       }
     ],
     "description": "Allows the app to read or write your organization's authentication event listeners without a signed-in user.",
@@ -4141,11 +4221,13 @@
       {
         "rule": "t1:writes",
         "matched": [
+          "DELETE /identityprotection/bulkoperations/{id}",
+          "POST /identityprotection/riskyagents/bulkdismiss",
           "POST /identityprotection/riskyagents/confirmSafe",
           "POST /identityprotection/riskyagents/confirmcompromised",
           "POST /identityprotection/riskyagents/dismiss"
         ],
-        "matchedCount": 3
+        "matchedCount": 5
       },
       {
         "rule": "t1:sensitiveData",
@@ -4510,6 +4592,27 @@
     ],
     "description": "Allows the app to read, create, update and delete identity lifecycle policies for agent identities in the organization, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#lifecyclepoliciesagentidreadwriteall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "c1f593ee-95ab-4ff0-9112-476cc8105f6d",
+    "name": "LifecyclePolicies-Guests.ReadWrite.All",
+    "tier": "t1",
+    "explanation": [
+      {
+        "rule": "t1:writes",
+        "matched": [
+          "DELETE /identitygovernance/lifecycleworkflows/deletedItems/lifecyclePolicies/{id}",
+          "DELETE /identitygovernance/lifecycleworkflows/lifecyclePolicies/{id}",
+          "PATCH /identitygovernance/lifecycleworkflows/lifecyclePolicies/{id}",
+          "PATCH /identitygovernance/lifecycleworkflows/lifecyclePolicyPriorityConfigurations/{subjectType}",
+          "POST /identitygovernance/lifecycleworkflows/deletedItems/lifecyclePolicies/{id}/microsoft.graph.identityGovernance.restore"
+        ],
+        "matchedCount": 7
+      }
+    ],
+    "description": "Allows the app to create, update, and delete identity lifecycle policies for external guests in the organization, without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#lifecyclepoliciesguestsreadwriteall"
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
@@ -4960,10 +5063,10 @@
           "GET /networkaccess/logs/connections",
           "GET /networkaccess/logs/connections/{id}",
           "GET /networkaccess/logs/generativeAIInsights",
-          "GET /networkaccess/logs/remoteNetworks",
-          "GET /networkaccess/logs/traffic"
+          "GET /networkaccess/logs/generativeAIInsights/{id}",
+          "GET /networkaccess/logs/remoteNetworks"
         ],
-        "matchedCount": 6
+        "matchedCount": 7
       }
     ],
     "description": "Allows the app to read all network access reports without a signed-in user.",
@@ -6928,16 +7031,17 @@
           "DELETE /drives/{id}/items/{id}/permissions/{id}",
           "DELETE /drives/{id}/items/{id}/retentionLabel"
         ],
-        "matchedCount": 230
+        "matchedCount": 233
       },
       {
         "rule": "t1:sensitiveData",
         "matched": [
+          "GET /drives/{id}/items/{id}/uploadsession",
           "GET /me/drive/root:/{id}",
           "GET /users/{id}/drive/root:/{id}",
           "permission Sites.ReadWrite.All"
         ],
-        "matchedCount": 3
+        "matchedCount": 4
       }
     ],
     "description": "Allows the app to create, read, update, and delete documents and list items in all site collections without a signed in user.",
@@ -7982,7 +8086,7 @@
         "matchedCount": 1
       }
     ],
-    "description": "Allows the app to run hunting queries and read shared saved hunting queries, without a signed-in user.",
+    "description": "Allows the app to run hunting queries and read hunting schema tables, shared saved hunting queries, and built-in and shared saved hunting functions, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#threathuntingreadall"
   },
   {
@@ -7997,11 +8101,11 @@
         "matched": [
           "DELETE /security/huntingsavedfunctions",
           "DELETE /security/huntingsavedfunctions/{id}",
+          "DELETE /security/threathunting/queries/{id}",
           "PATCH /security/huntingsavedfunctions",
-          "PATCH /security/huntingsavedfunctions/{id}",
-          "POST /security/huntingsavedfunctions"
+          "PATCH /security/huntingsavedfunctions/{id}"
         ],
-        "matchedCount": 6
+        "matchedCount": 9
       },
       {
         "rule": "t1:sensitiveData",
@@ -8011,7 +8115,7 @@
         "matchedCount": 1
       }
     ],
-    "description": "Allows the app to run hunting queries and to read and write hunting functions, without a signed-in user.",
+    "description": "Allows the app to run hunting queries, read, create, update, and delete the organization's shared Defender saved hunting queries, and read and write shared hunting functions, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#threathuntingreadwriteall"
   },
   {
@@ -9487,6 +9591,60 @@
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "5f1239d7-9be2-4dcb-ac48-74f076c9dd93",
+    "name": "AutomationIntegrations.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /security/automation/integrations",
+          "GET /security/automation/integrations/$count",
+          "GET /security/automation/integrations/{id}"
+        ],
+        "matchedCount": 3
+      }
+    ],
+    "description": "Allows the app to read all security automation integrations without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationintegrationsreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "8012c0bf-6eef-49e9-b0a1-1b81d5c9e4af",
+    "name": "AutomationPlaybooks.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /security/automation/playbooks",
+          "GET /security/automation/playbooks/{id}"
+        ],
+        "matchedCount": 2
+      }
+    ],
+    "description": "Allows the app to list security playbooks and read generated playbook content, including scripts, tests, and documentation, without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationplaybooksreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "87d89551-9fa8-4d45-a8b3-14fbea15e92b",
+    "name": "AutomationPlaybooks.ReadExecutions.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /security/automation/playbooks/{playbookId}/executions/{id}"
+        ],
+        "matchedCount": 1
+      }
+    ],
+    "description": "Allows the app to read all security playbook executions without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationplaybooksreadexecutionsall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
     "id": "d80433ba-c09b-4b88-a6bf-1082396453c1",
     "name": "AutomationRules.Read.All",
     "tier": "t2",
@@ -9500,7 +9658,7 @@
         "matchedCount": 2
       }
     ],
-    "description": "Allows the app to read all security automation rules and runs, without a signed-in user.",
+    "description": "Allows the app to read all security automation rules, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#automationrulesreadall"
   },
   {
@@ -9901,9 +10059,10 @@
         "rule": "t2:readsOnly",
         "matched": [
           "GET /security/dataDiscovery/cloudAppDiscovery/uploadedStreams",
-          "GET /security/dataDiscovery/cloudAppDiscovery/uploadedStreams/{id}/aggregatedAppsDetails"
+          "GET /security/dataDiscovery/cloudAppDiscovery/uploadedStreams/{id}/aggregatedAppsDetails",
+          "GET /security/dataDiscovery/cloudAppDiscovery/uploadedStreams/{id}/aggregatedAppsDetails(period={period})"
         ],
-        "matchedCount": 2
+        "matchedCount": 3
       }
     ],
     "description": "Allows the app to read all details of discovered cloud apps in the organization, without a signed-in user.",
@@ -9922,9 +10081,13 @@
       {
         "rule": "t1:writes",
         "matched": [
-          "PATCH /devicemanagement/virtualendpoint/organizationsettings"
+          "PATCH /devicemanagement/virtualendpoint/organizationsettings",
+          "POST /deviceManagement/virtualEndpoint/report/retrieveCloudPcConfigurationMonitoringReports",
+          "POST /deviceManagement/virtualEndpoint/report/retrieveCloudPcLicenseUtilizationReports",
+          "POST /deviceManagement/virtualEndpoint/report/retrieveCloudPcTabularReports",
+          "POST /deviceManagement/virtualEndpoint/report/retrieveCloudPcTenantMonitoringReports"
         ],
-        "matchedCount": 1
+        "matchedCount": 8
       }
     ],
     "description": "Allows the app to read the properties of Cloud PCs, without a signed-in user.",
@@ -10019,6 +10182,48 @@
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "73fac914-e726-4af5-9a46-62f65f7b0a8b",
+    "name": "ContentHub-Catalog.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /security/contentManagement/packageContents",
+          "GET /security/contentManagement/packages",
+          "GET /security/contentManagement/packages/{packageId}",
+          "GET /security/contentManagement/packages/{packageId}/contents",
+          "GET /security/contentManagement/packages/{packageId}/contents/{contentId}"
+        ],
+        "matchedCount": 5
+      }
+    ],
+    "description": "Allows the app to read the Content Hub catalog of published security content packages and the content items they ship, without a signed-in user. Does not grant access to what the organization has installed.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#contenthubcatalogreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "cc44d51e-040e-4631-a93a-1982ea54b428",
+    "name": "ContentHub-Installed.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /security/contentManagement/installedPackageContents",
+          "GET /security/contentManagement/installedPackages",
+          "GET /security/contentManagement/installedPackages/{packageId}",
+          "GET /security/contentManagement/installedPackages/{packageId}/contents",
+          "GET /security/contentManagement/installedPackages/{packageId}/contents/{contentId}"
+        ],
+        "matchedCount": 5
+      }
+    ],
+    "description": "Allows the app to read which Content Hub security content packages and package-scoped content items the organization has installed and at what versions, without a signed-in user. Does not grant access to the published catalog or the ability to install, update, or remove installed content.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#contenthubinstalledreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
     "id": "8e41e0e4-d03a-475a-8ece-129d8cde33f2",
     "name": "CopilotCostManagement-Assignment.Read.All",
     "tier": "t2",
@@ -10044,17 +10249,38 @@
       {
         "rule": "t2:readsOnly",
         "matched": [
+          "GET /copilot/costManagement/modelTemplates",
+          "GET /copilot/costManagement/modelTemplates/{id}",
           "GET /copilot/costManagement/spendingPolicies",
           "GET /copilot/costManagement/spendingPolicies/{id}",
-          "GET /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings",
-          "GET /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings/recipients",
-          "GET /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings/recipients/$ref"
+          "GET /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings"
         ],
-        "matchedCount": 7
+        "matchedCount": 13
       }
     ],
     "description": "Allows the app to read Copilot spending policies and their configuration without a signed-in user, including budget limits and alert thresholds. This also exposes the identities of the users who created and last modified each policy and of the users who receive its alert notifications.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#copilotcostmanagementpolicyreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "1e10acef-60ab-47bf-bf88-7fd8d39f7faa",
+    "name": "CopilotCostManagement-UserData.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /copilot/costManagement/spendingPolicyBalances",
+          "GET /copilot/costManagement/spendingPolicyBalances/{id}",
+          "GET /copilot/costManagement/usageReports/groupUsageRecords",
+          "GET /copilot/costManagement/usageReports/groupUsageRecords/{groupId}",
+          "GET /copilot/costManagement/usageReports/userUsageDetails/{userId}"
+        ],
+        "matchedCount": 14
+      }
+    ],
+    "description": "Allows the app to read organizational Copilot cost data without a signed-in user: any named user's credit balance, per-user consumption rankings, usage by security group, and raw per-user consumption by service or activity session. This exposes users' consumption, group identifiers, native session identifiers when available, and first and last activity timestamps.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#copilotcostmanagementuserdatareadall"
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
@@ -10066,15 +10292,15 @@
         "rule": "t2:readsOnly",
         "matched": [
           "GET /copilot/costManagement/getTenantCreditBalance",
-          "GET /copilot/costManagement/spendingPolicies",
-          "GET /copilot/costManagement/spendingPolicies/{id}",
-          "GET /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings",
-          "GET /copilot/costManagement/spendingPolicies/{id}/emailThresholdSettings/recipients"
+          "GET /copilot/costManagement/modelProviders",
+          "GET /copilot/costManagement/modelProviders/{id}",
+          "GET /copilot/costManagement/modelProviders/{id}/baseModelFamily",
+          "GET /copilot/costManagement/modelProviders/{id}/modelFamilies"
         ],
-        "matchedCount": 24
+        "matchedCount": 43
       }
     ],
-    "description": "Allows the app to read all organizational Copilot cost management data without a signed-in user, including any user's credit balance, per-user rankings and itemized usage, usage by security group, spending policies, their configuration and assignments, and the identities of policy creators, modifiers, and alert recipients. This is the broadest Copilot cost management read permission.",
+    "description": "Allows the app to read all organizational Copilot cost data without a signed-in user: tenant and user credit balances, service and funding-class reports, per-user rankings, raw usage by service or session, native session IDs when available, first and last activity timestamps, security-group usage, spending policies, configuration, assignments, and creator, modifier and alert-recipient identities.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#copilotcostmanagementreadall"
   },
   {
@@ -10087,9 +10313,12 @@
         "rule": "t2:readsOnly",
         "matched": [
           "GET /copilot/admin/catalog/packages",
-          "GET /copilot/admin/catalog/packages/{packageId}"
+          "GET /copilot/admin/catalog/packages/{packageId}",
+          "GET /copilot/admin/catalog/policyTemplates",
+          "GET /copilot/admin/catalog/policyTemplates/{policyTemplateId}",
+          "GET /copilot/admin/catalog/policyTemplates/{policyTemplateId}/policyDefinitions"
         ],
-        "matchedCount": 2
+        "matchedCount": 5
       }
     ],
     "description": "Allows the app to read packages information without a signed-in user.",
@@ -10535,6 +10764,61 @@
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "009809bc-2167-41d8-8c9d-17c0823c363f",
+    "name": "DynamicPermissionAssignments.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /identitygovernance/dynamicpermissionsmanagement/assignments",
+          "GET /identitygovernance/dynamicpermissionsmanagement/assignments/{id}"
+        ],
+        "matchedCount": 2
+      }
+    ],
+    "description": "Allows the app to read all governed Dynamic Access assignments and their lifecycle state in your organization for administrative inspection without a signed-in user. Does not authorize changes or linked request content, and is not an inventory of all native grants.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#dynamicpermissionassignmentsreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "f6553d0b-5d3e-4772-a288-45682f5c59d4",
+    "name": "DynamicPermissionRequests.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /identitygovernance/dynamicpermissionsmanagement/assignments/{id}/request",
+          "GET /identitygovernance/dynamicpermissionsmanagement/requests",
+          "GET /identitygovernance/dynamicpermissionsmanagement/requests/{id}"
+        ],
+        "matchedCount": 3
+      }
+    ],
+    "description": "Allows the app to read all Dynamic Access requests in your organization for administrative inspection without a signed-in user. Includes assessment and approval history. Does not allow approval decisions, other changes, or access to session conversations.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#dynamicpermissionrequestsreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "174b773e-ed63-4e09-b048-b5699d78b84b",
+    "name": "DynamicPermissionSessions.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /identitygovernance/dynamicpermissionsmanagement/sessions",
+          "GET /identitygovernance/dynamicpermissionsmanagement/sessions/{id}"
+        ],
+        "matchedCount": 2
+      }
+    ],
+    "description": "Allows the app to read all Dynamic Access sessions in your organization for administrative inspection without a signed-in user. Includes intent and clarification content. Does not allow session creation, continuation, submission, or other changes.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#dynamicpermissionsessionsreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
     "id": "6cdb464c-3a03-40f8-900b-4cb7ea1da9c0",
     "name": "EduCurricula.Read.All",
     "tier": "t2",
@@ -10724,7 +11008,7 @@
           "GET /identity/authenticationEventListeners/{id}/microsoft.graph.onAccountTakeoverProtectionStartListener/handler/microsoft.graph.onAccountTakeoverProtectionStartCustomExtensionHandler/customExtension",
           "GET /identity/authenticationEventListeners/{id}/microsoft.graph.onAttributeCollectionListener/handler/microsoft.graph.onAttributeCollectionExternalUsersSelfServiceSignUp/attributes"
         ],
-        "matchedCount": 21
+        "matchedCount": 30
       }
     ],
     "description": "Allows the app to read your organization's authentication event listeners without a signed-in user.",
@@ -11273,14 +11557,35 @@
           "GET /identitygovernance/lifecycleworkflows/deletedItems/lifecyclePolicies",
           "GET /identitygovernance/lifecycleworkflows/deletedItems/lifecyclePolicies/{id}",
           "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies",
-          "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies/{id}",
-          "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies/{id}/impact(startDateTime={startDateTime},endDateTime={endDateTime})"
+          "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies/microsoft.graph.identityGovernance.agentIdentityLifecyclePolicy/getActionHistory",
+          "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies/microsoft.graph.identityGovernance.agentIdentityLifecyclePolicy/microsoft.graph.identityGovernance.getActionHistory"
         ],
-        "matchedCount": 12
+        "matchedCount": 16
       }
     ],
     "description": "Allows the app to read identity lifecycle policies for agent identities in the organization, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#lifecyclepoliciesagentidreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "b5847c52-61b1-4d49-af78-317c35c0312b",
+    "name": "LifecyclePolicies-Guests.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /identitygovernance/lifecycleworkflows/deletedItems/lifecyclePolicies",
+          "GET /identitygovernance/lifecycleworkflows/deletedItems/lifecyclePolicies/{id}",
+          "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies",
+          "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies/microsoft.graph.identityGovernance.guestLifecyclePolicy/getActionHistory",
+          "GET /identitygovernance/lifecycleworkflows/lifecyclePolicies/microsoft.graph.identityGovernance.guestLifecyclePolicy/microsoft.graph.identityGovernance.getActionHistory"
+        ],
+        "matchedCount": 15
+      }
+    ],
+    "description": "Allows the app to read identity lifecycle policies for external guests in the organization, without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#lifecyclepoliciesguestsreadall"
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
@@ -12447,10 +12752,11 @@
         "matched": [
           "POST /me/dataSecurityAndGovernance/protectionScopes/compute",
           "POST /security/dataSecurityAndGovernance/protectionScopes/compute",
+          "POST /security/dataSecurityAndGovernance/protectionScopes/computePolicyXml",
           "POST /users/{userId}/dataSecurityAndGovernance/protectionScopes/compute",
           "POST /users/{userId}/dataSecurityAndGovernance/protectionScopes/computePolicyXml"
         ],
-        "matchedCount": 4
+        "matchedCount": 5
       }
     ],
     "description": "Allows the app to identify Purview data protection, compliance and governance policy scopes defined for all users across tenant.",
@@ -12562,13 +12868,13 @@
       {
         "rule": "t2:readsOnly",
         "matched": [
+          "GET /copilot/admin/catalog/packages/agentUsage",
+          "GET /copilot/admin/catalog/packages/{id}/agentUsage",
           "GET /copilot/reports/getmicrosoft365copilotemissions",
           "GET /copilot/reports/getmicrosoft365copilotusageuserdetail(period={value})",
-          "GET /copilot/reports/getmicrosoft365copilotusageuserdetailbydate(date={value})",
-          "GET /copilot/reports/getmicrosoft365copilotusercountsummary(period={value})",
-          "GET /copilot/reports/getmicrosoft365copilotusercounttrend(period={value})"
+          "GET /copilot/reports/getmicrosoft365copilotusageuserdetailbydate(date={value})"
         ],
-        "matchedCount": 140
+        "matchedCount": 149
       }
     ],
     "description": "Allows an app to read all service usage reports without a signed-in user.  Services that provide usage reports include Office 365 and Azure Active Directory.",
@@ -12651,6 +12957,24 @@
     ],
     "description": "Allows the app to evaluate resource policies, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#resourcepolicyevaluationreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "80e08075-4d97-48e8-a02b-4364b3266255",
+    "name": "ResourcePolicyEvaluationEvent.Read.All",
+    "tier": "t2",
+    "explanation": [
+      {
+        "rule": "t2:readsOnly",
+        "matched": [
+          "GET /auditlogs/resourcepolicy",
+          "GET /auditlogs/resourcepolicy/{id}"
+        ],
+        "matchedCount": 2
+      }
+    ],
+    "description": "Allows the app to read and query Entra Resource Policy evaluation audit events for your organization, without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#resourcepolicyevaluationeventreadall"
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
@@ -14361,13 +14685,13 @@
       {
         "rule": "t2:readsOnly",
         "matched": [
+          "GET /me/authentication/applicationPushMethods",
+          "GET /me/authentication/applicationPushMethods/{id}",
           "GET /me/authentication/emailmethods",
           "GET /me/authentication/emailmethods/{id}",
-          "GET /me/authentication/hardwareOathMethods",
-          "GET /me/authentication/hardwareOathMethods/{id}",
-          "GET /me/authentication/methods"
+          "GET /me/authentication/hardwareOathMethods"
         ],
-        "matchedCount": 59
+        "matchedCount": 63
       }
     ],
     "description": "Allows the app to read authentication methods of all users in your organization, without a signed-in user. Authentication methods include things like a user’s phone numbers and Authenticator app settings. This does not allow the app to see secret information like passwords, or to sign-in or otherwise use the authentication methods.",
@@ -14552,6 +14876,32 @@
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "b8eb98ef-e333-4e3a-8fca-011c4648cea6",
+    "name": "AppRegistration.DeleteRestore.All",
+    "tier": null,
+    "explanation": [
+      {
+        "rule": "unclassified:noPaths"
+      }
+    ],
+    "description": "Allows the app to soft delete and restore application objects without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#appregistrationdeleterestoreall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "0618d785-fdf6-4c3d-b6ab-6023546d8a44",
+    "name": "AppRegistration.EnableDisable.All",
+    "tier": null,
+    "explanation": [
+      {
+        "rule": "unclassified:noPaths"
+      }
+    ],
+    "description": "Allows the app to enable or disable applications without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#appregistrationenabledisableall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
     "id": "9f265de7-8d5e-4e9a-a805-5e8bbc49656f",
     "name": "ApprovalSolution.Read.All",
     "tier": null,
@@ -14683,32 +15033,6 @@
     ],
     "description": "Allows an approved app to claim and unclaim supported product licenses for users in the tenant, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#cloudlicensingclaimlicensesall"
-  },
-  {
-    "resourceAppId": "00000003-0000-0000-c000-000000000000",
-    "id": "73fac914-e726-4af5-9a46-62f65f7b0a8b",
-    "name": "ContentHub-Catalog.Read.All",
-    "tier": null,
-    "explanation": [
-      {
-        "rule": "unclassified:noPaths"
-      }
-    ],
-    "description": "Allows the app to read the Content Hub catalog of published security content packages and the content items they ship, without a signed-in user. Does not grant access to what the organization has installed.",
-    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#contenthubcatalogreadall"
-  },
-  {
-    "resourceAppId": "00000003-0000-0000-c000-000000000000",
-    "id": "cc44d51e-040e-4631-a93a-1982ea54b428",
-    "name": "ContentHub-Installed.Read.All",
-    "tier": null,
-    "explanation": [
-      {
-        "rule": "unclassified:noPaths"
-      }
-    ],
-    "description": "Allows the app to read which Content Hub security content packages and package-scoped content items the organization has installed and at what versions, without a signed-in user. Does not grant access to the published catalog or the ability to install, update, or remove installed content.",
-    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#contenthubinstalledreadall"
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
@@ -14860,6 +15184,45 @@
     ],
     "description": "Allows the app to read properties of Microsoft Intune-managed deployment plans and their ring configurations, without a signed-in user.",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#devicemanagementdeploymentplansreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "aaf8720f-b808-448b-bc0a-741b5034aa08",
+    "name": "DynamicPermissionSettings.Read.All",
+    "tier": null,
+    "explanation": [
+      {
+        "rule": "unclassified:noPaths"
+      }
+    ],
+    "description": "Allows the app to read tenant-wide Dynamic Permissions resource eligibility settings without a signed-in user. Does not allow changes or grant access to resources.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#dynamicpermissionsettingsreadall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "02ad201a-95a5-4296-86c7-2320d8356785",
+    "name": "DynamicPermissionSettings.ReadWrite.All",
+    "tier": null,
+    "explanation": [
+      {
+        "rule": "unclassified:noPaths"
+      }
+    ],
+    "description": "Allows the app to read and update tenant-wide Dynamic Permissions resource eligibility settings without a signed-in user. Does not grant access to resources, register native resource providers, or bypass authorization policies.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#dynamicpermissionsettingsreadwriteall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "3d67268e-b577-45f4-8feb-347a5ca24a37",
+    "name": "DynamicPermissions.Read.DetectionAndRemediation",
+    "tier": null,
+    "explanation": [
+      {
+        "rule": "unclassified:noPaths"
+      }
+    ],
+    "description": "Allows the app to read dynamic permission detections and their remediation history across all catalogs in the organization, without a signed-in user. Does not allow configuration changes, remediation execution, or access to orchestration sessions, requests, or assignments.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#dynamicpermissionsreaddetectionandremediation"
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",
@@ -15386,6 +15749,19 @@
     ],
     "description": "Allows the app to read all Sentiment Survey, without a signed-in user. ",
     "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#sentimentsurveyexportall"
+  },
+  {
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "id": "e842f9b2-a5da-4f6f-a654-ebecbec6a4cd",
+    "name": "ServicePrincipal.DeleteRestore.All",
+    "tier": null,
+    "explanation": [
+      {
+        "rule": "unclassified:noPaths"
+      }
+    ],
+    "description": "Allows the app to soft delete and restore service principals without a signed-in user.",
+    "documentationUri": "https://learn.microsoft.com/en-us/graph/permissions-reference#serviceprincipaldeleterestoreall"
   },
   {
     "resourceAppId": "00000003-0000-0000-c000-000000000000",

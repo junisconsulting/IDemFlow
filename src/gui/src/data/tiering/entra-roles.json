@@ -785,7 +785,7 @@
           "microsoft.directory/deviceRegistrationPolicy/basic/update",
           "microsoft.directory/deviceTemplates/owners/update"
         ],
-        "matchedCount": 9
+        "matchedCount": 12
       },
       {
         "rule": "t1:sensitiveData",
