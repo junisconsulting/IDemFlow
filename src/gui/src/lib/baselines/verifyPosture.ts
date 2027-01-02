@@ -59,6 +59,12 @@ async function tenantHoldsLicense(graphFetch: GraphFetch, license: "P1" | "P2"):
   return plansHoldLicense(plans, license);
 }
 
+/** The live body with each `null` of a `nullMeans` property replaced by its documented default. */
+function withDefaults(payload: Record<string, unknown>, nullMeans: Record<string, unknown> = {}): Record<string, unknown> {
+  const unset = Object.entries(nullMeans).filter(([property]) => payload[property] === null);
+  return { ...payload, ...Object.fromEntries(unset) };
+}
+
 /**
  * Verify a single baseline resource against the live tenant state.
  *
@@ -131,7 +137,7 @@ async function verifyResource(
     // The whole GET body is the resource.
     const drifts = resource.comparison
       ? compareByRule(resource.comparison, resource.desired, payload)
-      : diffBaseline(resource.desired, payload);
+      : diffBaseline(resource.desired, withDefaults(payload, resource.nullMeans));
     return {
       resource,
       status: drifts.length === 0 ? "matches" : "drifts",

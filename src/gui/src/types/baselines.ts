@@ -147,6 +147,12 @@ export interface BaselineResource {
    * error, never "missing".
    */
   comparison?: BaselineComparison;
+  /**
+   * Top-level properties Graph answers with `null` while they are unset, with
+   * the default Microsoft documents for them. Verify compares such a `null` as
+   * that default; a property that is absent from the answer stays drift.
+   */
+  nullMeans?: Record<string, unknown>;
   /** Delegated read scopes required for the verify GET */
   readScopes: string[];
   /**

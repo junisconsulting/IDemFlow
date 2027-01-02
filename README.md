@@ -191,7 +191,7 @@ where your tenant needs them.
 | Authentication strength — Microsoft's built-in *Phishing-resistant MFA* | Phishing-resistant | verifies only: Graph does not accept writes to built-in strengths |
 | Privileged Identity Management (PIM) | Tiers (T0/T1/T2) | verifies only |
 | Conditional Access | Tenant-defined — a snapshot you approve | verifies only: a wrong write could lock every admin out |
-| Application policies — app credentials, audiences, identifier URIs, user consent | Balanced · Hardened | verifies only: fix it in the Entra admin center |
+| Application policies — app credentials, audiences, identifier URIs, user consent, admin consent workflow | Balanced · Hardened | verifies only: fix it in the Entra admin center |
 
 Conditional Access is checked against a snapshot of your own policies that you approve,
 plus two rules: your break-glass (emergency access) accounts are excluded, and policy

@@ -2,7 +2,7 @@ import { ArrowRight, Loader2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/shared/DisabledReason";
 import type { DriftedProperty } from "@/types/baselines";
-import { describePropertyValue } from "@/lib/baselines/knownPropertyValues";
+import { describePropertyValue, fixConsequence } from "@/lib/baselines/knownPropertyValues";
 
 interface DriftDiffViewerProps {
   driftedProperties: DriftedProperty[];
@@ -138,6 +138,7 @@ export function DriftDiffViewer({
         const desired = formatValue(prop.desiredValue);
         const isMultiline = current.includes("\n") || desired.includes("\n");
         const isApplyingThis = applyingPropertyName === prop.propertyName;
+        const consequence = fixConsequence(prop.propertyName, prop.desiredValue);
 
         return (
           <li key={`${prop.propertyName}-${i}`} className="rounded-md border p-3">
@@ -209,6 +210,7 @@ export function DriftDiffViewer({
               </div>
             )}
             {prop.note && <p className="mt-2 text-xs text-muted-foreground">{prop.note}</p>}
+            {consequence && <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">{consequence}</p>}
           </li>
         );
       })}

@@ -239,9 +239,9 @@ describe("buildConfigExport — Conditional Access and PIM", () => {
 });
 
 describe("buildConfigExport — Application Policies", () => {
-  it("exports both compared resources as IDemFlow rules without a patch", async () => {
+  it("exports the compared resources as IDemFlow rules, the consent workflow as Graph values, none with a patch", async () => {
     const entries = (await exportedEntries()).filter((e) => e.category === "app-policies");
-    expect(entries.map((e) => e.desiredSchema)).toEqual(["idemflow", "idemflow"]);
+    expect(entries.map((e) => e.desiredSchema)).toEqual(["idemflow", "idemflow", "graph"]);
     expect(entries.every((e) => e.patch === undefined)).toBe(true);
   });
 });

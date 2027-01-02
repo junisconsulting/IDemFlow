@@ -44,16 +44,14 @@ async function applyResource(
     };
   }
 
-  // Skip read-only resources (no writeScopes declared) — used for the
-  // built-in authenticationStrengthPolicy entries that Microsoft Graph
-  // rejects PATCH on.
+  // Skip verify-only resources (no writeScopes declared).
   if (!isResourceWritable(resource.writeScopes)) {
     return {
       resource,
       outcome: "skipped",
       appliedProperties: [],
       skipReason:
-        "Microsoft Graph does not allow PATCH on this resource (e.g. built-in object). Fix manually in the relevant admin centre.",
+        "IDemFlow checks this setting but does not write it. Change it in the Microsoft Entra admin center.",
     };
   }
 

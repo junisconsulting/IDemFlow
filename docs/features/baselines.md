@@ -28,8 +28,16 @@ Apply hold.
 - **Hardened:** users cannot register apps, create tenants or create security groups;
   the legacy MSOL PowerShell module is blocked; only admins and Guest Inviters may
   invite guests; guests see only their own profile; email-verified users cannot join the
-  tenant on their own.
-- **Balanced:** the same, but users may create security groups.
+  tenant on their own; users cannot consent to apps Microsoft rates as risky; and
+  administrators can no longer reset their own password, so another administrator must
+  reset it. That last setting affects administrators only and can take up to 60 minutes
+  to apply. Exclude administrators from your users' password reset policy too, or Entra
+  still asks them to register.
+- **Balanced:** the same, but users may create security groups, and whether
+  administrators may reset their own password is not checked.
+
+Until somebody sets the consent to risky apps, Graph returns it as `null`. IDemFlow reads
+that as Microsoft's documented default, *not allowed*, so it is compliant.
 
 ### Authentication Methods · T0 · verifies and fixes
 
@@ -38,7 +46,11 @@ Apply hold.
   to 8 hours; SMS, voice call and email one-time passcode off; a user who signed in with
   a strong method may change the password without the current one (preview, needs Entra
   ID P1 or P2, read and fixed on Graph beta; IDemFlow reads the tenant's plans first and,
-  without that licence, shows the setting as *Not available* instead of reading it).
+  without that licence, shows the setting as *Not available* instead of reading it);
+  every user can report a suspicious MFA prompt (*Report suspicious activity* enabled for
+  all users; read on Graph beta, *Not available* without P1 or P2, checked only: change it
+  in the Entra admin center). *Microsoft managed* counts as drift there, because it means
+  disabled today. That a report raises the user's risk needs Entra ID P2.
 - **Modern:** the same, but Authenticator may also be used for software OATH codes.
 
 ### External Collaboration · T1 · verifies and fixes
@@ -89,9 +101,10 @@ report after the update to the new tiers mails the moved PIM results once.
 
 ### Application Policies · T1 · verifies only
 
-How apps may be configured (the tenant's default app management policy) and whether users
-may consent to apps themselves. Fix drift in the Entra admin center through the link on
-each result: Enterprise apps → *Application policies*, and → *Consent and permissions*.
+How apps may be configured (the tenant's default app management policy), whether users
+may consent to apps themselves, and whether they can request admin consent instead. Fix
+drift in the Entra admin center through the link on each result: Enterprise apps →
+*Application policies*, and → *Consent and permissions*.
 IDemFlow does not write here: a write would replace whole restriction lists and would have
 to choose from which date a restriction applies, which decides whether the next secret
 rotation of an existing app fails ([ADR 0023](../adr/0023-application-policies-a-verify-only-baseline-category.md)).
@@ -100,14 +113,14 @@ rotation of an existing app fails ([ADR 0023](../adr/0023-application-policies-a
   blocked and certificate lifetime at most 365 days, for apps and for service principals;
   consumer-account apps blocked; identifier URIs must carry a unique tenant identifier;
   no credentials on the service principals of other tenants' apps; user consent only
-  under Microsoft's managed policy and its mail-client policy.
+  under Microsoft's managed policy and its mail-client policy; admin consent workflow on.
 - **Hardened:** password and symmetric key addition blocked, custom passwords blocked and
   certificate lifetime at most 365 days, for apps and for service principals; multitenant
   and consumer-account apps blocked; only default identifier URIs, and only with a unique
   tenant identifier; no credentials on any service principal (passwords and certificates);
-  user consent off. Blocking passwords also blocks the client secret of IDemFlow's own
-  backend identity: exempt its app registration with a custom app management policy, or
-  run the backend with a managed identity (backlog I11).
+  user consent off; admin consent workflow on. Blocking passwords also blocks the client
+  secret of IDemFlow's own backend identity: exempt its app registration with a custom app
+  management policy, or run the backend with a managed identity (backlog I11).
 
 How the check reads:
 
@@ -125,6 +138,10 @@ How the check reads:
   on the posture's list; none at all is compliant. Allowing consent for any app (the
   *legacy* setting) is rated high. Developer and group-owner consent entries are not
   checked.
+- **The admin consent workflow** is three settings: users can request admin consent,
+  reviewers get a mail for each request, and a reminder before it expires. IDemFlow does
+  not check who the reviewers are, and never switches the workflow on, because you must
+  choose them.
 - **Exceptions are shown, not counted.** Below the verify result on **Baselines**, the
   area lists every custom app management policy with its restrictions and the apps and
   service principals it applies to, and every restriction of the default policy that
@@ -187,8 +204,8 @@ outside IDemFlow. The page then shows the same check the file holds.
   Access, PIM and Application Policies carry none.
 - **`desiredSchema`** says whether `desired` is a Graph body (`graph`) or IDemFlow's own
   rule (`idemflow`): the Conditional Access checks (break-glass accounts, approved
-  snapshot, naming schema), the PIM tier targets and both Application Policies resources,
-  whose desired state is a rule (an allowlist, stricter is compliant). Their `actual` is what the check
+  snapshot, naming schema), the PIM tier targets, and the app management policy and user
+  consent of Application Policies, whose desired state is a rule (an allowlist, stricter is compliant). Their `actual` is what the check
   compared: every Conditional Access policy, or the role policies of the tier.
 - **Operators and Admins** may export. The file holds your Conditional Access exclusions
   and break-glass account ids: treat it as T0 data.
@@ -234,6 +251,10 @@ only.
 - **Application Policies read the default app management policy from Graph beta**:
   audiences, the service principal credential restrictions and the audit state exist on
   beta only (backlog P38). The drift report reads the global cloud's beta.
+- **Two Authentication Methods settings are read from Graph beta**, because v1.0 does not
+  return them: the password setting (backlog P40) and *Report suspicious activity* (P42).
+- **Consent to risky apps has a second switch that IDemFlow does not read**: the directory
+  setting `BlockUserConsentForRiskyApps`. Microsoft does not document which of the two wins.
 - **Deleting a setting from an override does not stop it being checked**; it falls back
   to the shipped value.
 - **Conditional Access checks skip excluded roles** and every policy field outside the
@@ -246,5 +267,5 @@ only.
 - **A posture changed after the last scheduled run** is not marked in the Drift Overview's
   scheduled block: the next run brings it up to date.
 - **A check that needs a licence the tenant lacks** (PIM without Entra ID P2, the password
-  setting without P1 or P2) is left out of the scheduled result, the start page, the mail and
-  every error count; the Drift Overview and the verify dialog show it as *Not available*.
+  setting and *Report suspicious activity* without P1 or P2) is left out of the scheduled
+  result, the start page, the mail and every error count; the Drift Overview and the verify dialog show it as *Not available*.

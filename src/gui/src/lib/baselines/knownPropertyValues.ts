@@ -73,3 +73,13 @@ export function describePropertyValue(
   if (propertyName.trim().toLowerCase() !== "guestuserroleid") return null;
   return GUEST_USER_ROLE_LABELS[value.trim().toLowerCase()] ?? null;
 }
+
+/**
+ * What an admin loses by writing the desired value, shown next to Fix and in
+ * the Fix all dialog. Null for a write without such a consequence.
+ */
+export function fixConsequence(propertyName: string, desiredValue: unknown): string | null {
+  return propertyName === "allowedToUseSSPR" && desiredValue === false
+    ? "After this fix, administrators can no longer reset their own password. Another administrator must reset it."
+    : null;
+}

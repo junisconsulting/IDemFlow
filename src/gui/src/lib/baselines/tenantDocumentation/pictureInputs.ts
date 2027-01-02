@@ -115,6 +115,7 @@ function tenantAuthz(result: BaselineVerifyResult): unknown {
       "allowInvitesFrom",
       "allowEmailVerifiedUsersToJoinOrganization",
       "allowedToUseSSPR",
+      "allowUserConsentForRiskyApps",
       "allowedToSignUpEmailBasedSubscriptions",
       "defaultUserRolePermissions.allowedToCreateApps",
       "defaultUserRolePermissions.allowedToCreateTenants",
@@ -141,6 +142,7 @@ function authMethods(result: BaselineVerifyResult): unknown {
       "minimumLifetimeInMinutes",
       "maximumLifetimeInMinutes",
       "defaultLifetimeInMinutes",
+      "reportSuspiciousActivitySettings.state",
     ]);
     const features = valueAt(live, "featureSettings");
     if (features && typeof features === "object") {

@@ -101,8 +101,8 @@ never writes to the tenant: its Graph binding refuses everything but reads. It n
 
    | Permission | Read for |
    | --- | --- |
-   | `Policy.Read.All` | authorization policy, Conditional Access policies, cross-tenant defaults, default app management policy |
-   | `Policy.Read.AuthenticationMethod` | authentication methods and strengths (`Policy.Read.All` does **not** cover these) |
+   | `Policy.Read.All` | authorization policy, Conditional Access policies, cross-tenant defaults, default app management policy, admin consent workflow |
+   | `Policy.Read.AuthenticationMethod` | authentication methods, *Report suspicious activity* and authentication strengths (`Policy.Read.All` does **not** cover these) |
    | `User.Read.All` | the declared break-glass accounts and their group memberships |
    | `RoleManagementPolicy.Read.Directory` | PIM role policies |
 
@@ -239,8 +239,8 @@ unchanged — plus:
 
    | Permission | Read for |
    | --- | --- |
-   | `Policy.Read.All` | authorization policy, Conditional Access policies, cross-tenant defaults, default app management policy |
-   | `Policy.Read.AuthenticationMethod` | authentication methods and strengths |
+   | `Policy.Read.All` | authorization policy, Conditional Access policies, cross-tenant defaults, default app management policy, admin consent workflow |
+   | `Policy.Read.AuthenticationMethod` | authentication methods, *Report suspicious activity* and authentication strengths |
    | `User.Read.All` | the declared break-glass accounts and their group memberships |
    | `RoleManagementPolicy.Read.Directory` | PIM role policies |
    | `Directory.Read.All` | the names of the users and groups Conditional Access policies include or exclude, and of the break-glass accounts (`POST /directoryObjects/getByIds` has no less-privileged permission) |

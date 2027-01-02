@@ -14,6 +14,7 @@ import { DisabledReason } from "@/components/shared/DisabledReason";
 import { Badge } from "@/components/ui/badge";
 import { useBaselineApply } from "@/hooks/useBaselineApply";
 import { isResourceWritable } from "@/lib/baselines/baselineApply";
+import { fixConsequence } from "@/lib/baselines/knownPropertyValues";
 import { getErrorMessage } from "@/lib/errors";
 import type {
   BaselineApplyResult,
@@ -38,6 +39,8 @@ interface ResourcePreview {
   graphEndpoint: string;
   beta?: true;
   driftedPropertyNames: string[];
+  /** What the admin loses by these writes, one sentence each */
+  consequences: string[];
   willApply: boolean;
   skipReason?: string;
 }
@@ -59,10 +62,11 @@ function buildPreview(verifyResult: BaselineVerifyResult): ResourcePreview[] {
         graphEndpoint: r.resource.graphEndpoint,
         beta: r.resource.beta,
         driftedPropertyNames: r.driftedProperties.map((p) => p.propertyName),
+        consequences: r.driftedProperties.flatMap((p) => fixConsequence(p.propertyName, p.desiredValue) ?? []),
         willApply: writable,
         skipReason: writable
           ? undefined
-          : "Read-only resource — Microsoft Graph rejects PATCH on this object. Fix manually in the admin centre.",
+          : "IDemFlow checks this setting but does not write it. Change it in the Microsoft Entra admin center.",
       };
     });
 }
@@ -242,6 +246,12 @@ export function ApplyBaselineDialog({
                   ))}
                 </ul>
               )}
+              {p.willApply &&
+                p.consequences.map((text) => (
+                  <p key={text} className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                    {text}
+                  </p>
+                ))}
               {!p.willApply && p.skipReason && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {p.skipReason}

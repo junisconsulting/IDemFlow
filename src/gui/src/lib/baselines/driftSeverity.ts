@@ -114,6 +114,16 @@ const DRIFT_RULES: Record<string, DriftRule> = {
     tier: "T1",
     rationale: "Guest user role changed — affects what guests can read in the directory.",
   },
+  "microsoft.entra.authorizationpolicy::allowuserconsentforriskyapps": {
+    severity: "high",
+    tier: "T1",
+    rationale: "Users may consent to apps that Microsoft rates as risky — an open path for consent phishing.",
+  },
+  "microsoft.entra.authorizationpolicy::allowedtousesspr": {
+    severity: "high",
+    tier: "T0",
+    rationale: "Administrators can reset their own password — whoever controls their reset methods can set a new password for an admin account.",
+  },
 
   // ── FIDO2 — enforcement settings are core to phishing resistance ────
   "microsoft.entra.authenticationmethodpolicyfido2::isattestationenforced": {
@@ -181,6 +191,13 @@ const DRIFT_RULES: Record<string, DriftRule> = {
     severity: "medium",
     tier: "T1",
     rationale: "Password change after a strong sign-in changed — off, users need the current password or a reset again.",
+  },
+
+  // ── Report suspicious activity — users report MFA prompts they did not start ──
+  "microsoft.entra.reportsuspiciousactivity::reportsuspiciousactivitysettings": {
+    severity: "medium",
+    tier: "T1",
+    rationale: "Not every user can report a suspicious MFA prompt — an attack with a stolen password is noticed later.",
   },
 
   // ── SMS / Voice / Email OTP — weak auth methods, enabling = regression ─────────
@@ -314,6 +331,21 @@ const DRIFT_RULES: Record<string, DriftRule> = {
     severity: "high",
     tier: "T1",
     rationale: "Users may consent to any app for any permission that needs no admin — the open door for consent phishing.",
+  },
+  "microsoft.entra.adminconsentrequestpolicy::isenabled": {
+    severity: "medium",
+    tier: "T1",
+    rationale: "Users cannot request admin consent for an app — requests arrive outside the workflow or not at all.",
+  },
+  "microsoft.entra.adminconsentrequestpolicy::notifyreviewers": {
+    severity: "medium",
+    tier: "T1",
+    rationale: "Reviewers get no mail about a new admin consent request — it can expire unseen.",
+  },
+  "microsoft.entra.adminconsentrequestpolicy::remindersenabled": {
+    severity: "low",
+    tier: "T1",
+    rationale: "Reviewers get no reminder before an admin consent request expires.",
   },
 };
 

@@ -20,6 +20,7 @@ Add the resource to every posture of its category (postures are mutually exclusi
 - `readScopes` — least privilege, delegated. They decide whether the delegated integration suite runs the category (`INTEGRATION_SCOPES`), and the drift report reads it app-only with exactly its four permissions.
 - `writeScopes` — **omit entirely to make the resource verify-only.** Apply must then skip it with a reason; never add writeScopes "so apply works" without deciding that writing is actually safe.
 - `requiresLicense` (`"P1"` / `"P2"`) — for a setting a tenant without the licence still reads (as its default) but cannot write. Verify reads the tenant's plans first and reports the resource "Not available", neither drift nor error. Check how an unlicensed tenant answers before relying on a read failure instead.
+- `nullMeans` — for a top-level property Graph answers with `null` while nobody set it: the default Microsoft documents. Verify compares the `null` as that default; an absent property stays drift. Give its label a value for `null` in `settingLabels.ts`.
 - `odataType` — the `@odata.type` apply sends for a polymorphic endpoint (e.g. one authentication method configuration); omit it for a single concrete type.
 
 ## 2. Desired payload

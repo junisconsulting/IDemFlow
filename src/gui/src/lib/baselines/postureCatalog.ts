@@ -44,8 +44,8 @@ const PHISHING_RESISTANT_MFA_STRENGTH_ID =
  * `allowedToCreateApps`, `allowedToCreateTenants`, and
  * `allowedToCreateSecurityGroups` there. The remaining flags
  * (`blockMsolPowerShell`, `allowInvitesFrom`, `guestUserRoleId`,
- * `allowEmailVerifiedUsersToJoinOrganization`) live on adjacent blades
- * — admins navigate from User Settings without leaving the section.
+ * `allowEmailVerifiedUsersToJoinOrganization`, `allowUserConsentForRiskyApps`,
+ * `allowedToUseSSPR`) live on other blades or only in Graph.
  */
 const AUTHZ_POLICY_BASE = {
   displayName: "Tenant Authorization Policy",
@@ -53,6 +53,8 @@ const AUTHZ_POLICY_BASE = {
   readScopes: ["Policy.Read.All"],
   writeScopes: ["Policy.ReadWrite.Authorization"],
   resourceType: "microsoft.entra.authorizationPolicy",
+  // A tenant that never set it reads null (DEV 2027-01-02); Microsoft documents the default as false.
+  nullMeans: { allowUserConsentForRiskyApps: false },
   portalUrl:
     "https://entra.microsoft.com/#view/Microsoft_AAD_UsersAndTenants/UserManagementMenuBlade/~/UserSettings",
 };
@@ -71,13 +73,15 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
       displayName: "Hardened",
       style: "restrictive",
       summary:
-        "Users cannot create apps, tenants or security groups. MSOL PowerShell is blocked. Guest invitations and guest directory reads are restricted.",
+        "Users cannot create apps, tenants or security groups. MSOL PowerShell is blocked. Guest invitations and guest directory reads are restricted. Administrators cannot reset their own password.",
       rationale: [
-        "Closes the four tenant-wide back doors that attackers use most:",
+        "Closes the tenant-wide back doors that attackers use most:",
         "• allowedToCreateApps = false: users cannot create apps. This closes the consent-grant attack path.",
         "• allowedToCreateTenants = false: internal users cannot create tenants. This stops tenant sprawl.",
         "• allowedToCreateSecurityGroups = false: only admins create security groups. This lets you enforce the naming convention.",
         "• blockMsolPowerShell = true: blocks the deprecated MSOL PowerShell module, which has weaker auditing.",
+        "• allowUserConsentForRiskyApps = false: users cannot consent to an app that Microsoft rates as risky.",
+        "• allowedToUseSSPR = false: administrators can no longer reset their own password. Another administrator must reset it. This setting affects administrators only. Exclude them from the password reset policy for users, or Entra still asks them to register. The change can take up to 60 minutes.",
         "Also: allowInvitesFrom = adminsAndGuestInviters and guestUserRoleId = RestrictedGuest. These limit the external-collaboration surface and what guests can read.",
       ].join("\n"),
       references: [
@@ -89,6 +93,14 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
           label: "Microsoft Learn — Restrict guest access",
           url: "https://learn.microsoft.com/en-us/entra/identity/users/users-restrict-guest-permissions",
         },
+        {
+          label: "Microsoft Learn — Risk-based step-up consent",
+          url: "https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-risk-based-step-up-consent",
+        },
+        {
+          label: "Microsoft Learn — Password reset policies for administrators",
+          url: "https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sspr-policy",
+        },
       ],
       resources: [
         {
@@ -98,6 +110,8 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
             allowInvitesFrom: "adminsAndGuestInviters",
             guestUserRoleId: GUEST_USER_ROLE_RESTRICTED_GUEST,
             allowEmailVerifiedUsersToJoinOrganization: false,
+            allowUserConsentForRiskyApps: false,
+            allowedToUseSSPR: false,
             defaultUserRolePermissions: {
               allowedToCreateApps: false,
               allowedToCreateTenants: false,
@@ -112,11 +126,12 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
       displayName: "Balanced",
       style: "balanced",
       summary:
-        "Same hardening as Hardened, but users can create security groups for their own teams.",
+        "Same hardening as Hardened, but users can create security groups for their own teams, and administrators may reset their own password.",
       rationale: [
-        "Like Hardened, with one relaxation:",
+        "Like Hardened, with two relaxations:",
         "• allowedToCreateSecurityGroups = true: users create their own collaboration groups without a ticket. The create flow of the Groups module enforces the naming convention, not a general block.",
-        "All other guardrails stay hardened: apps, tenants, MSOL PowerShell and guest restrictions.",
+        "• allowedToUseSSPR is not checked: whether administrators may reset their own password stays your decision.",
+        "All other guardrails stay hardened: apps, tenants, consent to risky apps, MSOL PowerShell and guest restrictions.",
       ].join("\n"),
       references: [
         {
@@ -132,6 +147,7 @@ const TENANT_AUTHZ_CATEGORY: BaselineCategory = {
             allowInvitesFrom: "adminsAndGuestInviters",
             guestUserRoleId: GUEST_USER_ROLE_RESTRICTED_GUEST,
             allowEmailVerifiedUsersToJoinOrganization: false,
+            allowUserConsentForRiskyApps: false,
             defaultUserRolePermissions: {
               allowedToCreateApps: false,
               allowedToCreateTenants: false,
@@ -236,11 +252,26 @@ const PASSWORD = {
   odataType: "#microsoft.graph.passwordAuthenticationMethodConfiguration",
 };
 
+/** Microsoft's "Report suspicious activity": the same target state in both postures. */
+const REPORT_SUSPICIOUS_ACTIVITY: BaselineResource = {
+  displayName: "Report suspicious activity",
+  graphEndpoint: "/policies/authenticationMethodsPolicy",
+  // reportSuspiciousActivitySettings exists on beta only: v1.0 answers 200 without it (DEV 2027-01-02, backlog P42).
+  beta: true,
+  // Microsoft Learn names P1 as the minimum licence; the user risk a report raises needs P2.
+  requiresLicense: "P1",
+  readScopes: ["Policy.Read.AuthenticationMethod"],
+  // No writeScopes: that a PATCH changes only this setting is not proven yet (backlog P42).
+  resourceType: "microsoft.entra.reportSuspiciousActivity",
+  portalUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/AuthenticationMethodsMenuBlade/~/AuthMethodsSettings",
+  desired: { reportSuspiciousActivitySettings: { state: "enabled", includeTarget: { id: "all_users" } } },
+};
+
 const AUTH_METHODS_CATEGORY: BaselineCategory = {
   id: "auth-methods",
   displayName: "Authentication Methods",
   summary:
-    "Tenant-wide authentication method policies for FIDO2, Authenticator, Temporary Access Pass (TAP), password change and the legacy SMS, Voice and Email OTP methods.",
+    "Tenant-wide authentication method policies for FIDO2, Authenticator, Temporary Access Pass (TAP), password change and the legacy SMS, Voice and Email OTP methods. Also covers whether users can report a suspicious MFA prompt.",
   tier: "T0",
   icon: "Fingerprint",
   defaultPostureId: "phishing-resistant",
@@ -257,6 +288,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
         "• TAP: lifetime capped at 60 to 480 minutes (8 hours). The policy does not enforce one-time use (isUsableOnce=false), so a TAP that the helpdesk issues by hand can be multi-use. IDemFlow always creates the TAPs of admin onboarding as single-use, because the passkeys-only bootstrap needs a TAP exactly once.",
         "• Authenticator: state=enabled, isSoftwareOathEnabled=false. This avoids the weaker software OATH path.",
         "• Password: allowPasswordChangeAfterSecureSignIn=true. A user who signed in with a strong method can change the password without the current one. This removes the reason to reset a forgotten password through SSPR or the helpdesk. The setting is in preview and needs Entra ID P1 or P2.",
+        "• Report suspicious activity: state=enabled for all users. A user can report an MFA prompt that they did not start. With Entra ID P2, Microsoft Entra ID Protection then sets the user to high risk. The state `default` (Microsoft managed) means disabled today, so it counts as drift. Verify only: change it in the Microsoft Entra admin center.",
         "• SMS, Voice and Email OTP: state=disabled. SMS is a known weak factor. If your organization needs one of these for break-glass accounts, scope it with a separate policy. Keep this category on the hardened defaults.",
       ].join("\n"),
       references: [
@@ -271,6 +303,10 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
         {
           label: "Microsoft Learn — Temporary Access Pass",
           url: "https://learn.microsoft.com/en-us/entra/identity/authentication/howto-authentication-temporary-access-pass",
+        },
+        {
+          label: "Microsoft Learn — Report suspicious activity",
+          url: "https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-mfasettings#report-suspicious-activity",
         },
       ],
       resources: [
@@ -300,6 +336,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
           },
         },
         { ...PASSWORD, desired: { allowPasswordChangeAfterSecureSignIn: true } },
+        REPORT_SUSPICIOUS_ACTIVITY,
         { ...SMS, desired: { state: "disabled" } },
         { ...VOICE, desired: { state: "disabled" } },
         { ...EMAIL, desired: { state: "disabled" } },
@@ -350,6 +387,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
           },
         },
         { ...PASSWORD, desired: { allowPasswordChangeAfterSecureSignIn: true } },
+        REPORT_SUSPICIOUS_ACTIVITY,
         { ...SMS, desired: { state: "disabled" } },
         { ...VOICE, desired: { state: "disabled" } },
         { ...EMAIL, desired: { state: "disabled" } },
@@ -763,8 +801,9 @@ const PIM_CATEGORY: BaselineCategory = {
 /**
  * Verify-only by design (ADR 0023): apply would PATCH whole restriction
  * arrays and would have to pick an enforcement date, which decides whether
- * existing apps' next secret rotation fails. Both resources compare by an
- * IDemFlow rule (lib/baselines/appPolicyComparison.ts), not the generic diff.
+ * existing apps' next secret rotation fails. This policy and user consent
+ * compare by an IDemFlow rule (lib/baselines/appPolicyComparison.ts), not the
+ * generic diff.
  */
 const APP_MANAGEMENT_POLICY_BASE: Omit<BaselineResource, "desired"> = {
   displayName: "Default app management policy",
@@ -792,6 +831,19 @@ const USER_CONSENT_BASE: Omit<BaselineResource, "desired"> = {
   portalUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/ConsentPoliciesMenuBlade/~/UserSettings",
 };
 
+/**
+ * The admin consent workflow: the same target state in both postures. Verify
+ * only, because switching it on needs reviewers and the admin must choose them.
+ */
+const ADMIN_CONSENT_WORKFLOW: BaselineResource = {
+  displayName: "Admin consent workflow",
+  graphEndpoint: "/policies/adminConsentRequestPolicy",
+  readScopes: ["Policy.Read.All"],
+  resourceType: "microsoft.entra.adminConsentRequestPolicy",
+  portalUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/ConsentPoliciesMenuBlade/~/AdminConsentSettings",
+  desired: { isEnabled: true, notifyReviewers: true, remindersEnabled: true },
+};
+
 /** Credential restrictions shared by both postures' app and service principal sides. */
 const BLOCK_CUSTOM_PASSWORDS = { restrictionType: "customPasswordAddition", state: "enabled" };
 const CERTIFICATE_MAX_ONE_YEAR = { restrictionType: "asymmetricKeyLifetime", state: "enabled", maxLifetime: "P365D" };
@@ -800,7 +852,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
   id: "app-policies",
   displayName: "Application Policies",
   summary:
-    "How apps may be configured and whether users may consent to apps themselves. This covers client secrets, credential lifetimes, multitenant and consumer apps, and identifier URIs. Verify only: fix drift in the Microsoft Entra admin center.",
+    "How apps may be configured and whether users may consent to apps themselves. This covers client secrets, credential lifetimes, multitenant and consumer apps, identifier URIs and the admin consent workflow. Verify only: fix drift in the Microsoft Entra admin center.",
   tier: "T1",
   icon: "AppWindow",
   defaultPostureId: "balanced",
@@ -810,7 +862,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
       displayName: "Balanced",
       style: "balanced",
       summary:
-        "Client secrets allowed but short-lived. No custom passwords, no consumer-account apps and no credentials on the apps of other tenants. User consent as Microsoft manages it.",
+        "Client secrets allowed but short-lived. No custom passwords, no consumer-account apps and no credentials on the apps of other tenants. User consent as Microsoft manages it, with the admin consent workflow on.",
       rationale: [
         "For tenants whose apps still need client secrets. Each restriction must apply to all apps. A restriction only for apps created after a date leaves the existing apps unprotected, and counts as drift.",
         "• Password and symmetric key lifetime ≤ 180 days, for apps and service principals. A leaked secret expires within half a year.",
@@ -820,6 +872,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
         "• Identifier URIs must contain a unique tenant identifier. Microsoft turns this on itself in many tenants.",
         "• No credentials added to the service principals of apps from other tenants. Such a credential is a classic back door into a third-party app.",
         "• User consent: only Microsoft's managed policy (no Mail, Files, Sites, Chat or Calendar permissions) and its mail-client policy.",
+        "• Admin consent workflow on, with mails and reminders to the reviewers. Users can then request an app that they may not consent to. Choose the reviewers yourself: IDemFlow does not check them.",
         "A stricter setting counts as compliant. For example, blocked passwords meet the lifetime cap.",
         "Verify only: fix drift in the Microsoft Entra admin center (Enterprise apps › Application policies, and › Consent and permissions).",
       ].join("\n"),
@@ -831,6 +884,10 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
         {
           label: "Microsoft Learn — Configure user consent",
           url: "https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-user-consent",
+        },
+        {
+          label: "Microsoft Learn — Configure the admin consent workflow",
+          url: "https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-admin-consent-workflow",
         },
       ],
       resources: [
@@ -872,6 +929,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
             },
           },
         },
+        ADMIN_CONSENT_WORKFLOW,
       ],
     },
     {
@@ -879,7 +937,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
       displayName: "Hardened",
       style: "restrictive",
       summary:
-        "No client secrets, no multitenant or consumer apps, no credentials on service principals, no custom identifier URIs and no user consent.",
+        "No client secrets, no multitenant or consumer apps, no credentials on service principals, no custom identifier URIs and no user consent. The admin consent workflow is on.",
       rationale: [
         "Apps authenticate only with certificates, federated credentials or managed identities. Each restriction must apply to all apps.",
         "• Adding passwords and symmetric keys blocked, for apps and service principals.",
@@ -888,6 +946,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
         "• Identifier URIs: only the default `api://{appId}` form, and only with a unique tenant identifier.",
         "• No credentials added to any service principal of any kind. Credentials belong on the app registration.",
         "• User consent off: users request admin consent instead.",
+        "• Admin consent workflow on, with mails and reminders to the reviewers. Without it, users have no way to send that request. Choose the reviewers yourself: IDemFlow does not check them.",
         "IDemFlow's own backend: blocking passwords also blocks its client secret. Exempt its app registration with a custom app management policy, or run the backend with a managed identity (backlog I11).",
         "Verify only: fix drift in the Microsoft Entra admin center (Enterprise apps › Application policies, and › Consent and permissions).",
       ].join("\n"),
@@ -903,6 +962,10 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
         {
           label: "Microsoft Learn — Configure user consent",
           url: "https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-user-consent",
+        },
+        {
+          label: "Microsoft Learn — Configure the admin consent workflow",
+          url: "https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-admin-consent-workflow",
         },
       ],
       resources: [
@@ -944,6 +1007,7 @@ const APP_POLICIES_CATEGORY: BaselineCategory = {
           ...USER_CONSENT_BASE,
           desired: { defaultUserRolePermissions: { permissionGrantPoliciesAssigned: [] } },
         },
+        ADMIN_CONSENT_WORKFLOW,
       ],
     },
   ],

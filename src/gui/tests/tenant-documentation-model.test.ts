@@ -75,7 +75,14 @@ function fakeGraph(overrides: Record<string, unknown | Error> = {}, policies = c
       allowInvitesFrom: "adminsAndGuestInviters",
       guestUserRoleId: "2af84b1e-32c8-42b7-82bc-daa82404023b",
       allowEmailVerifiedUsersToJoinOrganization: false,
+      // Never set, as DEV read it on 2027-01-02.
+      allowUserConsentForRiskyApps: null,
+      allowedToUseSSPR: false,
       defaultUserRolePermissions: { allowedToCreateApps: false, allowedToCreateTenants: false, allowedToCreateSecurityGroups: false },
+    },
+    "/policies/adminConsentRequestPolicy": { isEnabled: true, notifyReviewers: true, remindersEnabled: true },
+    "/policies/authenticationMethodsPolicy": {
+      reportSuspiciousActivitySettings: { state: "enabled", voiceReportingCode: 0, includeTarget: { id: "all_users", targetType: "group" } },
     },
     "/policies/authenticationMethodsPolicy/authenticationMethodConfigurations/Fido2": {
       state: "enabled",
@@ -291,6 +298,8 @@ describe("tenant documentation", () => {
     expect(authz).toContain("| Block the legacy MSOnline PowerShell module<br>`blockMsolPowerShell` | Yes | No | ❌ Drift |");
     expect(authz).toContain("| Guest user access restrictions<br>`guestUserRoleId` | Guest user access is restricted");
     expect(authz).toContain("| Users can register applications<br>`defaultUserRolePermissions.allowedToCreateApps` | No | No | ✅ Matches |");
+    // A setting nobody ever set reads null in Graph: the page names the default instead of "null".
+    expect(authz).toContain("| Users can consent to risky apps (IDemFlow wording)<br>`allowUserConsentForRiskyApps` | No | No (default) | ✅ Matches |");
   });
 
   it("marks every setting under a live parent that is missing as drift", async () => {
@@ -462,7 +471,7 @@ describe("tenant documentation", () => {
     expect(TENANT_DOC_LAYOUT_VERSION).toBe(7);
     // The PIM page names how many roles the tier data puts into each tier; the weekly tier data refresh changes that count.
     const stable = JSON.stringify(files).replace(/any of the \d+ roles classified/g, "any of the N roles classified");
-    expect(createHash("sha256").update(stable).digest("hex")).toBe("230ee6be9bcc6b9a547d5f9aabbd22091461c30cbcdc4cdf51156068ac0c4f4a");
+    expect(createHash("sha256").update(stable).digest("hex")).toBe("149deb0716a73d64436d3e2356fa14267a8d92b4f7a41948b31e981f0d4ca126");
     expect(renderTenantDocumentation(await read(fakeGraph()), { ...RUN, folder: FOLDER, pictures: {}, platform: "azure-devops" })).toEqual(
       render(await read(fakeGraph())),
     );

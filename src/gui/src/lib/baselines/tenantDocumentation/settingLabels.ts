@@ -129,6 +129,12 @@ export const SETTING_LABELS: Readonly<Record<string, Readonly<Record<string, Set
     },
     // IDemFlow wording: the admin center does not show it (Graph: "can join the tenant by email validation").
     allowEmailVerifiedUsersToJoinOrganization: { label: "Users can join the tenant by email validation" },
+    allowUserConsentForRiskyApps: {
+      label: "Users can consent to risky apps (IDemFlow wording)",
+      // Graph answers null while the setting was never set (catalog: nullMeans).
+      values: { [key(null)]: "No (default)" },
+    },
+    allowedToUseSSPR: { label: "Administrators can reset their own password (IDemFlow wording)" },
     "defaultUserRolePermissions.allowedToCreateApps": { label: "Users can register applications" },
     // The admin center's switch has the opposite sense of the property (visuals spec 42).
     "defaultUserRolePermissions.allowedToCreateTenants": {
@@ -158,6 +164,16 @@ export const SETTING_LABELS: Readonly<Record<string, Readonly<Record<string, Set
   "microsoft.entra.authenticationMethodPolicyPassword": {
     allowPasswordChangeAfterSecureSignIn: { label: "Password: Change without the current password after a strong sign-in" },
   },
+  "microsoft.entra.reportSuspiciousActivity": {
+    "reportSuspiciousActivitySettings.state": {
+      label: "Report suspicious activity: State",
+      values: { [key("enabled")]: "Enabled", [key("disabled")]: "Disabled", [key("default")]: "Microsoft managed" },
+    },
+    "reportSuspiciousActivitySettings.includeTarget.id": {
+      label: "Report suspicious activity: Target",
+      values: { [key("all_users")]: "All users" },
+    },
+  },
   "microsoft.entra.authenticationMethodPolicySms": {
     state: { label: "SMS: Enable", values: ENABLE },
   },
@@ -183,6 +199,11 @@ export const SETTING_LABELS: Readonly<Record<string, Readonly<Record<string, Set
   "microsoft.entra.tenantAppManagementPolicy": appManagementPolicyLabels(),
   "microsoft.entra.userConsentSetting": {
     "defaultUserRolePermissions.permissionGrantPoliciesAssigned": { label: "User consent for applications: allowed consent policies (IDemFlow wording)" },
+  },
+  "microsoft.entra.adminConsentRequestPolicy": {
+    isEnabled: { label: "Users can request admin consent to apps they are unable to consent to" },
+    notifyReviewers: { label: "Selected users will receive email notifications for requests" },
+    remindersEnabled: { label: "Selected users will receive request expiration reminders" },
   },
 };
 

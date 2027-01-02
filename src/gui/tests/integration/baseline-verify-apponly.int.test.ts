@@ -136,6 +136,29 @@ describe.skipIf(!configured)("baseline drift report — app-only verify against 
     expect(config.allowPasswordChangeAfterSecureSignIn).toEqual(expect.any(Boolean));
   });
 
+  it("reads report suspicious activity on beta: v1.0 does not return it", async () => {
+    const read = async (beta?: true) =>
+      (await (await appOnly("/policies/authenticationMethodsPolicy", { beta })).json()) as {
+        reportSuspiciousActivitySettings?: { state: unknown; includeTarget: { id: unknown } };
+      };
+    const settings = (await read(true)).reportSuspiciousActivitySettings;
+    expect(["default", "enabled", "disabled"]).toContain(settings?.state);
+    expect(settings?.includeTarget.id).toEqual(expect.any(String));
+    // Once v1.0 returns it, the catalog can drop beta (backlog P42).
+    expect(await read()).not.toHaveProperty("reportSuspiciousActivitySettings");
+  });
+
+  it("reads the admin consent workflow with its three switches", async () => {
+    const policy = (await (await appOnly("/policies/adminConsentRequestPolicy")).json()) as Record<string, unknown>;
+    for (const key of ["isEnabled", "notifyReviewers", "remindersEnabled"]) expect(policy[key], key).toEqual(expect.any(Boolean));
+  });
+
+  it("returns the two authorization policy switches; an unset risky-app consent is null, never absent", async () => {
+    const policy = (await (await appOnly("/policies/authorizationPolicy")).json()) as Record<string, unknown>;
+    expect([true, false, null]).toContain(policy.allowUserConsentForRiskyApps);
+    expect(policy.allowedToUseSSPR).toEqual(expect.any(Boolean));
+  });
+
   it("reads user consent capitalised, as the case-insensitive comparison expects", async (ctx) => {
     const body = (await (await appOnly("/policies/authorizationPolicy?$select=defaultUserRolePermissions")).json()) as {
       defaultUserRolePermissions: { permissionGrantPoliciesAssigned: string[] };
