@@ -74,11 +74,12 @@ describe("verifyPosture against the live DEV tenant", () => {
       // Every resource lands in a defined state. `matches`/`drifts`/`missing`
       // are all valid tenant realities — but `error` means the engine or the
       // Graph schema broke, which is exactly what this suite exists to catch.
+      // A check the tenant's licence does not cover is "Not available", not broken.
       for (const r of result.resources) {
         expect(["matches", "drifts", "missing", "error"]).toContain(r.status);
       }
       const errors = result.resources
-        .filter((r) => r.status === "error")
+        .filter((r) => r.status === "error" && !r.licenseRequired)
         .map((r) => `${r.resource.displayName}: ${r.errorMessage}`);
       expect(errors, `verify errors:\n${errors.join("\n")}`).toHaveLength(0);
 

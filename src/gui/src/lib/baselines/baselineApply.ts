@@ -169,3 +169,8 @@ export function buildApplyBody(
 export function isResourceWritable(writeScopes: string[] | undefined): boolean {
   return Array.isArray(writeScopes) && writeScopes.length > 0;
 }
+
+/** Why Apply skips a verify-only resource, and where to change it: one without a portal link is not in the admin center. */
+export function verifyOnlyReason({ portalUrl }: Pick<BaselineResource, "portalUrl">): string {
+  return `IDemFlow checks this setting but does not write it. Change it ${portalUrl ? "in the Microsoft Entra admin center" : "with Microsoft Graph PowerShell"}.`;
+}

@@ -378,7 +378,7 @@ export const ALL_PERMISSION_SCOPES = [
   { scope: "Synchronization.Read.All", description: "Read application provisioning (SCIM) jobs and their status. The signed-in account must additionally hold Application Administrator, Cloud Application Administrator or Hybrid Identity Administrator", usedBy: "SCIM page" },
   { scope: "Device.Read.All", description: "Read all device objects and registered owners", usedBy: "Devices page" },
   { scope: "Device.ReadWrite.All", description: "Disable, enable, and delete device objects", usedBy: "Device lifecycle management" },
-  { scope: "Directory.Read.All", description: "Read directory data", usedBy: "Apps, Licenses, Permission Check, T0 Protection" },
+  { scope: "Directory.Read.All", description: "Read directory data", usedBy: "Apps, Licenses, Permission Check, T0 Protection, Baselines — Verify (licence and group settings)" },
   { scope: "Reports.Read.All", description: "Read activity reports", usedBy: "App sign-in activity" },
   { scope: "AccessReview.ReadWrite.All", description: "Manage access reviews", usedBy: "Entra Governance" },
   { scope: "Mail.Send", description: "Send mail as the signed-in user", usedBy: "Template test send" },

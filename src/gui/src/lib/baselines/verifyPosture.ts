@@ -3,6 +3,7 @@ import { GraphApiError, getErrorMessage, licenseRequiredOf } from "@/lib/errors"
 import { LICENSE_READ_SCOPES } from "@/config/authConfig";
 import { diffBaseline } from "@/lib/baselines/baselineDiff";
 import { compareByRule } from "@/lib/baselines/appPolicyComparison";
+import { GROUP_SETTINGS_REFUSED, watchedGroupSettings } from "@/lib/baselines/groupSettings";
 import { verifyPimTierCompliance } from "@/lib/baselines/pimAggregateVerifier";
 import { verifyCaGovernance } from "@/lib/baselines/caAggregateVerifier";
 import type {
@@ -132,9 +133,11 @@ async function verifyResource(
       scopes: resource.readScopes,
       beta: resource.beta,
     });
-    const payload = (await response.json()) as Record<string, unknown>;
+    const body = (await response.json()) as Record<string, unknown>;
 
-    // The whole GET body is the resource.
+    // The whole GET body is the resource, except for group settings: they arrive with the
+    // tenant's banned password list, so only the watched values leave this line.
+    const payload = resource.comparison === "group-settings" ? watchedGroupSettings(resource.desired, body) : body;
     const drifts = resource.comparison
       ? compareByRule(resource.comparison, resource.desired, payload)
       : diffBaseline(resource.desired, withDefaults(payload, resource.nullMeans));
@@ -159,7 +162,10 @@ async function verifyResource(
       resource,
       status: "error",
       driftedProperties: [],
-      errorMessage: getErrorMessage(err),
+      errorMessage:
+        resource.comparison === "group-settings" && err instanceof GraphApiError && err.status === 403
+          ? GROUP_SETTINGS_REFUSED
+          : getErrorMessage(err),
       ...licenseRequiredOf(err),
     };
   }

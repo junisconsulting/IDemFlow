@@ -540,13 +540,14 @@ const TEMPLATES = {
     // Least-privileged APPLICATION permissions for every read the verify
     // makes (Microsoft Learn, checked 2026-09-24). Directory.Read.All is
     // not needed: User.Read.All covers the break-glass account lookups.
-    // These four also read /organization (the tenant's name for the mail),
+    // The first four also read /organization (the tenant's name for the mail),
     // although Microsoft names Organization.Read.All (verified live 2026-11-30).
     requiredPermissions: [
       "Policy.Read.All",
       "Policy.Read.AuthenticationMethod",
       "User.Read.All",
       "RoleManagementPolicy.Read.Directory",
+      "GroupSettings.Read.All",
     ],
     parameters: [
       {
@@ -704,8 +705,9 @@ const TEMPLATES = {
     requiresBackendIdentity: true,
     liveEffect: "commits the documentation to your repository; mails its recipients only when a run fails or recovers",
     defaultSchedule: { frequency: "daily", timeUtc: 3 },
-    // The drift report's four reads plus Directory.Read.All for the one
-    // getByIds that names the CA policies' users and groups (spec 6).
+    // The drift report's reads, with Directory.Read.All for the one getByIds
+    // that names the CA policies' users and groups (spec 6). It also covers
+    // the group settings, so GroupSettings.Read.All is not needed here.
     requiredPermissions: [
       "Policy.Read.All",
       "Policy.Read.AuthenticationMethod",

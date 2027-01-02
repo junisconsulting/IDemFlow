@@ -50,8 +50,17 @@ that as Microsoft's documented default, *not allowed*, so it is compliant.
   every user can report a suspicious MFA prompt (*Report suspicious activity* enabled for
   all users; read on Graph beta, *Not available* without P1 or P2, checked only: change it
   in the Entra admin center). *Microsoft managed* counts as drift there, because it means
-  disabled today. That a report raises the user's risk needs Entra ID P2.
+  disabled today. That a report raises the user's risk needs Entra ID P2. Smart lockout
+  (*Password protection*) locks an account after at most 10 failed sign-ins for at least
+  60 seconds, Microsoft's defaults.
 - **Modern:** the same, but Authenticator may also be used for software OATH codes.
+
+Smart lockout is checked only, in both postures: change it under Entra ID → Authentication
+methods → Password protection. A stricter value, fewer sign-ins or a longer lockout, is
+compliant. Without Entra ID P1 or P2 the values cannot be changed, and the check shows as
+*Not available*. The values come from an object that also holds your custom banned
+password list; IDemFlow discards that list right after the read, so no page, export,
+document, mail or log contains it.
 
 ### External Collaboration · T1 · verifies and fixes
 
@@ -59,6 +68,11 @@ that as Microsoft's documented default, *not allowed*, so it is compliant.
   devices are not; B2B direct connect is blocked inbound and outbound.
 - **Closed:** additionally blocks inbound B2B collaboration (guest invitations into your
   tenant). Outbound B2B collaboration is checked by neither posture.
+
+Both postures also check that guests cannot own Microsoft 365 groups
+(`AllowGuestsToBeGroupOwner`, Microsoft's default). It is checked only: change it with
+[Microsoft Graph PowerShell](https://learn.microsoft.com/en-us/entra/identity/users/groups-settings-cmdlets).
+Without Entra ID P1 or P2 it shows as *Not available*.
 
 ### Authentication Strength · T0 · verifies only
 
@@ -194,7 +208,8 @@ state Microsoft Graph returned: for your own scripts, or to keep the configurati
 outside IDemFlow. The page then shows the same check the file holds.
 
 - **One entry per resource**, in catalog order: `desired` (the active posture with your
-  overrides), `actual` (the object as Graph returned it, `null` when it does not exist),
+  overrides), `actual` (the object as Graph returned it, `null` when it does not exist; for smart
+  lockout and guests as group owners only the checked values),
   `status`, and `graphEndpoint` and `odataType` for your own calls. A drifted entry lists
   in `drifts` what differs, as the drift view shows it: for Conditional Access and PIM,
   the policy or role that fails the check.
@@ -204,8 +219,8 @@ outside IDemFlow. The page then shows the same check the file holds.
   Access, PIM and Application Policies carry none.
 - **`desiredSchema`** says whether `desired` is a Graph body (`graph`) or IDemFlow's own
   rule (`idemflow`): the Conditional Access checks (break-glass accounts, approved
-  snapshot, naming schema), the PIM tier targets, and the app management policy and user
-  consent of Application Policies, whose desired state is a rule (an allowlist, stricter is compliant). Their `actual` is what the check
+  snapshot, naming schema), the PIM tier targets, the app management policy and user
+  consent of Application Policies, and smart lockout and guests as group owners, whose desired state is a rule (an allowlist, stricter is compliant). Their `actual` is what the check
   compared: every Conditional Access policy, or the role policies of the tier.
 - **Operators and Admins** may export. The file holds your Conditional Access exclusions
   and break-glass account ids: treat it as T0 data.
@@ -220,7 +235,7 @@ A scheduled job checks your **home tenant** against the same baselines and mails
 recipients **only when the result changes**: new or resolved drift, a check that failed
 or recovered, a switched posture. The mail lists areas, checks, severities and counts,
 never a setting value or a policy name. It is read-only, runs with the backend's own
-identity, and needs four read permissions; setup is in
+identity, and needs five read permissions; setup is in
 [docs/setup/backend-identity.md](../setup/backend-identity.md#baseline-drift-report), the job itself
 in [Scheduled jobs](scheduled-jobs.md). The approved Conditional Access snapshots and the
 break-glass account ids it checks against are readable by IDemFlow Operators and Admins
@@ -255,6 +270,9 @@ only.
   return them: the password setting (backlog P40) and *Report suspicious activity* (P42).
 - **Consent to risky apps has a second switch that IDemFlow does not read**: the directory
   setting `BlockUserConsentForRiskyApps`. Microsoft does not document which of the two wins.
+- **A group setting nobody ever changed counts as Microsoft's default.** Smart lockout and
+  guests as group owners live in objects that exist only after the first change; until then
+  IDemFlow compares the defaults of the global cloud (10 sign-ins, 60 seconds, not allowed).
 - **Deleting a setting from an override does not stop it being checked**; it falls back
   to the shipped value.
 - **Conditional Access checks skip excluded roles** and every policy field outside the
@@ -266,6 +284,6 @@ only.
 - **The drift report runs in the global Microsoft cloud only.**
 - **A posture changed after the last scheduled run** is not marked in the Drift Overview's
   scheduled block: the next run brings it up to date.
-- **A check that needs a licence the tenant lacks** (PIM without Entra ID P2, the password
-  setting and *Report suspicious activity* without P1 or P2) is left out of the scheduled
+- **A check that needs a licence the tenant lacks** (PIM without Entra ID P2; the password
+  setting, *Report suspicious activity*, smart lockout and guests as group owners without P1 or P2) is left out of the scheduled
   result, the start page, the mail and every error count; the Drift Overview and the verify dialog show it as *Not available*.

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/shared/DisabledReason";
 import { Badge } from "@/components/ui/badge";
 import { useBaselineApply } from "@/hooks/useBaselineApply";
-import { isResourceWritable } from "@/lib/baselines/baselineApply";
+import { isResourceWritable, verifyOnlyReason } from "@/lib/baselines/baselineApply";
 import { fixConsequence } from "@/lib/baselines/knownPropertyValues";
 import { getErrorMessage } from "@/lib/errors";
 import type {
@@ -64,9 +64,7 @@ function buildPreview(verifyResult: BaselineVerifyResult): ResourcePreview[] {
         driftedPropertyNames: r.driftedProperties.map((p) => p.propertyName),
         consequences: r.driftedProperties.flatMap((p) => fixConsequence(p.propertyName, p.desiredValue) ?? []),
         willApply: writable,
-        skipReason: writable
-          ? undefined
-          : "IDemFlow checks this setting but does not write it. Change it in the Microsoft Entra admin center.",
+        skipReason: writable ? undefined : verifyOnlyReason(r.resource),
       };
     });
 }

@@ -143,6 +143,8 @@ function authMethods(result: BaselineVerifyResult): unknown {
       "maximumLifetimeInMinutes",
       "defaultLifetimeInMinutes",
       "reportSuspiciousActivitySettings.state",
+      "LockoutThreshold",
+      "LockoutDurationInSeconds",
     ]);
     const features = valueAt(live, "featureSettings");
     if (features && typeof features === "object") {
@@ -270,7 +272,7 @@ function pim(result: BaselineVerifyResult): unknown {
   return tiers;
 }
 
-/** External collaboration: access per direction, whether targets are specific, trust and consent settings. */
+/** External collaboration: access per direction, whether targets are specific, trust and consent settings, guests as group owners. */
 function externalCollab(result: BaselineVerifyResult): unknown {
   const live = liveOf(result.resources[0]);
   if (live === undefined) return null;
@@ -293,7 +295,8 @@ function externalCollab(result: BaselineVerifyResult): unknown {
       }
     }
   }
-  return out;
+  const groups = result.resources.find((r) => r.resource.comparison === "group-settings");
+  return { ...out, ...(groups && pick(liveOf(groups), ["AllowGuestsToBeGroupOwner"])) };
 }
 
 /** The live design builder per category id. */

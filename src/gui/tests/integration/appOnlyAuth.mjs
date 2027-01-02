@@ -41,7 +41,7 @@ const clients = new Map();
  * Tenant guard for this path: the token's `tid` must equal
  * IDEMFLOW_INT_TENANT_ID. auth.mjs checks the tenant through
  * GET /organization, which Microsoft documents as needing Organization.Read.All;
- * the guard must not rest on the report's four answering it anyway.
+ * the guard must not rest on the report's permissions answering it anyway.
  */
 export async function getAppOnlyToken(prefix = "IDEMFLOW_INT_APP") {
   const config = getAppOnlyConfig(prefix);

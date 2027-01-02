@@ -21,6 +21,7 @@
  * value, so a change to something not watched never changes the drift
  * report's fingerprint. Pure and Node-safe: the backend bundle runs it.
  */
+import { compareGroupSettings } from "@/lib/baselines/groupSettings";
 import type { BaselineComparison, DriftedProperty } from "@/types/baselines";
 
 type Json = Record<string, unknown>;
@@ -34,8 +35,9 @@ function isPlain(value: unknown): value is Json {
 export function compareByRule(
   rule: BaselineComparison,
   desired: Json,
-  live: unknown,
+  live: Json,
 ): DriftedProperty[] {
+  if (rule === "group-settings") return compareGroupSettings(desired, live);
   return rule === "app-management-policy"
     ? compareAppManagementPolicy(desired, live)
     : compareUserConsent(desired, live);

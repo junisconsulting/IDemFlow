@@ -336,10 +336,9 @@ in a policy or tenant name, are left out of the PDF and stay on the Markdown pag
 
 ## Set it up
 
-1. **Backend identity** with the Drift Report's four read permissions plus
-   `Directory.Read.All`; the setup script grants them in its default run. For Azure
-   DevOps, add the identity to your organization and give it Contribute on the repository;
-   for pictures with Foundry, give it the role on your Foundry resource:
+1. **Backend identity** with five read permissions, `Directory.Read.All` among them; the
+   setup script grants them in its default run. For Azure DevOps, add the identity to your
+   organization and give it Contribute on the repository; for pictures with Foundry, give it the role on your Foundry resource:
    [docs/setup/backend-identity.md](../setup/backend-identity.md#tenant-documentation).
    For pictures with a Foundry or Anthropic API key, store the key in Settings →
    Connection → Claude for illustrations instead ([Pictures](#pictures)).

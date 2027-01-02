@@ -24,6 +24,7 @@
 
 import type { BaselineCategory, BaselineResource } from "@/types/baselines";
 import { CA_GOVERNANCE_READ_SCOPES } from "@/config/authConfig";
+import { GROUP_SETTINGS_ENDPOINT } from "@/lib/baselines/groupSettings";
 // Well-known `guestUserRoleId` role-template GUIDs. Defined centrally in
 // knownPropertyValues.ts (which also carries their admin-facing labels,
 // used by the drift diff viewer) so there is one source of truth.
@@ -267,11 +268,25 @@ const REPORT_SUSPICIOUS_ACTIVITY: BaselineResource = {
   desired: { reportSuspiciousActivitySettings: { state: "enabled", includeTarget: { id: "all_users" } } },
 };
 
+/** Smart lockout: Microsoft's defaults as the weakest accepted values, in both postures. */
+const PASSWORD_PROTECTION: BaselineResource = {
+  displayName: "Password protection",
+  graphEndpoint: GROUP_SETTINGS_ENDPOINT,
+  comparison: "group-settings",
+  // Smart lockout is always on; Microsoft Learn names P1 for changing its values.
+  requiresLicense: "P1",
+  readScopes: ["Directory.Read.All"],
+  // No writeScopes: these values share one object with the banned password list, which IDemFlow never keeps.
+  resourceType: "microsoft.entra.passwordRuleSettings",
+  portalUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/AuthenticationMethodsMenuBlade/~/PasswordProtection",
+  desired: { LockoutThreshold: 10, LockoutDurationInSeconds: 60 },
+};
+
 const AUTH_METHODS_CATEGORY: BaselineCategory = {
   id: "auth-methods",
   displayName: "Authentication Methods",
   summary:
-    "Tenant-wide authentication method policies for FIDO2, Authenticator, Temporary Access Pass (TAP), password change and the legacy SMS, Voice and Email OTP methods. Also covers whether users can report a suspicious MFA prompt.",
+    "Tenant-wide authentication method policies for FIDO2, Authenticator, Temporary Access Pass (TAP), password change and the legacy SMS, Voice and Email OTP methods. Also covers smart lockout and whether users can report a suspicious MFA prompt.",
   tier: "T0",
   icon: "Fingerprint",
   defaultPostureId: "phishing-resistant",
@@ -289,6 +304,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
         "• Authenticator: state=enabled, isSoftwareOathEnabled=false. This avoids the weaker software OATH path.",
         "• Password: allowPasswordChangeAfterSecureSignIn=true. A user who signed in with a strong method can change the password without the current one. This removes the reason to reset a forgotten password through SSPR or the helpdesk. The setting is in preview and needs Entra ID P1 or P2.",
         "• Report suspicious activity: state=enabled for all users. A user can report an MFA prompt that they did not start. With Entra ID P2, Microsoft Entra ID Protection then sets the user to high risk. The state `default` (Microsoft managed) means disabled today, so it counts as drift. Verify only: change it in the Microsoft Entra admin center.",
+        "• Password protection: smart lockout locks an account after at most 10 failed sign-ins (LockoutThreshold), for at least 60 seconds (LockoutDurationInSeconds). These are the Microsoft defaults. A stricter value is compliant. A change needs Entra ID P1 or P2. Verify only: change it in the Microsoft Entra admin center.",
         "• SMS, Voice and Email OTP: state=disabled. SMS is a known weak factor. If your organization needs one of these for break-glass accounts, scope it with a separate policy. Keep this category on the hardened defaults.",
       ].join("\n"),
       references: [
@@ -307,6 +323,10 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
         {
           label: "Microsoft Learn — Report suspicious activity",
           url: "https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-mfasettings#report-suspicious-activity",
+        },
+        {
+          label: "Microsoft Learn — Smart lockout",
+          url: "https://learn.microsoft.com/en-us/entra/identity/authentication/howto-password-smart-lockout",
         },
       ],
       resources: [
@@ -337,6 +357,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
         },
         { ...PASSWORD, desired: { allowPasswordChangeAfterSecureSignIn: true } },
         REPORT_SUSPICIOUS_ACTIVITY,
+        PASSWORD_PROTECTION,
         { ...SMS, desired: { state: "disabled" } },
         { ...VOICE, desired: { state: "disabled" } },
         { ...EMAIL, desired: { state: "disabled" } },
@@ -388,6 +409,7 @@ const AUTH_METHODS_CATEGORY: BaselineCategory = {
         },
         { ...PASSWORD, desired: { allowPasswordChangeAfterSecureSignIn: true } },
         REPORT_SUSPICIOUS_ACTIVITY,
+        PASSWORD_PROTECTION,
         { ...SMS, desired: { state: "disabled" } },
         { ...VOICE, desired: { state: "disabled" } },
         { ...EMAIL, desired: { state: "disabled" } },
@@ -408,11 +430,32 @@ const CROSS_TENANT_DEFAULT = {
     "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/CompanyRelationshipsMenuBlade/~/CrossTenantAccessSettings",
 };
 
+/** Guests as owners of Microsoft 365 groups: off in both postures, as Microsoft ships it. */
+const GUEST_GROUP_OWNERS: BaselineResource = {
+  displayName: "Guests as group owners",
+  graphEndpoint: GROUP_SETTINGS_ENDPOINT,
+  comparison: "group-settings",
+  // Microsoft Learn names P1 for this setting.
+  requiresLicense: "P1",
+  readScopes: ["Directory.Read.All"],
+  // No writeScopes and no portalUrl: Microsoft Learn documents the change through Graph and PowerShell only.
+  resourceType: "microsoft.entra.groupUnifiedSettings",
+  desired: { AllowGuestsToBeGroupOwner: false },
+};
+
+const GUEST_GROUP_OWNERS_RATIONALE =
+  "• AllowGuestsToBeGroupOwner = false: a guest cannot be an owner of a Microsoft 365 group. This is the Microsoft default. The setting needs Entra ID P1 or P2. Verify only: change it with Microsoft Graph PowerShell.";
+
+const GROUP_SETTINGS_REFERENCE = {
+  label: "Microsoft Learn — Group settings",
+  url: "https://learn.microsoft.com/en-us/entra/identity/users/groups-settings-cmdlets",
+};
+
 const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
   id: "external-collab",
   displayName: "External Collaboration",
   summary:
-    "Cross-tenant defaults for B2B Collaboration (the invitation flow), B2B Direct Connect and inbound trust.",
+    "Cross-tenant defaults for B2B Collaboration (the invitation flow), B2B Direct Connect and inbound trust. Also covers whether guests can own Microsoft 365 groups.",
   tier: "T1",
   icon: "Globe",
   defaultPostureId: "balanced",
@@ -428,6 +471,7 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
         "• inboundTrust.isMfaAccepted = true: accepts MFA from the partner tenant.",
         "• inboundTrust.isCompliantDeviceAccepted = true: accepts device compliance from the partner tenant.",
         "• B2B Direct Connect (inbound and outbound) = blocked by default. Direct Connect is opt-in, so the defaults must not allow it silently.",
+        GUEST_GROUP_OWNERS_RATIONALE,
         "B2B Collaboration (the explicit invitation flow) stays allowed. This is the usual path, and admins control it for each partner.",
       ].join("\n"),
       references: [
@@ -439,6 +483,7 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
           label: "Microsoft Learn — Configure cross-tenant access",
           url: "https://learn.microsoft.com/en-us/entra/external-id/cross-tenant-access-settings-b2b-collaboration",
         },
+        GROUP_SETTINGS_REFERENCE,
       ],
       resources: [
         {
@@ -475,6 +520,7 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
             },
           },
         },
+        GUEST_GROUP_OWNERS,
       ],
     },
     {
@@ -488,6 +534,7 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
         "• B2B Collaboration inbound = blocked by default. Admins allow each partner explicitly in the cross-tenant access settings of that partner.",
         "• B2B Direct Connect (inbound and outbound) = blocked by default.",
         "• Inbound trust still accepts MFA and device compliance from the allowed partners, so their B2B sign-ins stay low-friction.",
+        GUEST_GROUP_OWNERS_RATIONALE,
         "This posture needs much operational work: you must configure each partner before you can invite a guest. Use it only when you have a known, finite list of partners.",
       ].join("\n"),
       references: [
@@ -495,6 +542,7 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
           label: "Microsoft Learn — Configure inbound trust",
           url: "https://learn.microsoft.com/en-us/entra/external-id/cross-tenant-access-settings-b2b-collaboration",
         },
+        GROUP_SETTINGS_REFERENCE,
       ],
       resources: [
         {
@@ -543,6 +591,7 @@ const EXTERNAL_COLLAB_CATEGORY: BaselineCategory = {
             },
           },
         },
+        GUEST_GROUP_OWNERS,
       ],
     },
   ],

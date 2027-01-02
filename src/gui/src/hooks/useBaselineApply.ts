@@ -5,7 +5,7 @@ import { usePostureOverrides } from "@/hooks/usePostureOverrides";
 import { postureChoicesHold } from "@/lib/baselines/postureChoices";
 import type { GraphFetch } from "@/lib/graph/executeGraphFetch";
 import { getErrorMessage } from "@/lib/errors";
-import { buildApplyBody, isResourceWritable } from "@/lib/baselines/baselineApply";
+import { buildApplyBody, isResourceWritable, verifyOnlyReason } from "@/lib/baselines/baselineApply";
 import type {
   BaselineApplyResult,
   BaselineResource,
@@ -50,8 +50,7 @@ async function applyResource(
       resource,
       outcome: "skipped",
       appliedProperties: [],
-      skipReason:
-        "IDemFlow checks this setting but does not write it. Change it in the Microsoft Entra admin center.",
+      skipReason: verifyOnlyReason(resource),
     };
   }
 

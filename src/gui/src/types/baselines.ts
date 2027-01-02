@@ -96,12 +96,12 @@ export type CaGovernanceCheck = "naming" | "break-glass" | "snapshot";
 
 /**
  * An IDemFlow comparison rule that replaces the generic diff for one
- * singleton (lib/baselines/appPolicyComparison.ts). The resource stays an
+ * singleton (lib/baselines/appPolicyComparison.ts, groupSettings.ts). The resource stays an
  * overridable singleton; only how `desired` is compared with the live body
  * changes. A code change, like the aggregate evaluators, so the engine can
  * audit which rules ship.
  */
-export type BaselineComparison = "app-management-policy" | "user-consent";
+export type BaselineComparison = "app-management-policy" | "user-consent" | "group-settings";
 
 /**
  * One resource in an opinionated baseline — Microsoft Graph native shape

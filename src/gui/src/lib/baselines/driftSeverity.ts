@@ -200,6 +200,18 @@ const DRIFT_RULES: Record<string, DriftRule> = {
     rationale: "Not every user can report a suspicious MFA prompt — an attack with a stolen password is noticed later.",
   },
 
+  // ── Password protection — smart lockout against password guessing ───
+  "microsoft.entra.passwordrulesettings::lockoutthreshold": {
+    severity: "medium",
+    tier: "T1",
+    rationale: "Smart lockout allows more failed sign-ins than the baseline — an attacker gets more password guesses per lockout.",
+  },
+  "microsoft.entra.passwordrulesettings::lockoutdurationinseconds": {
+    severity: "medium",
+    tier: "T1",
+    rationale: "Smart lockout is shorter than the baseline — an attacker can go on guessing passwords sooner.",
+  },
+
   // ── SMS / Voice / Email OTP — weak auth methods, enabling = regression ─────────
   "microsoft.entra.authenticationmethodpolicysms::state": {
     severity: "medium",
@@ -242,6 +254,13 @@ const DRIFT_RULES: Record<string, DriftRule> = {
     severity: "high",
     tier: "T1",
     rationale: "Inbound trust (MFA / compliant device) for cross-tenant access changed.",
+  },
+
+  // ── Guests as owners of Microsoft 365 groups ───────────────────────
+  "microsoft.entra.groupunifiedsettings::allowgueststobegroupowner": {
+    severity: "medium",
+    tier: "T1",
+    rationale: "Guests can own Microsoft 365 groups — somebody outside the organization decides who is a member.",
   },
 
   // ── Resource-type fallbacks ────────────────────────────────────────

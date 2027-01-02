@@ -3,8 +3,8 @@
  * real DEV tenant.
  *
  * The scheduled report runs with the backend's own identity and exactly
- * four application permissions (Policy.Read.All, Policy.Read.AuthenticationMethod,
- * User.Read.All, RoleManagementPolicy.Read.Directory).
+ * five application permissions (Policy.Read.All, Policy.Read.AuthenticationMethod,
+ * User.Read.All, RoleManagementPolicy.Read.Directory, GroupSettings.Read.All).
  * Microsoft Learn names them as least-privileged for every verify read
  * (not for /organization, which they answer anyway: see the tenant name
  * test) — this suite proves that holds for the real endpoints, including
@@ -32,7 +32,7 @@ if (!configured) {
   process.stderr.write(
     "[baseline-verify-apponly] SKIPPED — set IDEMFLOW_INT_APP_CLIENT_ID and " +
       "IDEMFLOW_INT_APP_CLIENT_SECRET (dedicated DEV app registration with the " +
-      "report's four application permissions) to run it.\n",
+      "report's five application permissions) to run it.\n",
   );
 }
 
@@ -73,12 +73,12 @@ describe.skipIf(!configured)("baseline drift report — app-only verify against 
 
   it("reads the tenant's name for the mail", () => {
     // Microsoft names Organization.Read.All as the least-privileged application
-    // permission for /organization, yet the report's four answer it (seen live
+    // permission for /organization, yet the report's first four answer it (seen live
     // 2026-11-30). If this goes red, the template needs Organization.Read.All.
     expect(report.tenantName).toEqual(expect.any(String));
   });
 
-  it("verifies every category with the four application permissions — no failed check", () => {
+  it("verifies every category with the five application permissions — no failed check", () => {
     expect(report.categories).toHaveLength(POSTURE_CATALOG.length);
 
     // PIM needs an Entra ID P2 licence on the tenant — without one the
@@ -124,7 +124,7 @@ describe.skipIf(!configured)("baseline drift report — app-only verify against 
     expect(policy.applicationRestrictions).toHaveProperty("audiences");
     expect(policy.applicationRestrictions.passwordCredentials).toEqual(expect.any(Array));
     expect(policy.servicePrincipalRestrictions).toHaveProperty("credentials");
-    // The custom policy list answers these four permissions too.
+    // The custom policy list answers these permissions too.
     expect((await appOnly("/policies/appManagementPolicies", { beta: true })).status).toBe(200);
   });
 
@@ -151,6 +151,17 @@ describe.skipIf(!configured)("baseline drift report — app-only verify against 
   it("reads the admin consent workflow with its three switches", async () => {
     const policy = (await (await appOnly("/policies/adminConsentRequestPolicy")).json()) as Record<string, unknown>;
     for (const key of ["isEnabled", "notifyReviewers", "remindersEnabled"]) expect(policy[key], key).toEqual(expect.any(Boolean));
+  });
+
+  it("reads the group settings templates with the defaults the comparison applies while nobody changed a setting", async () => {
+    const { value } = (await (await appOnly("/groupSettingTemplates")).json()) as {
+      value: { id: string; values: { name: string; defaultValue: string }[] }[];
+    };
+    const defaultOf = (id: string, name: string) =>
+      value.find((t) => t.id === id)?.values.find((v) => v.name === name)?.defaultValue.toLowerCase();
+    expect(defaultOf("5cf42378-d67d-4f36-ba46-e8b86229381d", "LockoutThreshold")).toBe("10");
+    expect(defaultOf("5cf42378-d67d-4f36-ba46-e8b86229381d", "LockoutDurationInSeconds")).toBe("60");
+    expect(defaultOf("62375ab9-6b52-47ed-826b-58e47e0e304b", "AllowGuestsToBeGroupOwner")).toBe("false");
   });
 
   it("returns the two authorization policy switches; an unset risky-app consent is null, never absent", async () => {

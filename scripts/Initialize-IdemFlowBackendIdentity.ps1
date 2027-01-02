@@ -172,6 +172,7 @@ $AUTOMATION_PERMISSIONS = @(
             'Policy.Read.AuthenticationMethod'
             'User.Read.All'
             'RoleManagementPolicy.Read.Directory'
+            'GroupSettings.Read.All'
         )
     }
     @{

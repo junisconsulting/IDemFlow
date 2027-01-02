@@ -174,6 +174,13 @@ export const SETTING_LABELS: Readonly<Record<string, Readonly<Record<string, Set
       values: { [key("all_users")]: "All users" },
     },
   },
+  "microsoft.entra.passwordRuleSettings": {
+    LockoutThreshold: { label: "Password protection: Lockout threshold" },
+    LockoutDurationInSeconds: { label: "Password protection: Lockout duration in seconds" },
+  },
+  "microsoft.entra.groupUnifiedSettings": {
+    AllowGuestsToBeGroupOwner: { label: "Guests can own Microsoft 365 groups (IDemFlow wording)" },
+  },
   "microsoft.entra.authenticationMethodPolicySms": {
     state: { label: "SMS: Enable", values: ENABLE },
   },

@@ -197,7 +197,9 @@ function ResourceResultBlock({
           return (
             <div className="space-y-1.5">
               <p className="text-xs text-muted-foreground">
-                Verified — every value below matches the live tenant state:
+                {result.resource.comparison
+                  ? "Verified — the live tenant state is at least as strict as every value below:"
+                  : "Verified — every value below matches the live tenant state:"}
               </p>
               <ul className="flex flex-wrap gap-1.5">
                 {leaves.map((leaf) => (

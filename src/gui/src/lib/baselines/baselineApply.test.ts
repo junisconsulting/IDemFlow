@@ -14,6 +14,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildPatchBody,
   isResourceWritable,
+  verifyOnlyReason,
 } from "@/lib/baselines/baselineApply";
 import type { DriftedProperty } from "@/types/baselines";
 
@@ -173,5 +174,10 @@ describe("isResourceWritable", () => {
 
   it("returns true when at least one write scope is declared", () => {
     expect(isResourceWritable(["Policy.ReadWrite.Authorization"])).toBe(true);
+  });
+
+  it("sends the admin to the admin center only for a setting it shows", () => {
+    expect(verifyOnlyReason({ portalUrl: "https://entra.microsoft.com/" })).toContain("in the Microsoft Entra admin center");
+    expect(verifyOnlyReason({})).toContain("with Microsoft Graph PowerShell");
   });
 });

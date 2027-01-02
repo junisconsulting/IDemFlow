@@ -24,6 +24,7 @@ import { GraphApiError } from "@/lib/errors";
 import type { GraphFetch } from "@/lib/graph/executeGraphFetch";
 
 const TENANT_ID = "11111111-1111-4111-8111-111111111111";
+const BANNED_PASSWORD = "contoso-secret-word";
 const BREAK_GLASS = "22222222-2222-4222-8222-222222222222";
 const EXCLUDED_GROUP = "33333333-3333-4333-8333-333333333333";
 const MISSING_USER = "44444444-4444-4444-8444-444444444444";
@@ -81,6 +82,19 @@ function fakeGraph(overrides: Record<string, unknown | Error> = {}, policies = c
       defaultUserRolePermissions: { allowedToCreateApps: false, allowedToCreateTenants: false, allowedToCreateSecurityGroups: false },
     },
     "/policies/adminConsentRequestPolicy": { isEnabled: true, notifyReviewers: true, remindersEnabled: true },
+    // Smart lockout stricter than the posture, beside the custom banned password list no page may show.
+    "/groupSettings": {
+      value: [
+        {
+          templateId: "5cf42378-d67d-4f36-ba46-e8b86229381d",
+          values: [
+            { name: "BannedPasswordList", value: BANNED_PASSWORD },
+            { name: "LockoutThreshold", value: "5" },
+            { name: "LockoutDurationInSeconds", value: "60" },
+          ],
+        },
+      ],
+    },
     "/policies/authenticationMethodsPolicy": {
       reportSuspiciousActivitySettings: { state: "enabled", voiceReportingCode: 0, includeTarget: { id: "all_users", targetType: "group" } },
     },
@@ -465,13 +479,23 @@ describe("tenant documentation", () => {
     expect(wikiFileName("Cross-Tenant Access: Default?")).toBe("Cross%2DTenant-Access%3A-Default%3F");
   });
 
+  it("shows the smart lockout values and never the banned password list beside them", async () => {
+    const model = await read(fakeGraph());
+    const methods = page(render(model), "Authentication-Methods");
+    expect(methods).toContain("| Password protection: Lockout threshold<br>`LockoutThreshold` | 10 | 5 | ✅ Matches |");
+    // The whole model: its pages, and what the picture of each page is drawn from.
+    expect(JSON.stringify(model)).toContain('"LockoutThreshold":5');
+    expect(JSON.stringify(model.pictureInputs)).toContain('"AllowGuestsToBeGroupOwner":false');
+    expect(JSON.stringify(model)).not.toContain(BANNED_PASSWORD);
+  });
+
   it("pins the Azure DevOps bytes of the current page layout", async () => {
     const files = render(await read(fakeGraph()), { home: "image", "conditional-access": "image", "auth-methods": "placeholder" });
     // A deliberate change to the Azure DevOps output updates this hash, and one that rewrites every page TENANT_DOC_LAYOUT_VERSION too.
     expect(TENANT_DOC_LAYOUT_VERSION).toBe(7);
     // The PIM page names how many roles the tier data puts into each tier; the weekly tier data refresh changes that count.
     const stable = JSON.stringify(files).replace(/any of the \d+ roles classified/g, "any of the N roles classified");
-    expect(createHash("sha256").update(stable).digest("hex")).toBe("149deb0716a73d64436d3e2356fa14267a8d92b4f7a41948b31e981f0d4ca126");
+    expect(createHash("sha256").update(stable).digest("hex")).toBe("a7e11cb85b9f93c238d1ffc5b8627431fa3058e2dd9027d2df664a749b379f56");
     expect(renderTenantDocumentation(await read(fakeGraph()), { ...RUN, folder: FOLDER, pictures: {}, platform: "azure-devops" })).toEqual(
       render(await read(fakeGraph())),
     );

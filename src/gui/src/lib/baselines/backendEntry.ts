@@ -16,6 +16,7 @@
  */
 
 import { resolveActivePostures } from "@/lib/baselines/activePostures";
+import { GROUP_SETTINGS_ENDPOINT, holdsGroupSettingsRead } from "@/lib/baselines/groupSettings";
 import { buildDriftReport, type DriftReport, type DriftState } from "@/lib/baselines/driftReport";
 import type { PostureOverridesMap } from "@/lib/baselines/postureOverrides";
 import { verifyAllCategories } from "@/lib/baselines/verifyAllCategories";
@@ -115,6 +116,9 @@ function isReadOnlyPost(endpoint: string, body: unknown): boolean {
  * Bind Graph to the backend token, refusing anything but a read before it
  * reaches Graph. The backend identity may hold write permissions for other
  * automations; a report must never use them. Exported for its test.
+ *
+ * A group settings read without the permission is refused here as well: Graph
+ * answers it 200 with an empty list, which would read as Microsoft's defaults.
  */
 export function createReadOnlyGraphFetch(getToken: () => Promise<string>, label: string): GraphFetch {
   const tokenFetch = createNodeGraphFetch(getToken);
@@ -123,7 +127,11 @@ export function createReadOnlyGraphFetch(getToken: () => Promise<string>, label:
     if (method !== "GET" && !(method === "POST" && isReadOnlyPost(endpoint, options?.body))) {
       throw new Error(`${label} is read-only — refused ${method} ${endpoint}`);
     }
-    return tokenFetch(endpoint, options);
+    if (endpoint !== GROUP_SETTINGS_ENDPOINT) return tokenFetch(endpoint, options);
+    return getToken().then((token) => {
+      if (!holdsGroupSettingsRead(token)) throw new GraphApiError(403, null);
+      return tokenFetch(endpoint, options);
+    });
   };
 }
 
@@ -149,7 +157,7 @@ export interface HeadlessDriftCheckInput {
 export interface HeadlessDriftReport extends DriftReport {
   /**
    * The organization's display name, null when the read failed (the backend
-   * then falls back to its label). The report's own four permissions read it,
+   * then falls back to its label). The report's own permissions read it,
    * although Microsoft names Organization.Read.All (verified live 2026-11-30).
    */
   tenantName: string | null;

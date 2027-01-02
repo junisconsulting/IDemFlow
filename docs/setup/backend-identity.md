@@ -97,7 +97,7 @@ never writes to the tenant: its Graph binding refuses everything but reads. It n
 1. **Backend auth mode `managed-identity` or `app-registration`.** It runs with the
    backend's own identity, which is also the identity that sends the mail. It refuses
    delegated mode.
-2. **Four application permissions on that identity** — Microsoft Graph, admin consent:
+2. **Five application permissions on that identity** — Microsoft Graph, admin consent:
 
    | Permission | Read for |
    | --- | --- |
@@ -105,15 +105,18 @@ never writes to the tenant: its Graph binding refuses everything but reads. It n
    | `Policy.Read.AuthenticationMethod` | authentication methods, *Report suspicious activity* and authentication strengths (`Policy.Read.All` does **not** cover these) |
    | `User.Read.All` | the declared break-glass accounts and their group memberships |
    | `RoleManagementPolicy.Read.Directory` | PIM role policies |
+   | `GroupSettings.Read.All` | smart lockout (*Password protection*) and whether guests can own Microsoft 365 groups |
 
-   `Directory.Read.All` is **not** needed. Grant them to the backend identity, **never to
+   `Directory.Read.All` is **not** needed. Without `GroupSettings.Read.All` (or a broader
+   permission Microsoft accepts for it, such as `Directory.Read.All`) those two checks show as
+   *Check failed* and name the permission. Grant them to the backend identity, **never to
    the IDemFlow app** (the Client ID under Settings → Connection). For an app
    registration: Entra admin center → API permissions →
    add as *Application* permissions → grant admin consent. A managed identity has no
    permissions blade in the portal; assign the app roles from IDemFlow's own API
    permissions sheet (Enterprise Apps → the managed identity → API permissions) or with
    `New-MgServicePrincipalAppRoleAssignment`. Settings → Connection → *Application API
-   Permissions* then shows whether the token carries all four. They also read the
+   Permissions* then shows whether the token carries all five. They also read the
    tenant's name the mail shows (`/organization`), although Microsoft names
    `Organization.Read.All` for that read.
 3. **Never add the Graph `Mail.Send` application permission.** Sending is authorized by
@@ -234,8 +237,9 @@ below are for Azure DevOps; GitHub needs a GitHub App instead
 It needs the same setup as the drift report above — points 1, 3, 4, 5 and 7 apply
 unchanged — plus:
 
-1. **Five application permissions on the backend identity** — the drift report's four
-   and one more. The script's default run grants them:
+1. **Five application permissions on the backend identity** — the drift report's, with
+   `Directory.Read.All` in place of `GroupSettings.Read.All`. The script's default run
+   grants them:
 
    | Permission | Read for |
    | --- | --- |
@@ -243,7 +247,7 @@ unchanged — plus:
    | `Policy.Read.AuthenticationMethod` | authentication methods, *Report suspicious activity* and authentication strengths |
    | `User.Read.All` | the declared break-glass accounts and their group memberships |
    | `RoleManagementPolicy.Read.Directory` | PIM role policies |
-   | `Directory.Read.All` | the names of the users and groups Conditional Access policies include or exclude, and of the break-glass accounts (`POST /directoryObjects/getByIds` has no less-privileged permission) |
+   | `Directory.Read.All` | the names of the users and groups Conditional Access policies include or exclude, and of the break-glass accounts (`POST /directoryObjects/getByIds` has no less-privileged permission); also smart lockout and whether guests can own Microsoft 365 groups |
 
    Azure DevOps and Foundry need no API permission in Entra: each authorizes the
    identity by its own membership or role, below.
